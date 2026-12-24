@@ -102,3 +102,11 @@ desktop.ini
 
 # The CodeMirror bundle tooling (Part 12f): installed by build.ps1 from the lock file, never committed.
 Tools/codemirror/node_modules/
+
+# The web version (web/README.md): what npm and the build make.
+!/web/engine/*.csproj
+/web/engine/bin/
+/web/engine/obj/
+/web/app/node_modules/
+/web/app/dist/
+/web/app/test-results/

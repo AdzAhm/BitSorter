@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Draw a digital circuit, run it with real gate delays, and check it." />
+    <title>Half adder | BitSorter</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="loading" role="status">Loading the simulator</div>
+    <div id="app" hidden>
+      <aside class="brief">
+        <p class="place">BitSorter</p>
+        <h1 id="title"></h1>
+        <p id="goal"></p>
+        <table id="steps"></table>
+        <button id="check" class="primary">Check my circuit</button>
+        <div id="verdict" role="status"></div>
+        <details id="hint">
+          <summary>Show a hint</summary>
+          <p></p>
+        </details>
+      </aside>
+
+      <main>
+        <div class="tools">
+          <div id="parts" class="parts" role="group" aria-label="Parts"></div>
+          <div class="actions" role="group" aria-label="Edit">
+            <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+            <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+            <button id="turn" title="Turn the selected part (R)">Turn</button>
+            <button id="delete" title="Delete what is selected (Delete)">Delete</button>
+            <button id="fit" title="Show the whole circuit (F)">Fit</button>
+          </div>
+        </div>
+        <div class="stage">
+          <svg id="circuit" role="img" aria-label="The circuit"></svg>
+          <p id="says" role="status"></p>
+        </div>
+        <section class="waves" aria-label="Waves">
+          <div class="transport">
+            <button id="play">Run</button>
+            <output id="time"></output>
+            <label>Speed <select id="speed">
+              <option value="1">Slow</option>
+              <option value="3" selected>Normal</option>
+              <option value="9">Fast</option>
+            </select></label>
+          </div>
+          <svg id="waves" tabindex="0" role="slider" aria-label="Time"></svg>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "bitsorter-web",
+  "private": true,
+  "version": "0.1.0",
+  "description": "BitSorter's web version: the page around the C# simulator, which is built from ../engine.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "engine": "node build.mjs engine",
+    "build": "node build.mjs",
+    "check": "tsc --noEmit",
+    "start": "node build.mjs serve",
+    "test": "playwright test --trace off"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-mono": "5.2.7",
+    "@fontsource/ibm-plex-sans": "5.2.8",
+    "@playwright/test": "1.63.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}
