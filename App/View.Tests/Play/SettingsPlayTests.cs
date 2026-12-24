@@ -530,13 +530,6 @@ namespace BitSorter.PlayMode.Tests
             Assert.LessOrEqual(tall, room, "a 1080 window is tall enough for every section");
         }
 
-        private static ShellSlider FrameCapSlider()
-        {
-            ShellSlider found = ShellPanel.Find<ShellSlider>(SettingsPanel.FrameCapSlider);
-            Assert.IsTrue(Shown(found), "no frame cap slider on screen");
-            return found;
-        }
-
         /// <summary>Each section's line wraps inside the column, never out of it.</summary>
         [UnityTest]
         public IEnumerator EverySectionsDescription_FitsTheColumn()

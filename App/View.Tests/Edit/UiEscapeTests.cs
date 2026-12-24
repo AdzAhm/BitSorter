@@ -83,7 +83,7 @@ namespace BitSorter.EditMode.Tests
         [Test]
         public void EverythingThatReadsEscape_IsAPanel_OrJoinsTheList()
         {
-            string root = Path.Combine(Running.Repository, "Assets", "Scripts", "View");
+            string root = Path.Combine(Running.Repository, "Source", "View");
             var loose = new List<string>();
             int readers = 0;
 

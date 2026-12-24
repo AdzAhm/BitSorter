@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The view as it is under Assets, compiled against App/Engine instead of Unity. No file of it is changed or copied:
-       the four that call the browser's own functions have those calls pointed at PageCalls as they are compiled. -->
+  <!-- The view (Source/View), compiled against App/Engine: the Unity types it was written on, made again without Unity. What it asks of the
+       page it is drawn in goes through PageCalls. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>BitSorter.View</AssemblyName>
@@ -10,55 +10,15 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <InvariantGlobalization>true</InvariantGlobalization>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <DefineConstants>$(DefineConstants);BITSORTER_APP;UNITY_WEBGL;UNITY_6000_0_OR_NEWER</DefineConstants>
     <NoWarn>$(NoWarn);CS0649;CS0414;CS0612;CS0618;CS0067</NoWarn>
-    <ViewRoot>$(MSBuildThisFileDirectory)../../Assets/Scripts/View/</ViewRoot>
+    <ViewRoot>$(MSBuildThisFileDirectory)../../Source/View/</ViewRoot>
   </PropertyGroup>
 
   <ItemGroup>
-    <PageCaller Include="$(ViewRoot)Workbench/CodeMirrorBridge.cs;$(ViewRoot)Level/BrowserSave.cs;$(ViewRoot)Ui/FileSaver.cs;$(ViewRoot)Ui/FileImport.cs" />
-    <!-- Unity's statistics are Unity's: this build sends nothing anywhere (NoReports.cs stands in). -->
-    <Compile Include="$(ViewRoot)**/*.cs" Exclude="$(ViewRoot)Editor/**;$(ViewRoot)Analytics/GameAnalytics.cs;@(PageCaller)" LinkBase="View" />
+    <Compile Include="$(ViewRoot)**/*.cs" LinkBase="View" />
     <Compile Include="*.cs" />
     <ProjectReference Include="../Engine/BitSorter.Engine.csproj" />
     <ProjectReference Include="../../Tools/ci/ViewModel/ViewModel.csproj" />
   </ItemGroup>
-
-  <UsingTask TaskName="PointAtPage" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
-    <ParameterGroup>
-      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
-      <Into ParameterType="System.String" Required="true" />
-    </ParameterGroup>
-    <Task>
-      <Using Namespace="System.IO" />
-      <Using Namespace="System.Linq" />
-      <Using Namespace="System.Text.RegularExpressions" />
-      <Code Type="Fragment" Language="cs"><![CDATA[
-        Directory.CreateDirectory(Into);
-        foreach (var file in Files)
-        {
-            string text = File.ReadAllText(file.ItemSpec);
-            text = Regex.Replace(text, @"\[DllImport\(""__Internal""\)\]\s*private static extern (\w+) (\w+)\(([^)]*)\);", m =>
-            {
-                var names = m.Groups[3].Value.Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim().Split(' ').Last());
-                return "private static " + m.Groups[1].Value + " " + m.Groups[2].Value + "(" + m.Groups[3].Value + ") => PageCalls."
-                    + m.Groups[2].Value + "(" + string.Join(", ", names) + ");";
-            });
-            string to = Path.Combine(Into, Path.GetFileName(file.ItemSpec));
-            if (!File.Exists(to) || File.ReadAllText(to) != text)
-                File.WriteAllText(to, text);
-        }
-      ]]></Code>
-    </Task>
-  </UsingTask>
-
-  <Target Name="PointTheCallsAtThePage" BeforeTargets="CoreCompile" Inputs="@(PageCaller)" Outputs="@(PageCaller->'$(IntermediateOutputPath)page/%(Filename)%(Extension)')">
-    <PointAtPage Files="@(PageCaller)" Into="$(IntermediateOutputPath)page" />
-  </Target>
-  <Target Name="CompileThem" BeforeTargets="CoreCompile" DependsOnTargets="PointTheCallsAtThePage">
-    <ItemGroup>
-      <Compile Include="@(PageCaller->'$(IntermediateOutputPath)page/%(Filename)%(Extension)')" />
-    </ItemGroup>
-  </Target>
 
 </Project>

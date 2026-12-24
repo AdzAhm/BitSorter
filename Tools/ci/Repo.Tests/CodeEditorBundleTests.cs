@@ -6,7 +6,7 @@ namespace BitSorter.Ci.Tests
 {
     /// <summary>
     /// The browser build's code editor (Part 12f): the source in <c>Tools/codemirror/src</c>, and the bundle made of it that
-    /// the game ships, <c>Assets/Plugins/WebGL/codemirror.jspre</c>. Read as text here, since nothing but a browser runs the
+    /// BitSorter ships, <c>App/page/codemirror.js</c>. Read as text here, since nothing but a browser runs the
     /// editor itself; <c>Tools/codemirror/test</c> holds what Node can run of it.
     /// </summary>
     public class CodeEditorBundleTests
@@ -24,7 +24,7 @@ namespace BitSorter.Ci.Tests
         public void TheEditorMadeAgain_TakesTheNewLooksColours_InTheSourceAndTheBundleShipped()
         {
             string source = File.ReadAllText(RepoRoot.Combine("Tools/codemirror/src/bitsorter-code.js"));
-            string bundle = File.ReadAllText(RepoRoot.Combine("Assets/Plugins/WebGL/codemirror.jspre"));
+            string bundle = File.ReadAllText(RepoRoot.Combine("App/page/codemirror.js"));
 
             StringAssert.Contains("create(coloursJson)", source, "sanity: the source's create");
             Assert.IsFalse(MadeOnceOnly.IsMatch(source), "the source's create gives up on an editor made already, in the first look's colours");

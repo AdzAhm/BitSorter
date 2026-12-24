@@ -52,7 +52,7 @@ namespace BitSorter.EditMode.Tests
         [Test]
         public void NoInterfaceFile_SetsAFontSizeOfItsOwn()
         {
-            string root = Path.Combine(Running.Repository, "Assets", "Scripts", "View", "Ui");
+            string root = Path.Combine(Running.Repository, "Source", "View", "Ui");
             var literal = new Regex(@"fontSize\s*=\s*[0-9]");
 
             string[] offenders = Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories)
@@ -77,7 +77,7 @@ namespace BitSorter.EditMode.Tests
         [Test]
         public void NoButtonCaption_IsSmallerThanBody()
         {
-            string root = Path.Combine(Running.Repository, "Assets", "Scripts", "View");
+            string root = Path.Combine(Running.Repository, "Source", "View");
             // CanvasButton is the workbench's own, in the canvas's colours, and takes its caption's type
             // as Button_ does. The \b was once a backspace character, which nothing matches, so for
             // a while this looked at every button and found none (Part 9b-2a).

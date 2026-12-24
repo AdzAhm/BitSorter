@@ -27,7 +27,7 @@ namespace BitSorter.EditMode.Tests
         [Test]
         public void EveryKeyReader_TakesItsKeyboardFromUiText()
         {
-            string root = Path.Combine(Running.Repository, "Assets", "Scripts", "View");
+            string root = Path.Combine(Running.Repository, "Source", "View");
             var direct = new List<string>();
             int readers = 0;
 

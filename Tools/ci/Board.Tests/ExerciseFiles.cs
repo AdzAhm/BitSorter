@@ -9,26 +9,26 @@ using NUnit.Framework;
 namespace BitSorter.Board.Tests
 {
     /// <summary>
-    /// The exercises as the game ships them (Part 15c): every file in Assets/Resources/Exercises, read as Unity reads it, and
+    /// The exercises as the game ships them (Part 15c): every file in Exercises, read as the app reads it, and
     /// each one's reference solution in Tools/ci/Exercises/solutions. Shared with the oracle's tests.
     /// </summary>
     public static class ExerciseFiles
     {
         private static readonly JsonSerializerOptions Fields = new JsonSerializerOptions { IncludeFields = true };
 
-        /// <summary>The repository's root: the folder above this one that holds both Assets and Tools.</summary>
+        /// <summary>The repository's root: the folder above this one that holds both Exercises and Tools.</summary>
         public static string Root
         {
             get
             {
                 for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-                    if (Directory.Exists(Path.Combine(dir.FullName, "Assets")) && Directory.Exists(Path.Combine(dir.FullName, "Tools")))
+                    if (Directory.Exists(Path.Combine(dir.FullName, "Exercises")) && Directory.Exists(Path.Combine(dir.FullName, "Tools")))
                         return dir.FullName;
-                throw new DirectoryNotFoundException("No folder above the tests holds both Assets and Tools.");
+                throw new DirectoryNotFoundException("No folder above the tests holds both Exercises and Tools.");
             }
         }
 
-        public static string Folder => Path.Combine(Root, "Assets", "Resources", "Exercises");
+        public static string Folder => Path.Combine(Root, "Exercises");
 
         public static string Solutions => Path.Combine(Root, "Tools", "ci", "Exercises", "solutions");
 

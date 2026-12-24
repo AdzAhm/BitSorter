@@ -25,7 +25,7 @@ namespace BitSorter.Ci.Tests
         {
             var fromTheStart = new List<string>();
             var inView = new HashSet<string>();
-            foreach (string file in Directory.EnumerateFiles(RepoRoot.Combine("Assets/Scripts/View"), "*.cs", SearchOption.AllDirectories))
+            foreach (string file in Directory.EnumerateFiles(RepoRoot.Combine("Source/View"), "*.cs", SearchOption.AllDirectories))
             {
                 string code = PureLayerRulesTests.CommentsAndLiterals.Replace(File.ReadAllText(file), " ");
                 if (WholeRun.IsMatch(code))

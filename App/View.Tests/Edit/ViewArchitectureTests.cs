@@ -63,7 +63,7 @@ namespace BitSorter.EditMode.Tests
         [Test]
         public void OnlyUiTheme_DropsFocus()
         {
-            string root = System.IO.Path.Combine(Running.Repository, "Assets", "Scripts", "View");
+            string root = System.IO.Path.Combine(Running.Repository, "Source", "View");
 
             string[] offenders = System.IO.Directory
                 .GetFiles(root, "*.cs", System.IO.SearchOption.AllDirectories)

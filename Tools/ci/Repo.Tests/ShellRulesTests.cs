@@ -20,9 +20,9 @@ namespace BitSorter.Ci.Tests
             RegexOptions.Compiled);
 
         [Test]
-        public void NoStyleSheetNorUxml_IsUnderAssets()
+        public void NoStyleSheetNorUxml_IsUnderSource()
         {
-            string[] found = Directory.EnumerateFiles(RepoRoot.Combine("Assets"), "*", SearchOption.AllDirectories)
+            string[] found = Directory.EnumerateFiles(RepoRoot.Combine("Source"), "*", SearchOption.AllDirectories)
                 .Where(f => f.EndsWith(".uss", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".uxml", StringComparison.OrdinalIgnoreCase)
                     || f.EndsWith(".tss", StringComparison.OrdinalIgnoreCase))
                 .Select(f => Path.GetRelativePath(RepoRoot.Path, f))
@@ -35,7 +35,7 @@ namespace BitSorter.Ci.Tests
         public void TheShellsCode_WritesNoColour_ButTakesEachFromThePalette()
         {
             var found = new List<string>();
-            foreach (string file in Directory.EnumerateFiles(RepoRoot.Combine("Assets/Scripts/View/Shell"), "*.cs", SearchOption.AllDirectories))
+            foreach (string file in Directory.EnumerateFiles(RepoRoot.Combine("Source/View/Shell"), "*.cs", SearchOption.AllDirectories))
             {
                 string[] lines = File.ReadAllLines(file);
                 for (int i = 0; i < lines.Length; i++)
@@ -56,10 +56,8 @@ namespace BitSorter.Ci.Tests
         public void NothingTheGameRuns_MakesAValueByReflection()
         {
             var found = new List<string>();
-            foreach (string file in Directory.EnumerateFiles(RepoRoot.Combine("Assets/Scripts"), "*.cs", SearchOption.AllDirectories))
+            foreach (string file in Directory.EnumerateFiles(RepoRoot.Combine("Source"), "*.cs", SearchOption.AllDirectories))
             {
-                if (file.Replace('\\', '/').Contains("/Editor/", StringComparison.Ordinal))
-                    continue;
                 string[] lines = File.ReadAllLines(file);
                 for (int i = 0; i < lines.Length; i++)
                     if (!lines[i].TrimStart().StartsWith("//", StringComparison.Ordinal) && Reflective.IsMatch(lines[i]))

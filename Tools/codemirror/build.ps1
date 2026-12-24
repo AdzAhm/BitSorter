@@ -1,4 +1,4 @@
-# Rebuilds Assets/Plugins/WebGL/codemirror.jspre from the pinned packages in package-lock.json (Part 12f).
+# Rebuilds App/page/codemirror.js from the pinned packages in package-lock.json (Part 12f).
 # npm ci installs exactly the locked versions, and --ignore-scripts runs none of their install scripts.
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot

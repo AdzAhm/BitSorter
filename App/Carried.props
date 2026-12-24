@@ -2,11 +2,11 @@
 
   <!-- What a program that runs the view carries: the exercises and the version. -->
   <PropertyGroup>
-    <BitSorterVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../ProjectSettings/ProjectSettings.asset')), 'bundleVersion: (\S+)').Groups[1].Value)</BitSorterVersion>
+    <BitSorterVersion>5.1.0</BitSorterVersion>
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../Assets/Resources/Exercises/*.json" LogicalName="Exercises/%(Filename)" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../Exercises/*.json" LogicalName="Exercises/%(Filename)" />
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>BitSorterVersion</_Parameter1>
       <_Parameter2>$(BitSorterVersion)</_Parameter2>

@@ -1,4 +1,4 @@
-// Where SystemVerilog folds (5.1), for the browser's editor: the desktop's rules (Assets/Scripts/ViewModel/CodeFolds.cs and
+// Where SystemVerilog folds (5.1), for the browser's editor: the desktop's rules (Source/ViewModel/CodeFolds.cs and
 // CodeColouring.cs) written again for CodeMirror, and held to the same answer by test/folds.fixture.json, which both builds'
 // tests read. Kept out of bitsorter-code.js, which needs a page, so test/folds.test.mjs can run it under Node.
 

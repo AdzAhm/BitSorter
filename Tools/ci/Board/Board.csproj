@@ -15,7 +15,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="../../../Assets/Scripts/Board/**/*.cs" />
+    <Compile Include="../../../Source/Board/**/*.cs" />
   </ItemGroup>
 
   <ItemGroup>

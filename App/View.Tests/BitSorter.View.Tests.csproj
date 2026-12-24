@@ -18,7 +18,6 @@
     <EmbeddedResource Include="../Native/obj/page/**" LogicalName="page/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <ItemGroup><Compile Remove="Edit/WebTemplateTests.cs" /></ItemGroup>
   <Import Project="../Carried.props" />
 
 </Project>
