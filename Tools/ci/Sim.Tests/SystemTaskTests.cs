@@ -47,6 +47,36 @@ namespace BitSorter.Sim.Tests
             sim.Value(sim.Design.Find(sim.Design.Name + "." + name)).Format(Radix.Binary);
 
         // -----------------------------------------------------------------
+        // Empty arguments
+        // -----------------------------------------------------------------
+
+        [Test]
+        public void AnEmptyArgument_PrintsASpace_InEveryPrintingTask()
+        {
+            // IEEE 1800, 21.2.1: an empty argument is a single space. Each line as Icarus prints it, 2026-12-24.
+            Simulator sim = Run(Clean(@"
+module t;
+    logic [3:0] a = 4'd5;
+    initial begin
+        $display(""A"", , ""B"");
+        $display(""A"",,,""B"");
+        $display(,""B"");
+        $display(""A"",);
+        $display(a,,a);
+        $display(""x=%0d"", a,,a);
+        $display;
+        $display();
+        $displayh(a,,a);
+        $write(""w"",,""w\n"");
+        $strobe(""s"",,a);
+        #1 $monitor(""m"",,a,,""k"");
+        #1 a = 4'd6;
+    end
+endmodule"));
+            Assert.AreEqual(new[] { "A B", "A  B", " B", "A ", " 5  5", "x=5  5", "", "", "5 5", "w w", "s  5", "m  5 k", "m  6 k" }, Printed(sim));
+        }
+
+        // -----------------------------------------------------------------
         // Characters
         // -----------------------------------------------------------------
 
