@@ -30,13 +30,12 @@ if (native < 0) {
   for (const name of readdirSync(built)) if (!/\.(br|gz|map|pdb)$/.test(name)) cpSync(join(built, name), join(dist, 'framework', name));   // a host may refuse a folder named with _
 }
 cpSync(join(app, 'page', native < 0 ? 'wasm.js' : 'native.js'), join(dist, 'core.js'));
-for (const name of ['main.js', 'draw.js', 'shell.js', 'files.js', 'style.css']) cpSync(join(app, 'page', name), join(dist, name));
+for (const name of ['main.js', 'draw.js', 'shell.js', 'files.js', 'unity.js', 'style.css', 'favicon.ico']) cpSync(join(app, 'page', name), join(dist, name));
 cpSync(join(assets, 'Plugins/WebGL/codemirror.jspre'), join(dist, 'codemirror.js'));
 for (const face of ['IBMPlexSans/IBMPlexSans-Regular.ttf', 'IBMPlexSans/IBMPlexSans-Bold.ttf', 'IBMPlexMono/IBMPlexMono-Regular.ttf'])
   cpSync(join(assets, 'Fonts', face), join(dist, 'fonts', face.split('/')[1]));
 const licence = join(assets, 'Fonts/IBMPlexSans/OFL.txt');
 if (existsSync(licence)) cpSync(licence, join(dist, 'fonts/OFL.txt'));
-cpSync(join(assets, 'WebGLTemplates/BitSorter/TemplateData/favicon.ico'), join(dist, 'favicon.ico'));
 
 // The loading screen is the Unity page's own, taken from its template.
 const template = readFileSync(join(assets, 'WebGLTemplates/BitSorter/index.html'), 'utf8');

@@ -10,7 +10,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <InvariantGlobalization>true</InvariantGlobalization>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <DefineConstants>$(DefineConstants);UNITY_WEBGL;UNITY_6000_0_OR_NEWER</DefineConstants>
+    <DefineConstants>$(DefineConstants);BITSORTER_APP;UNITY_WEBGL;UNITY_6000_0_OR_NEWER</DefineConstants>
     <NoWarn>$(NoWarn);CS0649;CS0414;CS0612;CS0618;CS0067</NoWarn>
     <ViewRoot>$(MSBuildThisFileDirectory)../../Assets/Scripts/View/</ViewRoot>
   </PropertyGroup>

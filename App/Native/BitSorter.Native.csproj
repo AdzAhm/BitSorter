@@ -10,7 +10,7 @@
     <Nullable>disable</Nullable>
     <InvariantGlobalization>true</InvariantGlobalization>
     <DebugType>none</DebugType>
-    <ApplicationIcon>../../Assets/WebGLTemplates/BitSorter/TemplateData/favicon.ico</ApplicationIcon>
+    <ApplicationIcon>../page/favicon.ico</ApplicationIcon>
     <TieredPGO>true</TieredPGO>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
