@@ -27,6 +27,8 @@ As planned in ADR-004. Gone with Unity's builds, and not replaced: QUIT, full sc
 still, the reference shots and the GIF recorder. App is built and tested by the CI.
 Debt: `CodeEditorView` and `FoldedView` still hold the code editor Unity's desktop build had, which the page's CodeMirror replaced; the
 DATA switch does nothing, and stays until Ahmad says; the README's pictures are 5.1's.
+Found by GitHub's run and fixed: the code's box stayed on the page when its scene was taken down with the code up. Run the interface's
+tests all in one go before a push, as the CI does: split four ways here, no part of them showed it.
 
 ## Big designs (2026-12-24)
 A wire's dashes and bars are drawn by the page's shader from where they are along the wire, not as shapes of their own, and a net that

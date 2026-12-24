@@ -2131,6 +2131,31 @@ namespace BitSorter.PlayMode.Tests
         }
 
         /// <summary>
+        /// The code's box is the page's, laid over the drawings and the shell, and outlives the scene: a scene taken down with
+        /// its code up takes the box down too. Left up, it lay over the next scene and took its clicks, which GitHub's run of
+        /// every test in turn found at a controller's diagram.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheCodesBox_GoesWithTheScene()
+        {
+            yield return TestScene.Load();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            workbench.ShowSample(SampleNamed("Written adder"));
+            yield return null;
+            workbench.Pause();
+            workbench.Session.Finish();
+            yield return null;
+            Assert.IsTrue(workbench.StepInto(Top(workbench).Parts.OfType<BlockPart>().Single().Id));
+            yield return null;
+            yield return Click(WorkbenchPanel.DrawingSwitchName);
+            yield return null;
+            Assert.IsTrue(Running.CodeUp, "sanity: the code up");
+
+            yield return TestScene.Clear();
+            Assert.IsFalse(Running.CodeUp, "gone with its scene");
+        }
+
+        /// <summary>
         /// The 14g report: deleting code1's block left code1 in CODE and PARTS, with nothing to take it out. Its last block
         /// deleted says the module stays and how it goes; over its row in PARTS the status line says the same; a right-click
         /// there asks first, CANCEL keeps it, and the answer takes it out of PARTS and the CODE tab -- which Ctrl+Z undoes.
