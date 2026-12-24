@@ -147,7 +147,10 @@ const tests = {
     await p.keyboard.press('Escape');
     await p.waitForTimeout(900);
     await picture(p, 'light');
-    const lit = await p.evaluate(() => { const c = document.getElementById('over'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; });
+    // The cover of a change of style is on the same canvas, and goes when it goes: waited for, never counted in seconds.
+    const over = () => p.evaluate(() => { const c = document.getElementById('over'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; });
+    let lit = await over();
+    for (const end = Date.now() + 15000; !(lit > 20 && lit < 20000) && Date.now() < end; lit = await over()) await p.waitForTimeout(100);
     check('the frame-rate counter is over it', lit > 20 && lit < 20000, lit);
   },
   async 'code and files'(p) {
