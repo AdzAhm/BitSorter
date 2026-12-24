@@ -110,6 +110,7 @@ public sealed class Running
         while (Page.Next()[0].GetString() != "Frame") { }
         Page.Ask(22).Send();   // the page takes its loading screen down once it has drawn
         Frame();
+        Engine.Clear();   // nothing up until a test loads it: the first one would take this scene down in the middle of its own
     }
 
     private static Process Start(int height, int number)
