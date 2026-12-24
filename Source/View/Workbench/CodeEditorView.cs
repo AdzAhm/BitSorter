@@ -191,7 +191,12 @@ namespace BitSorter.View
 
         private void Awake() => UiEscape.Join(this);
 
-        private void OnDestroy() => UiEscape.Leave(this);
+        private void OnDestroy()
+        {
+            UiEscape.Leave(this);
+            if (_browser)
+                ShowBrowser(false);   // the page's box outlives the scene, and would lie over the next one
+        }
 
         private void BuildInside(SchematicPalette palette)
         {
