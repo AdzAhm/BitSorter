@@ -3,18 +3,29 @@
 const STRIDE = 15, LETTER = 6, SHELL = 50;
 
 const VERTEX = `#version 300 es
-layout(location=0) in vec2 at; layout(location=1) in vec4 ink; layout(location=2) in vec2 corner;
+layout(location=0) in vec3 at; layout(location=1) in vec4 ink; layout(location=2) in vec2 corner;
 uniform vec4 turn; uniform vec4 put; uniform float alpha;
-out vec4 colour; out vec2 uv;
+out vec4 colour; out vec2 uv; out float marks;
 vec3 light(vec3 c){ return mix(c/12.92, pow((c+0.055)/1.055, vec3(2.4)), step(0.04045, c)); }
 void main(){
   vec2 p = vec2(turn.x*at.x+turn.z*at.y+put.x, turn.y*at.x+turn.w*at.y+put.y);
   gl_Position = vec4(p*put.zw-1.0, 0.0, 1.0);
-  colour = vec4(light(ink.rgb), ink.a*alpha); uv = corner;
+  colour = vec4(light(ink.rgb), ink.a*alpha); uv = corner; marks = at.z;
 }`;
 const FLAT = `#version 300 es
-precision highp float; in vec4 colour; in vec2 uv; out vec4 to; uniform sampler2D sheet; uniform int kind;
-void main(){ to = colour; if(kind==1) to.a *= texture(sheet, uv).r; else if(kind==2) to *= texture(sheet, uv); }`;
+precision highp float; in vec4 colour; in vec2 uv; in float marks; out vec4 to; uniform sampler2D sheet; uniform int kind;
+// A wire's dashes and bars, counted along it in uv.x. How much of this pixel, "wide" across, a mark of length "on" in every 1 covers.
+float upTo(float x, float on){ return floor(x)*on + min(fract(x), on); }
+float cover(float x, float on, float wide){ return (upTo(x+wide*0.5, on) - upTo(x-wide*0.5, on))/wide; }
+void main(){ to = colour;
+  float wide = max(length(vec2(dFdx(uv.x), dFdy(uv.x))), 1e-6);
+  if(marks<0.0) to.a *= cover(uv.x, -marks, wide);
+  else if(marks>0.0){   // bars at 45 degrees, 0.3 thick, "marks" to either side
+    const float R = 1.41421356; float lean = uv.x-uv.y, thick = 0.3*R;
+    float on = fract(lean+0.5)-0.5;
+    to.a *= cover(lean+thick*0.5, thick, wide*R) * clamp((marks*R-abs(on+2.0*uv.y)/R)/wide+0.5, 0.0, 1.0);
+  }
+  if(kind==1) to.a *= texture(sheet, uv).r; else if(kind==2) to *= texture(sheet, uv); }`;
 const WHOLE = `#version 300 es
 void main(){ gl_Position = vec4(vec2((gl_VertexID<<1)&2, gl_VertexID&2)*2.0-1.0, 0.0, 1.0); }`;
 const SHOW = `#version 300 es
@@ -88,7 +99,7 @@ export class Drawings {
       gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 20, 16);
       return m;
     }
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 12, 0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0);
     m.colours = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, m.colours);
     gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 0, 0);
@@ -118,11 +129,11 @@ export class Drawings {
       if (!m.corners) {
         m.corners = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, m.corners);
-        gl.enableVertexAttribArray(2);
         gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
       }
       this.fill(m, 'corners', gl.ARRAY_BUFFER, heap.subarray(corners, corners + count * 8));
-    }
+      gl.enableVertexAttribArray(2);
+    } else if (m.corners) gl.disableVertexAttribArray(2);
     this.fill(m, 'triangles', gl.ELEMENT_ARRAY_BUFFER, heap.subarray(triangles, triangles + triangleCount * 4));
     m.count = triangleCount;
     // What goes over the shell is drawn by the sheet over it, from a copy of its own.

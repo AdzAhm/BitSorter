@@ -552,6 +552,7 @@ namespace BitSorter.EditMode.Tests
                 TestContext.WriteLine($"[WorkbenchPerformance] {model.Layout.Parts.Count} parts undriven: made in {made:0} ms, drawn in {first:0}, a still frame {clock.Elapsed.TotalMilliseconds:0.0} ms, "
                     + $"wires {wires.Sum(g => (long)g.VertexCount)} vertices, the largest chunk {layers.MostVertices}");
 
+                Assert.IsEmpty(wires.Where(g => g.LeftOut).Select(g => g.From), "wires left out of the drawing");
                 Assert.Less(wires.Sum(g => (long)g.VertexCount), 1_000_000, "what the wires are drawn with");
                 Assert.IsEmpty(wires.Where(g => g.Rebuilds != before[g]).Select(g => g.From), "wires drawn again though nothing changed");
             }

@@ -9,9 +9,8 @@ namespace BitSorter.View
     /// shows has changed.
     /// </summary>
     /// <remarks>
-    /// **Cut, because a UI mesh holds 65,000 vertices.** Part 8's budget is 300 wires with 100 changes
-    /// in flight at 60 frames a second; in one mesh the wires and their changes were over the limit,
-    /// and uGUI threw rather than draw. So each layer is cut, by whole items, into runs whose worst
+    /// **Cut, so that a change redraws little.** (At first because a mesh in Unity held 65,000 vertices.) Each
+    /// layer is cut, by whole items, into runs whose worst
     /// case (<see cref="WorkbenchDrawing.NetVertices"/> and its kind) stays under
     /// <see cref="VertexBudget"/>: the wires by net, the changes on their way by the same nets, the
     /// parts by part, the waveform by row.
@@ -55,7 +54,7 @@ namespace BitSorter.View
     /// draws as many whole items as fit and says so once, rather than drawing nothing.
     ///
     /// The cutting itself is <see cref="Chunks.Cut"/>, in the view-model, where it is tested without
-    /// the editor; the budgets are here, since they are uGUI's.
+    /// the view; the budgets are here, since they are the drawing's.
     ///
     /// Built in drawing order -- every wires chunk, then every changes chunk, so no wire is drawn over
     /// a change on another chunk's wire -- and the panel puts the ring digits and the parts after them.

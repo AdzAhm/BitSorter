@@ -91,11 +91,61 @@ namespace BitSorter.View
             Strip(_path, false, width, colour, blur, roundCaps: true, route, first);
         }
 
-        /// <summary>A route drawn in dashes, as an undriven wire is.</summary>
-        public void Dashed(StageRoute route, float width, Color colour, float on, float off)
+        /// <summary>
+        /// A stretch of a route in dashes, as an undriven wire is: the first begins where the stretch does. One strip, however many
+        /// dashes: the page breaks it up as it fills it in (<see cref="MeshBuffer.Corners"/>), so a wire across a big drawing costs what
+        /// a short one does.
+        /// </summary>
+        public void Dashes(StageRoute route, float from, float to, float width, Color colour, float on, float off)
         {
-            for (float s = 0f; s < route.Length; s += on + off)
-                Stroke(route, s, Mathf.Min(s + on, route.Length), width, colour, roundCaps: false);
+            int start = _mesh.VertexCount;
+            if (!Slice(route, from, to, out int first))
+                return;
+            Strip(_path, false, width, colour, 0f, false, route, first);
+            Edges(width, 0f, ref colour, out float inner, out float outer);
+            Mark(route, first, from, to, 0f, on + off, -on / (on + off), start, inner, outer);
+        }
+
+        /// <summary>
+        /// Short bars across a stretch of a route at 45 degrees, one every <paramref name="every"/>, each reaching <paramref name="half"/>
+        /// to either side: an unknown wire's. One strip, as <see cref="Dashes"/> are.
+        /// </summary>
+        public void Bars(StageRoute route, float from, float to, float half, float every, Color colour)
+        {
+            int start = _mesh.VertexCount;
+            if (!Slice(route, from, to, out int first))
+                return;
+
+            // Wide enough for a bar's corners and the pixel its edges are smoothed over, and as solid at the sides as in the middle:
+            // the bars' own shapes are all there is of it.
+            float reach = half + every * 0.15f + _pixel;
+            Strip(_path, false, 2f * reach, colour, 0f, false, route, first);
+            Edges(2f * reach, 0f, ref colour, out float inner, out float outer);
+            Color32 solid = colour;
+            for (int v = start; v < _mesh.VertexCount; v++)
+                _mesh.Colours[v] = solid;
+            Mark(route, first, from, to, 0.5f, every, half / every, start, inner, outer);
+        }
+
+        /// <summary>
+        /// Says of each point of the strip just drawn, from vertex <paramref name="start"/> on, how far along the pattern and across it
+        /// the point is, in the pattern's own lengths, and which pattern in the depth nothing drawn flat has a use for.
+        /// </summary>
+        private void Mark(StageRoute route, int first, float from, float to, float back, float every, float pattern, int start, float inner, float outer)
+        {
+            _mesh.Marked = true;
+            Vector3[] ps = _mesh.Positions;
+            UnityEngine.Vector2[] cs = _mesh.Corners;
+            int last = _path.Count - 1;
+            for (int i = 0, v = start; i <= last; i++)
+            {
+                float along = i == 0 ? 0f : (i < last ? route.DistanceAt(first + i - 1) : Mathf.Min(route.Length, to)) - from;
+                along = along / every - back;
+                cs[v] = new UnityEngine.Vector2(along, outer / every); ps[v++].z = pattern;
+                cs[v] = new UnityEngine.Vector2(along, inner / every); ps[v++].z = pattern;
+                cs[v] = new UnityEngine.Vector2(along, -inner / every); ps[v++].z = pattern;
+                cs[v] = new UnityEngine.Vector2(along, -outer / every); ps[v++].z = pattern;
+            }
         }
 
         /// <summary>A straight line, with square ends.</summary>
@@ -632,7 +682,19 @@ namespace BitSorter.View
     {
         private Vector3[] _positions = new Vector3[4096];
         private Color32[] _colours = new Color32[4096];
+        private UnityEngine.Vector2[] _corners = new UnityEngine.Vector2[4096];
         private int[] _indices = new int[12288];
+
+        /// <summary>
+        /// For a wire's dashes and bars alone: how far along its pattern and across it each vertex is, in the pattern's own lengths.
+        /// A vertex whose position has no depth is plain, and what is here for it is not read. The page draws the pattern
+        /// (<c>App/page/draw.js</c>). As shapes of their own, a dash or a bar every few units, the wires of a thousand-part drawing
+        /// with nothing driving it were 12 million vertices, made again at every zoom.
+        /// </summary>
+        public UnityEngine.Vector2[] Corners => _corners;
+
+        /// <summary>Whether any of it has a pattern: if not, <see cref="Corners"/> is not handed over.</summary>
+        public bool Marked;
 
         /// <summary>How many vertices have been written since <see cref="Clear"/>.</summary>
         public int VertexCount;
@@ -658,6 +720,7 @@ namespace BitSorter.View
         {
             VertexCount = 0;
             IndexCount = 0;
+            Marked = false;
         }
 
         /// <summary>
@@ -671,6 +734,7 @@ namespace BitSorter.View
                 int size = Mathf.Max(_positions.Length * 2, VertexCount + vertices);
                 System.Array.Resize(ref _positions, size);
                 System.Array.Resize(ref _colours, size);
+                System.Array.Resize(ref _corners, size);
             }
 
             if (IndexCount + indices > _indices.Length)
@@ -690,8 +754,7 @@ namespace BitSorter.View
         }
 
         /// <summary>
-        /// A triangle between three vertices. A chunk over <see cref="WorkbenchGraphic.MeshLimit"/>
-        /// vertices is never handed over, so every index fits a mesh's 16-bit index buffer.
+        /// A triangle between three vertices.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Triangle(int a, int b, int c)
@@ -722,6 +785,8 @@ namespace BitSorter.View
             mesh.Clear();
             mesh.SetVertices(_positions, 0, VertexCount);
             mesh.SetColors(_colours, 0, VertexCount);
+            if (Marked)
+                mesh.SetUVs(0, _corners, 0, VertexCount);
             mesh.SetIndices(_indices, 0, IndexCount, MeshTopology.Triangles, 0, calculateBounds: true);
         }
     }
