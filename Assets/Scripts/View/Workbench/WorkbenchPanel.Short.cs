@@ -66,6 +66,8 @@ namespace BitSorter.View
             if (Chip == null || _description == null || Root == null)
                 return;
             bool isShort = ShellLayout.IsShort(Window), page = PageShowing || AnotherPageShowing;
+            // A page starts at the header's foot and the keys over the controls stand a little above it: their tops showed there.
+            _controls.style.opacity = _timeline.style.opacity = page ? 0f : 1f;
             Show(Chip, !isShort || !page);
             Show(_description, !isShort || page);
         }
