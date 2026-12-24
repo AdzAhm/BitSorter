@@ -194,6 +194,43 @@ namespace UnityEngine.EventSystems
             What = what, X = x, Y = y, Shift = (modifiers & 1) != 0, Ctrl = (modifiers & 2) != 0, Alt = (modifiers & 4) != 0, Meta = (modifiers & 8) != 0,
         };
 
+        /// <summary>How much of the view's time may pass between a press and its second, less than a double-click has, and in one frame of it.</summary>
+        private const double Within = 0.35, AFrame = 0.05;
+
+        private static double _sincePress = double.PositiveInfinity, _owed;
+
+        /// <summary>
+        /// The view counts a double-click on its own time, and a few slow frames can put its two presses too far apart, though the student
+        /// was quick and the browser says so. So just after a press a slow frame passes less of that time, and the rest is given back once
+        /// the next press has come or is too late to be a second. Frames that keep up are never touched.
+        /// </summary>
+        internal static double Held(double step)
+        {
+            int clicks = 0;
+            foreach (Told told in Waiting)
+                if (told.What == What.Down)
+                {
+                    clicks = told.Clicks;
+                    break;
+                }
+
+            if (_sincePress < Within)
+            {
+                double most = clicks > 1 ? Within - _sincePress : clicks == 1 ? double.PositiveInfinity : AFrame;
+                _owed += step - Math.Min(step, most);
+                step = Math.Min(step, most);
+            }
+            _sincePress += step;
+            if (_sincePress >= Within && clicks < 2)
+            {
+                step += _owed;
+                _owed = 0.0;
+            }
+            if (clicks > 0)
+                _sincePress = 0.0;
+            return step;
+        }
+
         internal static void BeginFrame()
         {
             Now.Clear();
@@ -202,14 +239,22 @@ namespace UnityEngine.EventSystems
             Vector2 was = mouse.position.Value;
             mouse.scroll.Value = Vector2.zero;
 
-            // A button pressed, let go and pressed again between two frames waits for the next: a frame can say only one of each.
-            var pressed = new HashSet<int>();
+            // One press a frame, of a button or a key, and the pointer where it was made: what came after it in a slow frame waits
+            // for the next, or a click followed at once by Escape was an Escape and then a click, and a click followed by a move a
+            // click where the pointer had got to.
+            bool pressed = false, acted = false;
             int taken = 0;
             for (; taken < Waiting.Count; taken++)
             {
                 Told told = Waiting[taken];
-                if (told.What == What.Down && !pressed.Add(told.Button))
+                bool held = (told.What == What.KeyDown || told.What == What.KeyUp) && Holds(told.Key);   // held down with a press, to change it
+                bool press = told.What == What.Down || told.What == What.KeyDown && !held;
+                if ((press || held) && pressed)
                     break;
+                if (acted && !float.IsNaN(told.X) && (told.X != mouse.position.Value.x || Screen.height - told.Y != mouse.position.Value.y))
+                    break;
+                pressed |= press;
+                acted |= told.What == What.Down || told.What == What.Up;
                 if (told.What == What.KeyDown && !keys[told.Key].Down && keys[told.Key].ReleasedAt == Time.frameCount)
                     break;
                 Now.Add(told);
@@ -237,6 +282,9 @@ namespace UnityEngine.EventSystems
             Waiting.RemoveRange(0, taken);
             mouse.delta.Value = mouse.position.Value - was;
         }
+
+        private static bool Holds(Key key) => key == Key.LeftShift || key == Key.RightShift || key == Key.LeftCtrl || key == Key.RightCtrl
+            || key == Key.LeftAlt || key == Key.RightAlt || key == Key.LeftMeta || key == Key.RightMeta;
 
         internal static void EndFrame() => Now.Clear();
     }

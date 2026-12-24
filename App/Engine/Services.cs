@@ -40,7 +40,7 @@ namespace UnityEngine
             frameCount++;
             unscaledDeltaTime = (float)step;
             unscaledTimeAsDouble += step;
-            step = Math.Min(step, Longest);
+            step = EventSystems.InputState.Held(Math.Min(step, Longest));
             deltaTime = (float)step;
             timeAsDouble += step;
         }
