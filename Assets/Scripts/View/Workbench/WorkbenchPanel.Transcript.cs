@@ -42,7 +42,7 @@ namespace BitSorter.View
             TranscriptTabLeft = InputsTabLeft + InputsTabWidth + 4f, TranscriptTabWidth = 210f,
             ToolsLeft = StatesTabLeft + StatesTabWidth + 12f;
 
-        private enum DockTab { Waves, Inputs, Transcript, Code, Timing, Logic, States }
+        private enum DockTab { Waves, Inputs, Transcript, Code, Timing, Logic, States, Pipeline }
 
         private DockTab _dockTab = DockTab.Waves;
         private bool _designTab;
@@ -99,6 +99,7 @@ namespace BitSorter.View
             BuildTimingTab(header, palette);
             BuildLogicTab(header, palette);
             BuildStatesTab(header, palette);
+            BuildPipelineTab(header, palette);
         }
 
         /// <summary>A tab: a caption with no edge, in the accent while it is the one shown.</summary>
@@ -118,7 +119,12 @@ namespace BitSorter.View
             bool entering = _dockTab != tab;
             _dockTab = tab;
             bool waves = tab == DockTab.Waves, transcript = tab == DockTab.Transcript, code = tab == DockTab.Code, timing = tab == DockTab.Timing,
-                inputs = tab == DockTab.Inputs, logic = tab == DockTab.Logic, states = tab == DockTab.States;
+                inputs = tab == DockTab.Inputs, logic = tab == DockTab.Logic, states = tab == DockTab.States, pipeline = tab == DockTab.Pipeline;
+            if (_pipelineTools != null)
+                _pipelineTools.style.display = pipeline ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_pipelineList != null)
+                _pipelineList.style.display = pipeline ? DisplayStyle.Flex : DisplayStyle.None;
+            _pipelineDrawn = false;
             if (_statesTools != null)
                 _statesTools.style.display = states ? DisplayStyle.Flex : DisplayStyle.None;
             if (_statesList != null)
@@ -167,7 +173,7 @@ namespace BitSorter.View
 
             SchematicPalette palette = SchematicPalette.Current;
             ShellButton shown = waves ? _wavesTabButton : inputs ? _inputsTabButton : transcript ? _transcriptTabButton : code ? _codeTabButton
-                : logic ? _logicTabButton : states ? _statesTabButton : _timingTabButton;
+                : logic ? _logicTabButton : states ? _statesTabButton : pipeline ? _pipelineTabButton : _timingTabButton;
             _wavesTabButton.style.color = waves ? palette.Text : palette.TextDim;
             if (_inputsTabButton != null)
                 _inputsTabButton.style.color = inputs ? palette.Text : palette.TextDim;
@@ -175,6 +181,8 @@ namespace BitSorter.View
                 _logicTabButton.style.color = logic ? palette.Text : palette.TextDim;
             if (_statesTabButton != null)
                 _statesTabButton.style.color = states ? palette.Text : palette.TextDim;
+            if (_pipelineTabButton != null)
+                _pipelineTabButton.style.color = pipeline ? palette.Text : palette.TextDim;
             _transcriptTabButton.style.color = transcript ? palette.Text : palette.TextDim;
             if (_codeTabButton != null)
                 _codeTabButton.style.color = code ? palette.Text : palette.TextDim;

@@ -53,6 +53,16 @@ async function test(name, run, size = [1667, 1041], scale) {
   await p.context().close();
 }
 
+// The PIPELINE tab: the program's instructions a row each, a cycle gone to by its column, and the tab gone with the processor.
+async function pipeline(p, name = 'pipeline') {
+  await press(p, 'PIPELINE');
+  check(name + ' shows the program', await sees(p, 'addi s0, zero, 0') && await sees(p, /^57 cycles, /, 15000), JSON.stringify(await find(p, /cycles, /)));
+  const head = await find(p, '8');
+  await p.mouse.click(head.x, head.y + 40, { delay: 40 });
+  check(name + ' goes to a cycle and says what happens in it', await sees(p, /^Cycle 8: blt at 014 goes to 00c/), JSON.stringify(await find(p, /^Cycle/)));
+  await picture(p, name);
+}
+
 const only = process.env.ONLY;
 const tests = {
   async 'a circuit is kept'(p) {
@@ -139,6 +149,7 @@ const tests = {
     check('it opens', await sees(p, /^PROGRAM: SUM/, 20000));
     await press(p, 'DESIGN');
     await picture(p, 'processor');
+    await pipeline(p);
   },
 };
 const sizes = { 'laptop-1280': [[1280, 585], 1], 'laptop-1366': [[1366, 657], 1], 'laptop-1536': [[1536, 730], 1.25], 'sharp': [[1440, 790], 2] };
@@ -164,6 +175,10 @@ if (!only) jobs.push(...Object.entries(sizes).map(([n, [size, scale]]) => () => 
   await sees(p, 'KEYS AND GESTURES');
   const map = await find(p, 'KEYS AND GESTURES');
   check(n + ': the keyboard map opens in it', map && map.y > 0 && map.y < 80, JSON.stringify(map));
+  await p.keyboard.press('Escape');
+  await press(p, 'HOME');
+  await press(p, 'PIPELINED RISC-V');
+  await pipeline(p, n + '-pipeline');
 }, size, scale)));
 // Three pages at a time: with no graphics card, more starve one another, and a click lands on a frame not yet drawn.
 await Promise.all([0, 1, 2].map(async () => { while (jobs.length) await jobs.shift()(); }));

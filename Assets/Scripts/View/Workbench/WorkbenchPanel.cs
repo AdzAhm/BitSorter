@@ -1595,6 +1595,7 @@ namespace BitSorter.View
             RefreshInputs();
             RefreshLogic();
             RefreshStates();
+            RefreshPipeline();
 
             // GATES drawn as its boxes past the browser's cap, however it came to be on, says so (the review of #123).
             if (_session?.TakeGatesRefusal() is string capped)

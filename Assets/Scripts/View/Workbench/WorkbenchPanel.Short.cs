@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using BitSorter.ViewModel;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -19,8 +20,8 @@ namespace BitSorter.View
         /// <summary>Where the header is free past its menus, and how much of its right end SAMPLE takes.</summary>
         private float _headerFree, _headerEnd;
 
-        /// <summary>How far left the dock's tools stand of where they do in a tall window.</summary>
-        private float ToolsShift => ShellLayout.IsShort(Window) ? ToolsLeft - ShortToolsLeft : 0f;
+        /// <summary>How far left the dock's tools stand of where they do in a tall window with no PIPELINE tab.</summary>
+        private float ToolsShift => (ShellLayout.IsShort(Window) ? ToolsLeft - ShortToolsLeft : 0f) - PipelineRoom;
 
         private const float ShortTabGap = 2f, ShortToolsLeft = 630f;
 
@@ -28,6 +29,9 @@ namespace BitSorter.View
         private float FitClear => ShellLayout.IsShort(Window) ? 36f : 0f;
 
         private bool? _tabsShort;
+
+        /// <summary>The waves' buttons in their order, each with its width.</summary>
+        private readonly List<(ShellButton Button, float Width)> _waveButtons = new List<(ShellButton, float)>();
 
         /// <summary>
         /// The controls' row, the timeline, and the chip saying what the run is doing, for the window as it is and for what
@@ -100,15 +104,26 @@ namespace BitSorter.View
                          (_wavesTabButton, 8f, 92f, 74f), (_inputsTabButton, InputsTabLeft, InputsTabWidth, 76f),
                          (_transcriptTabButton, TranscriptTabLeft, TranscriptTabWidth, 176f), (_codeTabButton, CodeTabLeft, CodeTabWidth, 62f),
                          (_timingTabButton, TimingTabLeft, TimingTabWidth, 76f), (_logicTabButton, LogicTabLeft, LogicTabWidth, 66f),
-                         (_statesTabButton, StatesTabLeft, StatesTabWidth, 74f),
+                         (_statesTabButton, StatesTabLeft, StatesTabWidth, 74f), (_pipelineTabButton, ToolsLeft - 8f, PipelineTabWidth, PipelineTabNarrow),
                      })
             {
                 ShellTheme.Place(tab, isShort ? next : at, 6f, isShort ? narrow : wide, TabHeight);
                 next += narrow + ShortTabGap;
             }
 
-            foreach (VisualElement tools in new[] { _wavesTools, _inputsTools, _transcriptTools, _codeTools, _timingTools, _logicTools, _statesTools })
+            foreach (VisualElement tools in new[] { _wavesTools, _inputsTools, _transcriptTools, _codeTools, _timingTools, _logicTools, _statesTools, _pipelineTools })
                 tools.style.left = -ToolsShift;
+
+            // With a PIPELINE tab too, a laptop's window has the waves' buttons closer, or EXPORT is off its end.
+            bool close = isShort && HasPipeline;
+            float x = ToolsLeft + KeyRoom;
+            foreach ((ShellButton button, float width) in _waveButtons)
+            {
+                float wide = close ? Mathf.Round(width * 0.86f) : width;
+                button.style.left = x;
+                button.style.width = wide;
+                x += wide + (close ? 4f : 12f) + KeyRoom;
+            }
             ShowDockTab(_dockTab);
         }
     }

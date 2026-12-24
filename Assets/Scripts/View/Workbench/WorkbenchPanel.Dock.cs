@@ -90,6 +90,7 @@ namespace BitSorter.View
             BuildInputsList();
             BuildLogicList();
             BuildStatesList();
+            BuildPipelineList();
             ShowDockTab(DockTab.Waves);
             BuildSplitter(palette);
             BuildFolds(palette);   // after the panels, over their edges (Part 16d)
@@ -159,12 +160,14 @@ namespace BitSorter.View
 
             const float height = 34f;
             float x = ToolsLeft + KeyRoom;
+            _waveButtons.Clear();
             ShellButton Add(string name, string caption, WorkbenchCommand command, float width)
             {
                 ShellButton button = ShellTheme.Button(name, caption, palette, () => Do(command));
                 ShellTheme.Place(button, x, 5f, width, height);
                 ShellTheme.KeyBeside(button, height, WorkbenchKeys.For(command).Cap, palette);
                 _wavesTools.Add(button);
+                _waveButtons.Add((button, width));
                 x += width + 12f + KeyRoom;
                 return button;
             }
@@ -590,6 +593,7 @@ namespace BitSorter.View
             PlaceInputs();
             PlaceLogic();
             PlaceStates();
+            PlacePipeline();
             PlaceFolds();
             FitToolbar(Window.x);
             LayDockTabs();
