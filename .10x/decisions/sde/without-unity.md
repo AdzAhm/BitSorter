@@ -16,3 +16,8 @@ during a slow frame were read out of order or where the pointer had got to since
 A page loaded again now asks for its program only once it has all its files, since the program before it stops serving them then.
 
 Debt: not signed, no icon, not run on Windows or macOS. Very large drawings wait for the page to draw, not for the simulator.
+
+## The PIPELINE tab (2026-12-24)
+As planned in ADR-003. In the shared view, so Unity's version has it too once built there; not compiled or tested in Unity. On a
+laptop's window its rows are closer, and with the tab there the waves' buttons are too, or EXPORT ran off the end.
+Debt: found by names, in one module.

@@ -514,7 +514,12 @@ stretch that way.
   Moore or Mealy as the runs show it; the states round an oval with their arrows,
   `StateDiagramView`, and the next-state table beside them; with nothing to show,
   LOGIC and STATES say why across their body, never only in the header's dim line --
-  a 64-bit ALU's empty tabs looked broken, Part 15h), and a one-line status that
+  a 64-bit ALU's empty tabs looked broken, Part 15h) and, on a five-stage RISC-V alone,
+  PIPELINE (2026-12-24, `PipelineTrace` and `PipelineView`, `.10x/adrs/003-*`: a row an instruction, a
+  column a cycle, as the textbook draws it, with what waits, what is dropped and what is
+  handed on early, and the cycle under the playhead in a line of words; found by the names
+  of the signals between the stages, each cycle held to the run, and a run that does not
+  bear the diagram out stops it there, said; the listing's words are `RiscVText`'s), and a one-line status that
   names the gestures where the pointer is. **QUIT stands at the status line's right end**
   (5.1, Ahmad: "I couldn't exit the simulator unless I exited full screen"; `WorkbenchPanel.Quit.cs`),
   in a desktop build and the editor alone, red as RESET PROGRESS is (`ShellTheme.Destructive`),
