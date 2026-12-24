@@ -63,8 +63,8 @@ namespace BitSorter.Ci
         /// <summary>The kinds of file the generic rule reads: everything a person writes by hand.</summary>
         public static readonly HashSet<string> HandWrittenExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "", ".cs", ".md", ".json", ".txt", ".yml", ".yaml", ".csproj", ".slnx", ".sv", ".svh", ".v",
-            ".vh", ".inc", ".do", ".hex", ".mem", ".py", ".ps1", ".sh", ".html", ".htm", ".css", ".js",
+            "", ".cs", ".md", ".json", ".txt", ".yml", ".yaml", ".csproj", ".props", ".slnx", ".sv", ".svh", ".v",
+            ".vh", ".inc", ".do", ".hex", ".mem", ".py", ".ps1", ".sh", ".html", ".htm", ".css", ".js", ".mjs",
             ".jslib", ".jspre", ".xml", ".asmdef", ".asmref", ".rsp", ".shader", ".hlsl", ".cginc", ".uss",
             ".uxml", ".gitignore", ".gitattributes", ".editorconfig",
         };
