@@ -4,12 +4,12 @@ using UnityEngine;
 namespace BitSorter.View
 {
     /// <summary>
-    /// Hands an export to the player (Part 9b-4): in a browser, a download; on a desktop and in the
-    /// editor, a file in the Exports folder beside the save.
+    /// Hands an export to the player (Part 9b-4): a download, in a browser and in BitSorter's own
+    /// download alike.
     /// </summary>
     /// <remarks>
     /// **A browser build cannot write a file the player can find**: its persistent data path is the
-    /// page's own storage. So it hands the bytes to the page (<c>Plugins/WebGL/BitSorterFiles.jslib</c>),
+    /// page's own storage. So it hands the bytes to the page (<c>App/page/files.js</c>),
     /// which makes them a Blob and clicks a link with a download name -- what a page's own "save as" does,
     /// and allowed in the iframe Unity Play and itch.io run the game in, since it follows a click the
     /// player made.

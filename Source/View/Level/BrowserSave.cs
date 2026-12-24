@@ -3,12 +3,12 @@ namespace BitSorter.View
 {
     /// <summary>
     /// The save in a browser with BitSorter open in two tabs (browser-1; Ahmad's decision, 2026-11-03: warn and reload):
-    /// what <see cref="ProgressStore"/> says to the page, through <c>Assets/Plugins/WebGL/BitSorterSave.jslib</c>, so each
-    /// tab hears of a save another writes. Everywhere else -- the editor, a desktop build, the tests -- nothing is called, and
-    /// the stamp in the file itself says it, a second BitSorter writing the same file.
+    /// what <see cref="ProgressStore"/> says to the page, through <c>App/page/files.js</c>, so each
+    /// tab hears of a save another writes. In the download the stamp in the file itself says it too, a second BitSorter
+    /// writing the same file.
     /// </summary>
     /// <remarks>
-    /// **A tab's file system is its own.** Unity keeps a browser build's persistent data path in memory, read from IndexedDB
+    /// **A tab's file system is its own.** The page keeps BitSorter's files in memory, read from IndexedDB
     /// once as the page loads and written back whole whenever a file in it changes, so the file a tab reads is the one it
     /// loaded with, whatever another tab has written since -- and anything it writes, a setting included, carries that older
     /// save back over the newer. The page tells every tab of each save once it is in IndexedDB; a tab that hears of one not

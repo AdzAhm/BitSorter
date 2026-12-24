@@ -22,8 +22,8 @@ namespace BitSorter.ViewModel
     /// too**: two points within 1e-5 of each other are equal, which <see cref="SchematicView"/>'s
     /// "did anything move" answers rely on. <see cref="Equals(Vec2)"/> is exact, as Unity's is.
     ///
-    /// **Held to it, not trusted:** an Edit Mode test computes every member here and its Unity
-    /// counterpart for a million random cases and compares the bits, since a published source is not
+    /// **Held to it while there was a Unity to hold it to:** until 2026-12-24 a test computed every member here and
+    /// its Unity counterpart for a million random cases and compared the bits, since a published source is not
     /// the compiled code -- <see cref="Distance"/> was the one that differed. Every member is marked
     /// for inlining, as Unity's are, because the painter does its arithmetic in these on every frame.
     /// </remarks>

@@ -47,7 +47,7 @@ namespace BitSorter.View
         public const int PanelCorner = 10;
 
         /// <summary>
-        /// Must equal the canvas's <c>referencePixelsPerUnit</c>, which the scene builder leaves at
+        /// Must equal the canvas's <c>referencePixelsPerUnit</c>, which <c>AppScene</c> leaves at
         /// Unity's default, or a nine-sliced corner is drawn at some other size than it was cut.
         /// </summary>
         public const float UiPixelsPerUnit = 100f;

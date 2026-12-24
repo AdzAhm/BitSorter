@@ -7,14 +7,13 @@ using UnityEngine;
 namespace BitSorter.View
 {
     /// <summary>
-    /// What an import reads (Part 13d): the files the player picks, or a folder's -- in a browser through the page's own
-    /// picker, and since 5.1 on a desktop and in the editor through Windows' own Open dialog (<see cref="Choose"/>), where it
-    /// read only the Import folder beside the save. That folder is still where COMPARE WITH MODELSIM'S RUN finds ModelSim's
+    /// What an import reads (Part 13d): the files the player picks, or a folder's -- through the page's own
+    /// picker. The Import folder beside the save is where COMPARE WITH MODELSIM'S RUN finds ModelSim's
     /// dump (<see cref="NewestDump"/>).
     /// </summary>
     /// <remarks>
     /// **A browser build cannot read the player's disk**, only what the player hands the page. So the page opens its own
-    /// file picker (<c>Plugins/WebGL/BitSorterFiles.jslib</c>), reads what is picked as text, and keeps it until the game
+    /// file picker (<c>App/page/files.js</c>), reads what is picked as text, and keeps it until the game
     /// takes it (<see cref="TryTake"/>), a frame or a few later -- the pull the code editor's bridge uses (Part 12f), so
     /// nothing in the page calls into the game.
     ///

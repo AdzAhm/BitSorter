@@ -11,9 +11,8 @@ namespace BitSorter.SystemVerilog
     /// by Tools/ci/Repo.Tests.
     ///
     /// Pure C# 9 with no engine references, no reflection, no threads and no file access of its own,
-    /// so it builds unchanged under the plain .NET SDK, Unity's IL2CPP and WebGL. Tools/ci builds it
-    /// against netstandard2.1, the profile Unity compiles against, so an API Unity lacks fails there
-    /// before it reaches the editor.
+    /// so it runs unchanged under .NET on a computer and as WebAssembly in a browser. Tools/ci builds it
+    /// against netstandard2.1, which keeps out what a browser build could not have.
     /// </remarks>
     public static class SystemVerilogLayer
     {

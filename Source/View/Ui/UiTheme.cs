@@ -10,8 +10,8 @@ namespace BitSorter.View
     /// <remarks>
     /// The interface is assembled in code rather than authored in the scene, matching how the rest
     /// of the view works -- <see cref="ProceduralSprites"/> draws every sprite at runtime. The scene is
-    /// generated too, so an authored hierarchy would be dozens of RectTransforms for the scene builder
-    /// to reproduce by hand and get subtly wrong.
+    /// generated too, so an authored hierarchy would be dozens of RectTransforms for
+    /// <c>AppScene</c> to reproduce by hand and get subtly wrong.
     ///
     /// Colours come from <see cref="Palette"/>. The sizes of the 4.x game's HUD -- its rows, corners, cards, banner and
     /// toast -- went with the game, in Part 16b.
@@ -30,7 +30,7 @@ namespace BitSorter.View
         /// The canvas size every offset in this file is expressed against.
         /// </summary>
         /// <remarks>
-        /// The scene builder hands this to the CanvasScaler, rather than stating 1920x1080 of its
+        /// <c>AppScene</c> hands this to the CanvasScaler, rather than stating 1920x1080 of its
         /// own, so "canvas units" means one thing in both places.
         /// </remarks>
         public static readonly Vector2 ReferenceResolution = new Vector2(1920f, 1080f);

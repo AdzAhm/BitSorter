@@ -2,7 +2,7 @@
 App/ as planned in ADR-001: engine, view build, browser program, page, tests. The view's scripts are unchanged. Four files that call
 the Unity page's plugin are rewritten as they are compiled, the originals untouched.
 
-Debt: App is not in the CI. The code still says `using UnityEngine`.
+Debt: the code still says `using UnityEngine`.
 
 ## A laptop's window (2026-12-24)
 Words stop at 0.9 pixels a unit (`Screen.UnitScale`), so a laptop's window holds about 1520 by 730 units, and the workbench has a
@@ -21,3 +21,9 @@ Debt: not signed, no icon, not run on Windows or macOS. Very large drawings wait
 As planned in ADR-003. In the shared view, so Unity's version has it too once built there; not compiled or tested in Unity. On a
 laptop's window its rows are closer, and with the tab there the waves' buttons are too, or EXPORT ran off the end.
 Debt: found by names, in one module.
+
+## Unity out of the repository (2026-12-24)
+As planned in ADR-004. Gone with Unity's builds, and not replaced: QUIT, full screen, vertical sync, the frame cap, drawing less while
+still, the reference shots and the GIF recorder. App is built and tested by the CI.
+Debt: `CodeEditorView` and `FoldedView` still hold the code editor Unity's desktop build had, which the page's CodeMirror replaced; the
+DATA switch does nothing, and stays until Ahmad says; the README's pictures are 5.1's.

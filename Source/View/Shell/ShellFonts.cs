@@ -7,7 +7,7 @@ namespace BitSorter.View
     /// <summary>
     /// The shell's typeface, IBM Plex Sans as the rest of the game sets it (Part 11a). UI Toolkit draws text with
     /// TextCore's own font assets rather than TextMesh Pro's, so the shell makes one of its own from the two TTFs this
-    /// component holds -- put in the scene by the scene builder, so the fonts ship in every build -- the first time a
+    /// component holds -- given to it by <c>AppScene</c> -- the first time a
     /// label asks.
     /// </summary>
     public sealed class ShellFonts : MonoBehaviour

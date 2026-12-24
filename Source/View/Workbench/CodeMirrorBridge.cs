@@ -3,10 +3,8 @@ using UnityEngine;
 namespace BitSorter.View
 {
     /// <summary>
-    /// CodeMirror over the canvas, in a browser build (Part 12f): the calls <see cref="CodeEditorView"/> makes to the page,
-    /// through <c>Assets/Plugins/WebGL/BitSorterCode.jslib</c>, to the editor bundled in <c>codemirror.jspre</c>. Everywhere
-    /// else -- the editor, a desktop build, the tests -- <see cref="Available"/> is false, nothing is called, and the code is
-    /// typed in TextMesh Pro's field.
+    /// CodeMirror over the canvas (Part 12f): the calls <see cref="CodeEditorView"/> makes to the page,
+    /// through <see cref="PageCalls"/>, to the editor bundled in <c>App/page/codemirror.js</c>.
     /// </summary>
     internal static class CodeMirrorBridge
     {

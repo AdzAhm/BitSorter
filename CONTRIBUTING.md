@@ -26,7 +26,7 @@ A blank issue is fine for anything else. Search first: if someone has already re
 a comment there with what you saw is worth more than a second issue.
 
 A bug report needs four things: the version (at the foot of the start page), whether you
-were in a browser or on Windows, what you drew or wrote, and what you expected on the waves
+were in a browser or in the download, what you drew or wrote, and what you expected on the waves
 against what BitSorter showed. For the third, the best thing is the project itself: FILE,
 EXPORT PROJECT saves a zip of every file the circuit is, which anyone can open with IMPORT.
 Say which look you had, under SETTINGS, STYLE, if the bug is in how something is drawn, and
@@ -72,13 +72,13 @@ the same thing.
 
 ## Suggesting or writing an exercise
 
-An Exercise is one JSON file in `Assets/Resources/Exercises/`, with its reference solution
+An Exercise is one JSON file in `Exercises/`, with its reference solution
 as SystemVerilog in `Tools/ci/Exercises/solutions/<id>.sv`. Start from one close to the one
 you want; `pick-a-lane.json` and `pass-it-on.json` are short.
 
 | Field | What it does |
 |---|---|
-| `id` | What it is known by for good: solves, saved answers and analytics are kept under it, so it never changes. The first thirty are the 4.x levels' names. |
+| `id` | What it is known by for good: solves and saved answers are kept under it, so it never changes. The first thirty are the 4.x levels' names. |
 | `title`, `order`, `chapter` | Its name, and where it sits in the run. Orders need not be tens. The run goes chapter by chapter. |
 | `goal` | The objective, stated plainly. It may name parts. |
 | `hint` | A nudge towards the answer. It may name at most one of the parts it stocks, and never which part makes which output; `ExerciseCurriculumTests` checks. |
@@ -104,17 +104,15 @@ are shown but not taught, and assembly and memory addressing are out.
 
 ## Setting up
 
-1. Install **Unity 6.3 LTS (6000.3.11f1)** from Unity Hub. Other versions may upgrade the
-   project in ways that are hard to review.
+1. Install the [.NET SDK](https://dotnet.microsoft.com/) (10.0) with its browser workload,
+   `dotnet workload install wasm-tools`, and [Node.js](https://nodejs.org/).
 2. Clone the repository, or your fork of it (see
-   [Forking and pull requests](#forking-and-pull-requests)), and open the folder in Unity
-   Hub.
-3. Run **BitSorter → Build Play Scene** once. The scene is generated from code, so this is
-   how you get a scene that matches the code you have.
-4. Press Play.
+   [Forking and pull requests](#forking-and-pull-requests)).
+3. `node App/build.mjs --fast`, then serve `App/dist` with any server of static files, such as
+   `python -m http.server --directory App/dist`, and open it.
 
-To work on the engine, the language or the document you need no Unity at all. Install the
-.NET SDK (10.0) and run `dotnet test Tools/ci/BitSorter.Ci.slnx`. Install
+To work on the engine, the language or the document you need only the .NET SDK: run
+`dotnet test Tools/ci/BitSorter.Ci.slnx`. Install
 [Icarus Verilog](https://steveicarus.github.io/iverilog/) too, or the oracle tests are
 skipped.
 
@@ -122,12 +120,14 @@ skipped.
 
 These are enforced by tests where they can be, and by review where they cannot.
 
-- **`Assets/Scripts/SystemVerilog`, `Sim`, `Board` and `ViewModel` are pure C#** with no
-  Unity references, no reflection, no threads and no file access, each its own assembly,
+- **`Source/SystemVerilog`, `Sim`, `Board` and `ViewModel` are pure C#** with nothing of the
+  interface's, no reflection, no threads and no file access, each its own assembly,
   pointing one way: SystemVerilog <- Sim <- Board <- ViewModel <- View.
-  `Assets/Scripts/View/` draws them and changes them only through their commands.
-  `Tools/ci/Repo.Tests` holds this, and refuses a file under `View/Workbench` that uses no
-  Unity, because that belongs in the view-model.
+  `Source/View/` draws them and changes them only through their commands.
+  `Tools/ci/Repo.Tests` holds this, and refuses a file under `View/Workbench` that uses
+  nothing of `UnityEngine`, because that belongs in the view-model.
+- **`UnityEngine` here is not Unity.** The view was written on Unity, and `App/Engine` is the
+  part of it the view uses, written for BitSorter. A type or member it lacks is added there.
 - **The engine is deterministic.** The order drivers are visited in within a delta cycle
   can never change a run, and a test shuffles it. Do not add anything that breaks that.
 - **Nothing from the course comes into this repository.** The course's files hold student
@@ -137,8 +137,7 @@ These are enforced by tests where they can be, and by review where they cannot.
   add one to its allowlist unless you have checked that it is not an ID. If you have the
   course's files on your machine, never copy one into the repository, a test, an issue or
   a pull request.
-- **The scene is generated.** `HalfAdderDemoSceneBuilder` is the only authority on what is
-  in it; anything added by hand is lost on the next build.
+- **The scene is made in code.** `App/View/AppScene.cs` is the only authority on what is in it.
 - **The interface is built in code.** Colours come from `Palette` and the looks'
   `SchematicPalette`s, text sizes from `UiType`. No colour or size literals.
 - **Keys go through one place:** `UiText.Keyboard` for reading keys, which is null while a
@@ -148,25 +147,22 @@ These are enforced by tests where they can be, and by review where they cannot.
 
 ## Tests
 
-- **Without Unity:** `dotnet test Tools/ci/BitSorter.Ci.slnx` builds the pure layers
-  against netstandard2.1, the profile Unity compiles them against, and runs their tests,
-  the repository's rules and the oracle. CI runs it on every push.
+- **The pure layers:** `dotnet test Tools/ci/BitSorter.Ci.slnx` builds them and runs their
+  tests, the repository's rules and the oracle. CI runs it on every push.
 - **The oracle.** Icarus Verilog is the simulator BitSorter's engine is held to. Every
   construct gets a test, and a comparison against Icarus wherever it can run it, with the
   designs in `Tools/ci/Oracle/corpus`. Where Icarus and the language standard disagree, the
   standard wins and the difference is written in [Docs/oracle-notes.md](Docs/oracle-notes.md).
   CI installs Icarus and fails if it is missing, rather than skipping. ModelSim is a second
   oracle, run wherever it is installed and skipped where it is not, since it is licensed.
-- **In the editor:** **BitSorter → Run Tests**, or Window → General → Test Runner. There are
-  two suites: Edit Mode (no scene, fast) and Play Mode (the real scene, on a scratch save
-  that never touches your own progress). Use the PlayMode tab, not the Player tab, which
-  builds a whole player first.
+- **The interface:** `node App/build.mjs --native`, then `dotnet test App/View.Tests`. They run
+  the view with its page in a browser with no window, on a scratch save that never touches
+  your own. `node App/Tests/page.mjs http://localhost:8102/` uses the built site as a student
+  would, with a real mouse and keyboard.
 - **A bug fix is two commits:** a test that fails and still compiles, then the fix that
   makes it pass. That keeps the history bisectable.
-- **Visual changes are checked against the reference shots.** Run **BitSorter → Capture
-  Reference Shots** before and after. Two captures of the same code are identical to the
-  pixel, so a change that claims not to move anything can be held to it. Say in the pull
-  request which shots changed and why.
+- **A visual change comes with screenshots**, before and after, in every look it touches. Say in
+  the pull request what changed and why.
 
 ## Forking and pull requests
 
@@ -193,7 +189,7 @@ You do not need write access to contribute. The usual GitHub flow:
 
 4. **Commit** as you go. One change per commit, with a short message in the style of the
    history: `feat: ...`, `fix: ...`, `test: ...`, `docs: ...`, `chore: ...`. Keep unrelated
-   changes apart: a fix, a re-saved scene and a panel tweak are three commits. If your
+   changes apart: a fix, a new exercise and a panel tweak are three commits. If your
    change makes a paragraph in `CLAUDE.md`, the README or the architecture notes untrue,
    correct it in the same change.
 5. **Push the branch to your fork** and open a pull request against `main` on
@@ -207,14 +203,14 @@ You do not need write access to contribute. The usual GitHub flow:
    #12" closes it when the pull request is merged), how you tested it, and for screenshots
    of anything visible.
 7. **Review.** Expect questions and small requests; push more commits to the same branch to
-   answer them. CI runs the tests that need no Unity on every push.
+   answer them. CI runs the tests on every push.
 
 If `main` moves on while you work, bring your branch up to date with `git fetch upstream`
 then `git rebase upstream/main`, and push again with `git push --force-with-lease`.
 
 Two kinds of change need an issue and a yes first, because they change a promise made to
-the people who use BitSorter: anything about what data it sends (see "What it collects" in
-the README), and anything that ranks people against each other or against a par score.
+the people who use BitSorter: anything that would make it send data anywhere (see "What it
+collects" in the README), and anything that ranks people against each other or against a par score.
 
 ## Licence
 

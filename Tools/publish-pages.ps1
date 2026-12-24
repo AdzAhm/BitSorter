@@ -1,12 +1,13 @@
 <#
 .SYNOPSIS
-    Publishes Build/WebGL to the gh-pages branch on GitHub.
+    Publishes App/dist to the gh-pages branch on GitHub.
 
 .DESCRIPTION
-    Build the player first with BitSorter -> Build WebGL Player, then run this.
+    Build the site first with `node App/build.mjs` (without --fast), then run this.
+    It replaces the public site at once.
 
     The branch is rebuilt from nothing on every run and force-pushed, so its
-    history never grows. That is deliberate: a 16 MB WebGL build barely deltas
+    history never grows. That is deliberate: a build of some megabytes barely deltas
     against the previous one, so appending commits would add roughly the whole
     build to the repository every time. Nobody needs last week's binaries.
 
@@ -14,7 +15,7 @@
     git init rather than git clone. A fresh repository's first commit has no
     parent, which is exactly what an orphan branch is -- so there is no
     "empty the working tree" step to get wrong, and nothing ever runs git rm
-    inside the project folder while Unity is watching it.
+    inside the project folder.
 
 .PARAMETER Branch
     Branch to publish to. Defaults to gh-pages.
@@ -47,8 +48,8 @@ function Invoke-Git {
     # (`& .\Tools\publish-pages.ps1 2>&1`), Windows PowerShell turns each of those lines into an
     # error record, and under the script's Stop the first one ended it -- after the push had gone
     # through, so a publish that worked was reported as a failure, at both 3.0.1 and 3.0.2. Here
-    # those records are only passed on, and the exit code below decides. In a console, the way
-    # the Unity menu opens it, nothing changes: git writes straight to the window, progress meter
+    # those records are only passed on, and the exit code below decides. In a console
+    # nothing changes: git writes straight to the window, progress meter
     # and any credential prompt included.
     $ErrorActionPreference = 'Continue'
 
@@ -73,50 +74,44 @@ function Get-PagesUrl {
 }
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$webglPath = Join-Path $repoRoot 'Build\WebGL'
-$indexPath = Join-Path $webglPath 'index.html'
+$sitePath = Join-Path $repoRoot 'App\dist'
+$indexPath = Join-Path $sitePath 'index.html'
 
 # ---------------------------------------------------------------------
 # Is there a build to publish, and is it the current one?
 # ---------------------------------------------------------------------
 
 if (-not (Test-Path $indexPath)) {
-    throw "No WebGL build at $webglPath. Run BitSorter -> Build WebGL Player first."
+    throw "No build at $sitePath. Run node App/build.mjs first."
 }
 
-foreach ($required in @('Build', 'TemplateData')) {
-    if (-not (Test-Path (Join-Path $webglPath $required))) {
-        throw "$webglPath is missing its $required folder. The build did not finish."
+foreach ($required in @('framework', 'fonts')) {
+    if (-not (Test-Path (Join-Path $sitePath $required))) {
+        throw "$sitePath is missing its $required folder. The build did not finish."
     }
 }
 
-# The newest file in the output, not index.html. Unity leaves index.html alone when the
-# template renders identically, so a rebuild that changes only code leaves its timestamp
-# hours behind -- which made this report a stale time and then wrongly accuse a current
-# build of being stale.
-$buildTime = (Get-ChildItem -Path $webglPath -Recurse -File |
+# The newest file in the output, not index.html, which is copied with the date it had.
+$buildTime = (Get-ChildItem -Path $sitePath -Recurse -File |
     Sort-Object LastWriteTime -Descending |
     Select-Object -First 1).LastWriteTime
 
-Write-Host "Build:  $webglPath" -ForegroundColor Cyan
+Write-Host "Build:  $sitePath" -ForegroundColor Cyan
 Write-Host "Built:  $buildTime"
 
-$assetsPath = Join-Path $repoRoot 'Assets'
-
-# Only things that actually end up in the player. Editor and test code is compiled
-# into assemblies a WebGL build never contains, so counting them would raise a
-# warning on every publish that followed a tooling change -- and a warning that
-# cries wolf is one nobody reads.
-$newestAsset = Get-ChildItem -Path $assetsPath -Recurse -File -Include '*.cs', '*.json', '*.unity' |
-    Where-Object { $_.FullName -notmatch '\\(Editor|Tests)\\' } |
+# Only what ends up in the site: a warning that followed every change to a test or a tool is
+# one nobody would read.
+$newestSource = @('Source', 'Exercises', 'App\Engine', 'App\View', 'App\Browser', 'App\page') |
+    ForEach-Object { Get-ChildItem -Path (Join-Path $repoRoot $_) -Recurse -File } |
+    Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' } |
     Sort-Object LastWriteTime -Descending |
     Select-Object -First 1
 
-if ($newestAsset -and $newestAsset.LastWriteTime -gt $buildTime) {
+if ($newestSource -and $newestSource.LastWriteTime -gt $buildTime) {
     Write-Host ''
-    Write-Host "WARNING: $($newestAsset.Name) changed after this build was made." -ForegroundColor Yellow
+    Write-Host "WARNING: $($newestSource.Name) changed after this build was made." -ForegroundColor Yellow
     Write-Host "         You are about to publish a stale build." -ForegroundColor Yellow
-    Write-Host "         Rebuild with BitSorter -> Build WebGL Player, or continue anyway." -ForegroundColor Yellow
+    Write-Host "         Rebuild with node App/build.mjs, or continue anyway." -ForegroundColor Yellow
     Write-Host ''
 }
 
@@ -138,7 +133,7 @@ if ([string]::IsNullOrWhiteSpace($dirty)) {
     $sourceLabel = "$sourceCommit+dirty"
 }
 
-$commitMessage = "Deploy WebGL build from $sourceLabel"
+$commitMessage = "Deploy site from $sourceLabel"
 
 Write-Host "Source: $sourceLabel"
 Write-Host "Remote: $remoteUrl"
@@ -159,12 +154,10 @@ try {
 
     # Publish the bytes that were built, not a rewritten copy of them. With the
     # global core.autocrlf=true this machine has, git would normalise line endings
-    # in index.html and style.css on commit. It happens to be a no-op here because
-    # Unity emits LF -- but "happens to be" is not a guarantee, and a mangled
-    # payload would show up as a blank page with a decompression error.
+    # in index.html and the scripts on commit.
     Invoke-Git -Arguments @('config', 'core.autocrlf', 'false') -In $tempRepo
 
-    Copy-Item -Path (Join-Path $webglPath '*') -Destination $tempRepo -Recurse -Force
+    Copy-Item -Path (Join-Path $sitePath '*') -Destination $tempRepo -Recurse -Force
 
     # Skips Jekyll entirely. Not strictly needed for this file set -- nothing here
     # starts with an underscore -- but it removes a build step and a class of surprise.

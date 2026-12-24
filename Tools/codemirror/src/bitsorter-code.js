@@ -1,5 +1,5 @@
 // The code editor BitSorter's browser build shows over a written block (Part 12f): CodeMirror 6 in a box laid over the
-// game's canvas, where the circuit's window is. The game drives it through window.BitSorterCode, from its .jslib; it
+// game's canvas, where the circuit's window is. The game drives it through window.BitSorterCode, from App/page/main.js; it
 // never reaches into the game. Bundled by build.mjs into App/page/codemirror.js.
 
 import { EditorState, Compartment } from "@codemirror/state";

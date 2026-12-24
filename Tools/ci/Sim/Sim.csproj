@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    BitSorter 5.0's engine layer, built without Unity: netstandard2.1 and C# 9, as Unity builds it.
+    BitSorter 5.0's engine layer: netstandard2.1 and C# 9.
     It references the SystemVerilog layer and nothing else, which is the direction the layers point in.
   -->
 
