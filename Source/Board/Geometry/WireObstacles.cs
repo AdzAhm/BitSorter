@@ -73,16 +73,22 @@ namespace BitSorter.Board
                 bool across = Math.Abs(a.Y - b.Y) < Near;
                 if (across && Math.Abs(a.X - b.X) < Near)
                     continue;
-                var lines = across ? _across : _upright;
-                double at = across ? a.Y : a.X;
-                double lo = across ? Math.Min(a.X, b.X) : Math.Min(a.Y, b.Y), hi = across ? Math.Max(a.X, b.X) : Math.Max(a.Y, b.Y);
-                if (!lines.TryGetValue(Key(at), out var pieces))
-                    continue;
-                foreach ((double Lo, double Hi, int Net) piece in pieces)
-                    if (!Owns(own, piece.Net) && lo < piece.Hi + Apart - Near && hi > piece.Lo - Apart + Near)
-                        return true;
+                if (across ? RunsAlongAnother(true, a.Y, Math.Min(a.X, b.X), Math.Max(a.X, b.X), own)
+                        : RunsAlongAnother(false, a.X, Math.Min(a.Y, b.Y), Math.Max(a.Y, b.Y), own))
+                    return true;
             }
 
+            return false;
+        }
+
+        /// <summary>The same of one piece: at a height where it runs <paramref name="across"/>, else a column, from <paramref name="lo"/> to <paramref name="hi"/>.</summary>
+        public bool RunsAlongAnother(bool across, double at, double lo, double hi, ICollection<int> own)
+        {
+            if (!(across ? _across : _upright).TryGetValue(Key(at), out var pieces))
+                return false;
+            foreach ((double Lo, double Hi, int Net) piece in pieces)
+                if (lo < piece.Hi + Apart - Near && hi > piece.Lo - Apart + Near && !Owns(own, piece.Net))
+                    return true;
             return false;
         }
 
@@ -125,6 +131,75 @@ namespace BitSorter.Board
                 if (OnAnotherWire(route[i], own))
                     return false;
             return true;
+        }
+
+        /// <summary>
+        /// How far a piece that starts at <paramref name="from"/> may run before <see cref="Clear"/> refuses every route it is a
+        /// piece of: along its height to the right or the left, or up or down its column, as <paramref name="across"/> and
+        /// <paramref name="up"/> say. A height or column no further than <paramref name="limit"/>; one short of
+        /// <paramref name="from"/> when something stands on it already. <paramref name="start"/> and <paramref name="end"/> are
+        /// the route's own two pins.
+        /// </summary>
+        /// <remarks>
+        /// Every test <see cref="Clear"/> makes of a piece -- along a wire, through a corner or a pin, through a body -- that
+        /// refuses it refuses a longer one from the same point the same way. So one walk along the line, up to the first thing
+        /// on it, answers for every column a route might turn at, where each was tried in turn: a wire across a drawing a
+        /// thousand cells wide tried eight thousand, nearly all of them past the first part in its way. The tests are
+        /// <see cref="Clear"/>'s own, tolerances and all, and must stay so.
+        /// </remarks>
+        public double Reach(Point from, bool across, bool up, double limit, ICollection<int> own, Point start, Point end)
+        {
+            double at = across ? from.Y : from.X, here = across ? from.X : from.Y;
+            double way = up ? 1 : -1;
+            // Everything is measured the way the piece runs, so that the nearest is the least: "here" and "stop" are signed so.
+            double stop = way * limit;
+            here *= way;
+
+            if ((across ? _across : _upright).TryGetValue(Key(at), out var pieces))
+                foreach ((double Lo, double Hi, int Net) piece in pieces)
+                {
+                    double near = up ? piece.Lo : -piece.Hi, far = up ? piece.Hi : -piece.Lo;
+                    if (near - Apart + Near < stop && here < far + Apart - Near && !Owns(own, piece.Net))
+                        stop = near - Apart + Near;
+                }
+
+            int a0 = SquareOf(at - Near), a1 = SquareOf(at + Near);
+            for (int along = SquareOf(way * here - way * Near); ; along += (int)way)
+            {
+                // The square's nearest edge, past what already stops it: nothing in it can stop it sooner.
+                if ((up ? along : -(along + 1)) * Square - Near > stop)
+                    break;
+                for (int beside = a0; beside <= a1; beside++)
+                {
+                    long square = across ? SquareKey(along, beside) : SquareKey(beside, along);
+                    if (_corners.TryGetValue(square, out var corners))
+                        foreach ((Point At, int Net) corner in corners)
+                            if (InTheWay(corner.At) && !Owns(own, corner.Net))
+                                stop = way * (across ? corner.At.X : corner.At.Y) - Near;
+                    if (_pins.TryGetValue(square, out var pins))
+                        foreach (Point pin in pins)
+                            if (InTheWay(pin) && !Same(pin, start) && !Same(pin, end))
+                                stop = way * (across ? pin.X : pin.Y) - Near;
+                    if (_bodies.TryGetValue(square, out var bodies))
+                        foreach (PartOutline body in bodies)
+                        {
+                            double low = across ? body.Bottom : body.Left, high = across ? body.Top : body.Right;
+                            if (at >= high - Near || at <= low + Near)
+                                continue;
+                            double near = across ? (up ? body.Left : -body.Right) : (up ? body.Bottom : -body.Top);
+                            double far = across ? (up ? body.Right : -body.Left) : (up ? body.Top : -body.Bottom);
+                            if (here < far - Near && near + Near < stop)
+                                stop = near + Near;
+                        }
+                }
+            }
+            return way * stop;
+
+            bool InTheWay(Point p)
+            {
+                double beside = across ? p.Y : p.X, along = way * (across ? p.X : p.Y);
+                return beside > at - Near && beside < at + Near && along > here - Near && along - Near < stop;
+            }
         }
 
         /// <summary>Whether <paramref name="p"/> lies on a wire of a net not in <paramref name="own"/>.</summary>
