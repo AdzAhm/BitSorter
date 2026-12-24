@@ -12,6 +12,7 @@ namespace BitSorter.Browser
         private const string From = "page";
         [JSImport("log", From)] internal static partial void Log(int level, string text);
         [JSImport("open", From)] internal static partial void Open(string url);
+        [JSImport("scale", From)] internal static partial void Scale(double unit);
         [JSImport("copy", From)] internal static partial void Copy(string text);
         [JSImport("shell", From)] internal static partial void Shell(string changes);
         [JSImport("measure", From)] internal static partial void Measure(nint ids, nint places, int count);

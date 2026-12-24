@@ -107,3 +107,4 @@ desktop.ini
 # The CodeMirror bundle tooling (Part 12f): installed by build.ps1 from the lock file, never committed.
 Tools/codemirror/node_modules/
 /App/dist/
+/App/dist-native/

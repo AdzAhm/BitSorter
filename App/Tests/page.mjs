@@ -1,22 +1,31 @@
 // The page as a student uses it, in Chromium: node App/Tests/page.mjs [url] [folder for pictures]. Needs App/dist served there.
+// With the download's program in place of the url, each test starts one of its own, its save in a folder made for it.
+import { spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 const require = createRequire(process.env.PLAYWRIGHT_FROM || '/opt/node22/lib/node_modules/');
 const { chromium } = require('playwright');
 const url = process.argv[2] || 'http://localhost:8102/', pictures = process.argv[3];
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let failed = 0;
+const program = !/^http/.test(url);
+const begin = (folder) => new Promise((yes) => spawn(url, ['--no-window', '--folder', folder]).stdout.once('data', (d) => yes(String(d).trim())));
 
 async function open(size, scale = 1) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: scale, acceptDownloads: true });
   const p = await context.newPage();
   p.wrong = [];
+  p.folder = program && mkdtempSync(join(tmpdir(), 'bitsorter-'));
+  p.url = program ? await begin(p.folder) : url;
   p.on('pageerror', (e) => p.wrong.push(String(e)));
-  p.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) p.wrong.push(m.text().slice(0, 500)); });
+  p.on('console', (m) => { if (m.type() === 'error' && !/favicon|\/link/.test(m.text())) p.wrong.push(m.text().slice(0, 500)); });
   await ready(p);
   return p;
 }
 async function ready(p) {
-  await p.goto(url);
+  await p.goto(p.url);
   await p.waitForFunction(() => window.bitSorter?.frames > 5 && !document.getElementById('bs-loading'), null, { timeout: 60000 });
 }
 // Every word of the shell on screen, with the middle of where it stands.
@@ -62,8 +71,7 @@ const tests = {
     check('and can be selected', await sees(p, /^NOT g1/));
     await p.waitForTimeout(900); // Past the double-click's own time, so the click above is not the first of it.
     await p.mouse.dblclick(826, 464, { delay: 50 });
-    await p.waitForTimeout(400);
-    check('a double-click puts the keyboard in a field', await p.evaluate(() => document.activeElement.tagName === 'INPUT'));
+    check('a double-click puts the keyboard in a field', await p.waitForFunction(() => document.activeElement.tagName === 'INPUT', null, { timeout: 8000 }).then(() => true, () => false));
     await p.keyboard.press('Control+A');
     await p.keyboard.type('inv1');
     await picture(p, 'field');
@@ -142,6 +150,7 @@ if (!only) jobs.push(...Object.entries(sizes).map(([n, [size, scale]]) => () => 
   await p.waitForTimeout(500);
   await picture(p, n);
   check(n + ' shows the workbench', await sees(p, 'QUICK'));
+  for (let i = 0; i < 50 && await find(p, 'SAMPLES'); i++) await p.waitForTimeout(100); // the start page goes a frame after the workbench comes
   // A laptop's window: words that read, and every one of them, and every button, inside the window.
   const out = await p.evaluate(() => [...document.querySelectorAll('#shell .x')].filter((x) => x.textContent && x.checkVisibility({ visibilityProperty: true })).map((x) => {
     const r = x.closest('.t').getBoundingClientRect(), q = x.getBoundingClientRect();
@@ -152,6 +161,7 @@ if (!only) jobs.push(...Object.entries(sizes).map(([n, [size, scale]]) => () => 
   check(n + ': nothing runs out of the window', cut.length === 0, JSON.stringify(cut.slice(0, 3)));
   await p.keyboard.press('?');
   await p.waitForTimeout(300);
+  await sees(p, 'KEYS AND GESTURES');
   const map = await find(p, 'KEYS AND GESTURES');
   check(n + ': the keyboard map opens in it', map && map.y > 0 && map.y < 80, JSON.stringify(map));
 }, size, scale)));

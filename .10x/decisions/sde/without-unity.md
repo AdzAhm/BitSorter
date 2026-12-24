@@ -9,3 +9,10 @@ Words stop at 0.9 pixels a unit (`Screen.UnitScale`), so a laptop's window holds
 layout for windows under 900 units tall (`WorkbenchPanel.Short.cs`). Tall windows are untouched. It is in the shared view, but
 Unity's canvas never makes a 16 by 9 window that short. Checked at 1280 by 585, 1366 by 657 and 1536 by 730 by `App/Tests/page.mjs`.
 Unity's own Edit and Play Mode tests have not been run on it: they need Unity.
+
+## The download (2026-12-24)
+`App/Native`, as planned in ADR-002, and `App/page/native.js`. Found on the way, and fixed for both versions: clicks and keys made
+during a slow frame were read out of order or where the pointer had got to since, and a double-click over slow frames was not one.
+A page loaded again now asks for its program only once it has all its files, since the program before it stops serving them then.
+
+Debt: not signed, no icon, not run on Windows or macOS. Very large drawings wait for the page to draw, not for the simulator.

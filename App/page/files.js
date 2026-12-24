@@ -64,6 +64,7 @@ export function download(name, bytes, mime) {
 }
 
 let picked = null;
+export const filesWait = () => picked !== null;
 export function takeFiles() {
   const json = picked;
   picked = null;

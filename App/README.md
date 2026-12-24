@@ -6,6 +6,8 @@ The workbench of `Assets/Scripts/View`, compiled as it stands and run in a page 
 - `View/`: builds the view's own scripts against it. `PageCalls.cs` is what they ask of the page.
 - `Browser/`: the program the page starts. `page/`: the page. `draw.js` draws the circuit and the waves (WebGL 2), `shell.js` the
   panels and the text (HTML), `files.js` keeps the save (IndexedDB) and handles imports and exports.
+- `Native/`: the download, a program on the student's own computer behind the same page (`.10x/adrs/002-*`). `Program.cs` runs the
+  engine and opens the window, `Server.cs` serves the page to this computer alone, and `Link.cs` is the socket between the two.
 - `Tests/`: `Smoke.cs` runs the app with no page. `page.mjs` uses it in Chromium as a student would.
 
 ## Building
@@ -14,12 +16,27 @@ Needs the .NET 10 SDK with the `wasm-tools` workload, and Node.
     node App/build.mjs --fast   # to work with: seconds, but slow to run
     node App/build.mjs          # to publish: about two minutes
     node App/build.mjs --page   # only the page's own files again
+    node App/build.mjs --native                       # the download, to work with here
+    node App/build.mjs --native win-x64 linux-x64     # the download to give out: a file for each, in App/dist-native
 
 `App/dist` is then the whole site, for any server of static files.
 
 ## Checking
     dotnet run --project App/Tests -- Assets
     node App/Tests/page.mjs http://localhost:8102/      # with App/dist served there
+    node App/Tests/page.mjs App/Native/bin/Release/net10.0/BitSorter    # the same, on the download
+
+## The download
+One file of about 20 MB, with .NET in it: nothing to install. It opens in a window of Edge or Chrome with no tabs, or in the usual
+browser, and stops when that window closes. Its save is `BitSorter App/progress.json` in the user's local application data, never the
+Unity version's. Loading the page again starts the program again. `--no-window` prints the address and opens nothing, `--folder` keeps
+the save elsewhere, and `--slow 50` says where every frame longer than 50 ms went.
+
+It has run on Linux only. Nobody has tried it on Windows or macOS yet, and it is not signed, so Windows warns before the first run.
+
+## Slow frames
+What a student does during a slow frame is read a press at a time, each where it was made (`Engine/Input.cs`), and a double-click is
+one however slow the frames between its two presses.
 
 ## Not the same as the Unity version
 - The page fills its window: there is no frame or footer round it, so the circuit gets that room.

@@ -146,13 +146,18 @@ namespace UnityEngine
 
         public T AddComponent<T>() where T : Component => (T)AddComponent(typeof(T));
 
+        /// <summary>What each kind of component needs beside it, read off it once.</summary>
+        private static readonly System.Collections.Generic.Dictionary<Type, Type[]> Needed = new System.Collections.Generic.Dictionary<Type, Type[]>();
+
         public Component AddComponent(Type type)
         {
             if (typeof(RectTransform).IsAssignableFrom(type))
                 return transform is RectTransform ? transform : BecomeRect();
-            foreach (RequireComponent needs in type.GetCustomAttributes(typeof(RequireComponent), true))
-                if (GetComponent(needs.Needs) == null)
-                    AddComponent(needs.Needs);
+            if (!Needed.TryGetValue(type, out Type[] needed))
+                Needed[type] = needed = Array.ConvertAll(type.GetCustomAttributes(typeof(RequireComponent), true), needs => ((RequireComponent)needs).Needs);
+            foreach (Type needs in needed)
+                if (GetComponent(needs) == null)
+                    AddComponent(needs);
             var made = (Component)Activator.CreateInstance(type, true);
             if (made.NeedsRect && !(transform is RectTransform))
                 BecomeRect();
@@ -371,7 +376,7 @@ namespace UnityEngine
 
         private Calls _calls;
         internal Action UpdateCall, LateUpdateCall;
-        internal bool Started;
+        internal bool Started, Joined;
         internal int Order => _calls.Order;
 
         private static Calls Of(Type type)

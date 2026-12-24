@@ -63,14 +63,30 @@ namespace UnityEngine
 
         internal static void Join(MonoBehaviour m)
         {
-            if (Live.Contains(m))
+            if (m.Joined)
                 return;
+            m.Joined = true;
             if (Live.Count > 0 && Live[Live.Count - 1].Order > m.Order)
                 _sorted = false;
             Live.Add(m);
         }
 
-        internal static void Leave(MonoBehaviour m) => Live.Remove(m);
+        internal static void Leave(MonoBehaviour m)
+        {
+            if (!m.Joined)
+                return;
+            m.Joined = false;
+            Live.Remove(m);
+        }
+
+        /// <summary>One that had only to be started, a label or a picture, is not walked over every frame after.</summary>
+        private static bool OnlyStarted(MonoBehaviour m)
+        {
+            if (!m.Started || m.UpdateCall != null || m.LateUpdateCall != null)
+                return false;
+            m.Joined = false;
+            return true;
+        }
 
         /// <summary>One frame, at <paramref name="now"/> seconds.</summary>
         public static void Frame(double now)
@@ -83,6 +99,7 @@ namespace UnityEngine
             for (int i = 0; i < count; i++)
                 if (!_walk[i].Started && !_walk[i].Dead && _walk[i].isActiveAndEnabled)
                     _walk[i].DoStart();
+            Live.RemoveAll(OnlyStarted);
             count = Walk();
             for (int i = 0; i < count; i++)
                 Run(_walk[i], _walk[i].UpdateCall);
@@ -179,6 +196,31 @@ namespace UnityEngine
             }
         }
 
+        /// <summary>The window lost or given the keyboard, told as Unity tells it: the workbench keeps the circuit as it goes.</summary>
+        public static void Focus(bool on) => Tell("OnApplicationFocus", on);
+
+        /// <summary>The program about to end: the last chance to keep anything.</summary>
+        public static void Quit() => Tell("OnApplicationQuit");
+
+        private static void Tell(string message, params object[] with)
+        {
+            foreach (MonoBehaviour m in Live.ToArray())
+            {
+                System.Reflection.MethodInfo call = m.GetType().GetMethod(message,
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                if (call == null || m.Dead || !m.isActiveAndEnabled)
+                    continue;
+                try
+                {
+                    call.Invoke(m, with);
+                }
+                catch (System.Reflection.TargetInvocationException e)
+                {
+                    Report(e.InnerException);
+                }
+            }
+        }
+
         /// <summary>Takes down everything but what asked to be kept, for the scene to be made again.</summary>
         internal static void Clear()
         {
@@ -193,6 +235,9 @@ namespace UnityEngine
     {
         public virtual void Log(int level, string text) => Console.WriteLine(text);
         public virtual void OpenUrl(string url) { }
+
+        /// <summary>How many of the screen's pixels a unit of the interface is, once the window has its size.</summary>
+        public virtual void Scale(double unit) { }
 
         /// <summary>The shell's elements' changes, as <see cref="Panel"/> writes them.</summary>
         public virtual void Shell(string changes) { }

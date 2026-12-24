@@ -16,6 +16,18 @@ namespace BitSorter.View
     {
         public static Font Regular, Bold, Mono;
 
+        /// <summary>The exercises and the version, from the program that carries them (Carried.props).</summary>
+        public static void Carry(Assembly from)
+        {
+            foreach (var each in from.GetCustomAttributes<AssemblyMetadataAttribute>())
+                if (each.Key == "BitSorterVersion")
+                    Application.version = each.Value;
+            foreach (string name in from.GetManifestResourceNames())
+                if (name.StartsWith("Exercises/", StringComparison.Ordinal))
+                    using (var reader = new System.IO.StreamReader(from.GetManifestResourceStream(name)))
+                        Resources.Texts[name] = reader.ReadToEnd();
+        }
+
         /// <summary>Everything the app needs before its first frame. The faces and Resources' files are in place by now.</summary>
         public static void Start()
         {

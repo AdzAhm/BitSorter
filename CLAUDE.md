@@ -58,7 +58,9 @@ complete -- the name analytics reports it under too.
   Assets/Scripts/View, compiled unchanged against an engine of our own (`App/Engine`:
   the Unity types the view uses, no code of Unity's) and run in a page as WebAssembly.
   A change to the view reaches both versions, so one that uses a Unity type or member
-  the engine lacks fails App's build, and is added there. App is not in the CI yet.
+  the engine lacks fails App's build, and is added there. `App/Native` is the download: the
+  same view run by .NET on the student's computer, with the same page in front of it
+  (`.10x/adrs/002-*`). App is not in the CI yet.
 
 ## Conventions
 - Every construct gets a test, and a comparison against Icarus Verilog

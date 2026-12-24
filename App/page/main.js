@@ -1,4 +1,4 @@
-import { dotnet } from './framework/dotnet.js';
+import { connect } from './core.js'; // wasm.js, or in the download native.js
 import { Drawings } from './draw.js';
 import { Shell } from './shell.js';
 import * as files from './files.js';
@@ -34,18 +34,18 @@ function code(what, text, a, b, c, d, e) {
 }
 
 async function start() {
-  const [kept, regular, bold, mono, net] = await Promise.all([
-    files.read(), bytes('fonts/IBMPlexSans-Regular.ttf'), bytes('fonts/IBMPlexSans-Bold.ttf'), bytes('fonts/IBMPlexMono-Regular.ttf'),
-    dotnet.withModuleConfig({ onDownloadResourceProgress: (n, of) => loading.progress(of ? n / of : 0) }).create(),
-  ]);
-  const heap = () => net.localHeapViewU8();
+  const faces = Promise.all(['IBMPlexSans-Regular', 'IBMPlexSans-Bold', 'IBMPlexMono-Regular'].map((face) => bytes(`fonts/${face}.ttf`)));
+  const [[regular, bold, mono], core] = await Promise.all([faces, connect((p) => loading.progress(p), faces)]);
+  const heap = core.heap;
   let app = null;
   const drawings = new Drawings(canvas, over, heap);
   const shell = new Shell(root, heap, (...a) => app && app.Typed(...a));
 
-  net.setModuleImports('page', {
+  app = await core.join({
     log: (level, text) => console[level > 1 ? 'error' : level ? 'warn' : 'log'](text),
     open: (url) => window.open(url, '_blank', 'noopener'),
+    scale: (unit) => shell.scale(unit / devicePixelRatio),
+    stopped: fail,
     copy: (text) => navigator.clipboard?.writeText(text).catch(() => {}),
     shell: (changes) => shell.shell(changes),
     measure: (ids, places, count) => shell.measure(ids, places, count),
@@ -62,10 +62,8 @@ async function start() {
     codeTake: (what) => (window.BitSorterCode?.[what]() ? 1 : 0),
     hearSaves: files.hearSaves, savedElsewhere: files.savedElsewhere, keep: files.keep, tellSave: files.tellSave,
     reload: () => location.reload(),
-    download: files.download, pickFiles: files.pickFiles, takeFiles: files.takeFiles,
+    download: files.download, pickFiles: files.pickFiles, takeFiles: files.takeFiles, filesWait: files.filesWait,
   });
-  app = (await net.getAssemblyExports('BitSorter.Browser.dll')).BitSorter.Browser.App;
-  for (const [name, text] of kept) app.PutFile(name, text);
 
   // The faces under the numbers the view gives them, which it does in this order.
   await Promise.all([regular, bold, mono].map(async (face, i) => document.fonts.add(await new FontFace('bs' + (i + 1), face).load())));
@@ -79,22 +77,21 @@ async function start() {
     canvas.height = h;
     return [w, h, devicePixelRatio];
   };
-  const fit = () => shell.scale(app.Unit() / devicePixelRatio);
   const start = size();
-  app.Resize(...start);
-  fit(); // before the view is made, which measures its words as it goes
-  const numbers = app.Start(...start, regular, bold, mono);
+  app.Resize(...start); // before the view is made, which measures its words as it goes
+  const numbers = await app.Start(...start, regular, bold, mono);
   if (numbers !== '1,2,3') throw new Error('The faces are numbered ' + numbers);
 
   listen(app);
   window.bitSorter = { app, shell, drawings, frames: 0, worst: 0, spent: 0 };
-  let first = true;
-  const frame = (now) => {
+  let first = true, busy = false;
+  const frame = async (now) => {
     requestAnimationFrame(frame);
+    if (busy) return; // a program still at the last one
     const to = size();
-    if (to) { app.Resize(...to); fit(); }
-    const began = performance.now();
-    app.Frame(now / 1000);
+    if (to) app.Resize(...to);
+    const began = performance.now(), drawn = app.Frame(now / 1000);
+    if (drawn) { busy = true; await drawn; busy = false; }
     const took = performance.now() - began, s = window.bitSorter;
     s.frames++;
     s.spent += took;

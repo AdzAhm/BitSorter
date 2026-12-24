@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
 using BitSorter.View;
@@ -71,14 +70,7 @@ namespace BitSorter.Browser
             Engine.Host = new PageHost();
             PageCalls.Page = new Functions();
             Files.Open();
-            Assembly here = typeof(App).Assembly;
-            foreach (var each in here.GetCustomAttributes<AssemblyMetadataAttribute>())
-                if (each.Key == "BitSorterVersion")
-                    Application.version = each.Value;
-            foreach (string name in here.GetManifestResourceNames())
-                if (name.StartsWith("Exercises/", StringComparison.Ordinal))
-                    using (var reader = new StreamReader(here.GetManifestResourceStream(name)))
-                        Resources.Texts[name] = reader.ReadToEnd();
+            AppScene.Carry(typeof(App).Assembly);
             AppScene.Regular = new Font("IBMPlexSans-Regular", regular);
             AppScene.Bold = new Font("IBMPlexSans-Bold", bold);
             AppScene.Mono = new Font("IBMPlexMono-Regular", mono);
@@ -88,11 +80,11 @@ namespace BitSorter.Browser
         }
 
         [JSExport]
-        internal static void Resize(int width, int height, double density) => UnityEngine.Screen.Set(width, height, (float)density);
-
-        /// <summary>How many of the screen's pixels a unit of the interface is, for the page's own words.</summary>
-        [JSExport]
-        internal static double Unit() => UnityEngine.Screen.UnitScale;
+        internal static void Resize(int width, int height, double density)
+        {
+            UnityEngine.Screen.Set(width, height, (float)density);
+            Page.Scale(UnityEngine.Screen.UnitScale);
+        }
 
         [JSExport]
         internal static void Frame(double seconds) => Engine.Frame(seconds);
@@ -102,7 +94,13 @@ namespace BitSorter.Browser
         [JSExport] internal static void Pressed(double x, double y, int button, int clicks, int modifiers) => InputState.Pressed((float)x, (float)y, button, clicks, modifiers);
         [JSExport] internal static void Released(double x, double y, int button, int modifiers) => InputState.Released((float)x, (float)y, button, modifiers);
         [JSExport] internal static void Wheeled(double x, double y, double across, double up, int modifiers) => InputState.Wheeled((float)x, (float)y, (float)across, (float)up, modifiers);
-        [JSExport] internal static void Lost() => InputState.Lost();
+        [JSExport] internal static void Lost()
+        {
+            InputState.Lost();
+            Engine.Focus(false);
+        }
+
+
         [JSExport] internal static void Cancelled() => InputState.Cancelled();
         [JSExport] internal static void Typed(int id, string text, int anchor, int focus, bool changed) => Panel.Typed(id, text, anchor, focus, changed);
 
