@@ -113,6 +113,7 @@ namespace BitSorter.View
                 return;
             _lessonText.text = text;
             _lessonButton.text = button;
+            FitLesson();
             _lesson.style.display = DisplayStyle.Flex;
             _lesson.BringToFront();
         }

@@ -456,7 +456,11 @@ stretch that way.
   it, under the frame-rate counter; `ShellTheme`'s builders set every style from
   the palette and `UiType`; and there is no UXML or USS anywhere
   (`ShellRulesTests`, which also refuses a colour literal under View/Shell and a
-  value made by reflection anywhere the game runs). **PARTS, the side panel and the
+  value made by reflection anywhere the game runs). **A window under 900 units tall is a laptop's**
+  (`ShellLayout.IsShort`, `WorkbenchPanel.Short.cs`; Ahmad's list, 2026-12-24: small words, a small circuit): the timeline
+  goes beside STEP, the run's chip into the header in the description's place, the dock's tabs closer, the dock's share 0.42,
+  and a fit keeps clear of TIDY and CODE. Only App makes one so far, by holding words to a size that reads
+  (`Screen.UnitScale`): Unity's canvas makes a 16 by 9 window 1080 units tall at any size. **PARTS, the side panel and the
   dock each fold away** (Part 16d; Ahmad, 2026-11-08, "a larger view of the map"):
   an arrow on the edge facing the circuit folds its panel to a strip at the window's
   edge holding the arrow, H folds all three while any is open and opens them once

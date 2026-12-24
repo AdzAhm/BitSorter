@@ -199,7 +199,7 @@ namespace BitSorter.View
             if (_shownListing == null)
                 return;
 
-            float x = ToolsLeft, room = _regions.DockHeader.width - 16f;
+            float x = ToolsLeft, room = _regions.DockHeader.width - 16f + ToolsShift;
             for (int i = 0; i < _shownListing.Files.Count; i++)
             {
                 string caption = _shownListing.Caption(i);

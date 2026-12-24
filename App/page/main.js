@@ -77,11 +77,13 @@ async function start() {
     sized = w + 'x' + h + '@' + devicePixelRatio;
     canvas.width = w;
     canvas.height = h;
-    shell.scale(Math.pow(2, (Math.log2(w / 1920) + Math.log2(h / 1080)) / 2) / devicePixelRatio);
-    return [w, h];
+    return [w, h, devicePixelRatio];
   };
-  const [w, h] = size();
-  const numbers = app.Start(w, h, regular, bold, mono);
+  const fit = () => shell.scale(app.Unit() / devicePixelRatio);
+  const start = size();
+  app.Resize(...start);
+  fit(); // before the view is made, which measures its words as it goes
+  const numbers = app.Start(...start, regular, bold, mono);
   if (numbers !== '1,2,3') throw new Error('The faces are numbered ' + numbers);
 
   listen(app);
@@ -90,7 +92,7 @@ async function start() {
   const frame = (now) => {
     requestAnimationFrame(frame);
     const to = size();
-    if (to) app.Resize(...to);
+    if (to) { app.Resize(...to); fit(); }
     const began = performance.now();
     app.Frame(now / 1000);
     const took = performance.now() - began, s = window.bitSorter;

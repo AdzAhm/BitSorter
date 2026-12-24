@@ -180,7 +180,8 @@ namespace BitSorter.View
         private const float TimelineTop = ControlsTop + UiTheme.ButtonHeight + 12f;
 
         /// <inheritdoc cref="TitleTop"/>
-        private const float StageTop = TimelineTop + UiTheme.ButtonHeight + 14f;
+        /// <remarks>In a short window the time is in the buttons' row, and the panels start a row higher (<see cref="LayToolbar"/>).</remarks>
+        private float StageTop => (ShellLayout.IsShort(Window) ? ControlsTop : TimelineTop) + UiTheme.ButtonHeight + 14f;
 
         // -----------------------------------------------------------------
         // State
@@ -1505,6 +1506,7 @@ namespace BitSorter.View
             Fit();
             _shell.Opacity = Root.TryGetComponent(out CanvasGroup fading) ? fading.alpha : 1f;
             TickQuit();   // over the pages too, which return below (5.1)
+            ShowChipOrDescription();   // the header has room for one of them in a short window
 
             WatchTheSave();   // held: said, and the question to reload asked, as it is found
             OpenPendingGoal();   // an exercise's brief, once GOAL has its place (Part 15d)
@@ -2040,7 +2042,7 @@ namespace BitSorter.View
             var window = new Vec2(circuit.width, circuit.height);
             _viewState = keepView ?? new SchematicView(window, CircuitHome, layout.Size, Blank(layout));
             _viewState.Blank = Blank(layout);
-            _viewState.Resize(window);
+            _viewState.Resize(window, FitClear);
 
             _schematic = UiTheme.Rect("schematic", _view);
             TopLeft(_schematic, _viewState.Offset.ToUnity(), layout.Size.ToUnity());
@@ -2119,7 +2121,7 @@ namespace BitSorter.View
         {
             Rect2 circuit = _regions.Circuit, waves = _regions.Waves, legend = _regions.Legend;
             TopLeft(_view, CornerOf(circuit), SizeOf(circuit));
-            _viewState.Resize(new Vec2(circuit.width, circuit.height));
+            _viewState.Resize(new Vec2(circuit.width, circuit.height), FitClear);
             TopLeft(_wavesClip, OnPixels(CornerOf(waves)), SizeOf(waves));
             TopLeft((RectTransform)_legend.transform, CornerOf(legend), SizeOf(legend));
             PlaceCodeView();

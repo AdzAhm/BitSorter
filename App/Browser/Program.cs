@@ -66,7 +66,7 @@ namespace BitSorter.Browser
         [JSExport] internal static void PutFile(string name, string text) => Files.Put(name, text);
 
         [JSExport]
-        internal static string Start(int width, int height, byte[] regular, byte[] bold, byte[] mono)
+        internal static string Start(int width, int height, double density, byte[] regular, byte[] bold, byte[] mono)
         {
             Engine.Host = new PageHost();
             PageCalls.Page = new Functions();
@@ -82,13 +82,17 @@ namespace BitSorter.Browser
             AppScene.Regular = new Font("IBMPlexSans-Regular", regular);
             AppScene.Bold = new Font("IBMPlexSans-Bold", bold);
             AppScene.Mono = new Font("IBMPlexMono-Regular", mono);
-            UnityEngine.Screen.Set(width, height);
+            UnityEngine.Screen.Set(width, height, (float)density);
             AppScene.Start();
             return AppScene.Regular.Number + "," + AppScene.Bold.Number + "," + AppScene.Mono.Number;
         }
 
         [JSExport]
-        internal static void Resize(int width, int height) => UnityEngine.Screen.Set(width, height);
+        internal static void Resize(int width, int height, double density) => UnityEngine.Screen.Set(width, height, (float)density);
+
+        /// <summary>How many of the screen's pixels a unit of the interface is, for the page's own words.</summary>
+        [JSExport]
+        internal static double Unit() => UnityEngine.Screen.UnitScale;
 
         [JSExport]
         internal static void Frame(double seconds) => Engine.Frame(seconds);

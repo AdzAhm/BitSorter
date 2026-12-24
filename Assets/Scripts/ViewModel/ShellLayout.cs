@@ -20,7 +20,7 @@ namespace BitSorter.ViewModel
     /// **The dock's height is the student's**, dragged on the splitter, and is held between the least that shows a
     /// row or two of waves and the most that leaves the circuit <see cref="MinCircuit"/> (<see cref="ClampDock"/>);
     /// where a window is too short for both, the dock keeps its least and the circuit gives way. Until it is dragged it
-    /// is half the room under the inspector, and no taller than the reference circuit's waves (<see cref="DefaultDockFor"/>).
+    /// is half the room under the inspector -- less in a short window (<see cref="IsShort"/>) -- and no taller than the reference circuit's waves (<see cref="DefaultDockFor"/>).
     ///
     /// **Each of the three panels folds away** (Ahmad, 2026-11-08: "so we can have a larger view of the map"): PARTS down
     /// the left, the side panel down the right and the dock along the bottom each have an arrow on the edge that faces the
@@ -64,11 +64,24 @@ namespace BitSorter.ViewModel
         /// <summary>How far right of the splitter's middle the dock's arrow stands: clear of the grip, 56 wide there.</summary>
         public const float DockArrowOffset = 28f + Gap + 0.5f * ArrowLength;
 
+        /// <summary>
+        /// Whether <paramref name="window"/> is a short one, a laptop's: its toolbar then takes one row of controls and not two,
+        /// and the circuit more of the room than the dock (Ahmad, 2026-12-24: text a laptop can read, and more circuit). A 16
+        /// by 9 window is 1080 units tall at any size, unless its words are held to a size that reads.
+        /// </summary>
+        public static bool IsShort(Vec2 window) => window.y < ShortWindow;
+
+        /// <inheritdoc cref="IsShort"/>
+        public const float ShortWindow = 900f;
+
+        /// <summary>How much of the room the dock has before the student has dragged it: half, and less in a short window.</summary>
+        private static float DockShare(Vec2 window) => IsShort(window) ? 0.42f : 0.5f;
+
         /// <summary>The room under the inspector for the circuit and the dock, in <paramref name="window"/> under a toolbar <paramref name="top"/> tall.</summary>
         private static float Room(Vec2 window, float top) => window.y - top - InspectorHeight - Gap - StatusHeight - SplitterHeight;
 
-        /// <summary>The dock's height before the student has dragged it: half the room, and no more than <see cref="DefaultDock"/>.</summary>
-        public static float DefaultDockFor(Vec2 window, float top) => ClampDock(Arith.Min(DefaultDock, 0.5f * Room(window, top)), window, top);
+        /// <summary>The dock's height before the student has dragged it: half the room, less in a short window, and no more than <see cref="DefaultDock"/>.</summary>
+        public static float DefaultDockFor(Vec2 window, float top) => ClampDock(Arith.Min(DefaultDock, DockShare(window) * Room(window, top)), window, top);
 
         /// <summary>The least the dock may be: its header, a row or two of waves, and the legend.</summary>
         public const float MinDock = DockHeaderHeight + MinWaves + LegendHeight;

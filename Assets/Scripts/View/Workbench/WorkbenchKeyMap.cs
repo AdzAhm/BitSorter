@@ -46,6 +46,7 @@ namespace BitSorter.View
         private ShellPopup _popup;
         private VisualElement[] _columns;
         private float _height;
+        private ScrollView _scroll;
 
         /// <summary>Whether it is up.</summary>
         public bool IsOpen => _popup != null && _popup.IsOpen;
@@ -68,6 +69,18 @@ namespace BitSorter.View
             Label hint = ShellTheme.Label("hint", "? or Escape closes this", UiType.Caption, palette.TextDim, TextAnchor.MiddleRight);
             ShellTheme.PlaceRight(hint, Pad, 12f, 300f, 30f);
             panel.Add(hint);
+
+            // A laptop's window is shorter than the map: it scrolls there, the viewport clipped by hand (Settings' lesson).
+            map._scroll = new ScrollView(ScrollViewMode.Vertical) { name = "keys scroll" };
+            map._scroll.style.position = Position.Absolute;
+            map._scroll.style.left = map._scroll.style.right = map._scroll.style.bottom = 0f;
+            map._scroll.style.top = TitleHeight;
+            map._scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            map._scroll.contentViewport.style.overflow = Overflow.Hidden;
+            panel.Add(map._scroll);
+            var body = new VisualElement { name = "keys", pickingMode = PickingMode.Ignore };
+            body.style.flexShrink = 0f;
+            map._scroll.Add(body);
 
             map._columns = new VisualElement[Columns.Length];
             float tallest = 0f;
@@ -102,11 +115,12 @@ namespace BitSorter.View
                 }
 
                 tallest = Mathf.Max(tallest, y);
-                panel.Add(column);
+                body.Add(column);
                 map._columns[c] = column;
             }
 
             map._height = TitleHeight + tallest + Pad;
+            body.style.height = tallest + Pad;
             return map;
         }
 
@@ -124,10 +138,10 @@ namespace BitSorter.View
             float width = Mathf.Min(MostWidth, window - 2f * UiTheme.Margin);
             float column = (width - 2f * Pad - (Columns.Length - 1) * ColumnGap) / Columns.Length;
             for (int c = 0; c < _columns.Length; c++)
-                ShellTheme.Place(_columns[c], Pad + c * (column + ColumnGap), TitleHeight, column, _height - TitleHeight - Pad);
+                ShellTheme.Place(_columns[c], Pad + c * (column + ColumnGap), 0f, column, _height - TitleHeight - Pad);
 
-            float x = (window - width) * 0.5f, y = Mathf.Max(0f, (tall - _height) * 0.5f);
-            _popup.Open(new Vector2(x * scale, Screen.height - y * scale), new Vector2(width, _height));
+            float height = Mathf.Min(_height, tall - 2f * Pad), x = (window - width) * 0.5f, y = (tall - height) * 0.5f;
+            _popup.Open(new Vector2(x * scale, Screen.height - y * scale), new Vector2(width, height));
             UiEscape.Opened(this);
         }
 

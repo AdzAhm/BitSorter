@@ -592,6 +592,7 @@ namespace BitSorter.View
             PlaceStates();
             PlaceFolds();
             FitToolbar(Window.x);
+            LayDockTabs();
         }
 
         private static void Place(VisualElement element, Rect2 at)

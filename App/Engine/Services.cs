@@ -60,17 +60,37 @@ namespace UnityEngine
         public static void SetResolution(int w, int h, bool full) { }
         public static void SetResolution(int w, int h, FullScreenMode mode) { }
 
-        public static void Set(int w, int h)
+        /// <param name="density">How many of the screen's pixels are one of the page's: 2 on a sharp screen.</param>
+        public static void Set(int w, int h, float density = 1f)
         {
-            if (w == width && h == height)
+            if (w == width && h == height && density == _density)
                 return;
+            _density = density;
             width = Math.Max(1, w);
             height = Math.Max(1, h);
             Canvas.Resized();
         }
 
-        /// <summary>How many pixels a unit of the interface is: the window against 1920 by 1080, halfway between its width and its height.</summary>
-        public static float UnitScale => MathF.Pow(2f, (MathF.Log2(width / 1920f) + MathF.Log2(height / 1080f)) * 0.5f);
+        private static float _density = 1f;
+
+        /// <summary>
+        /// How many of the page's pixels a unit is at the least, so the smallest words, 12 units, read on a laptop; and the
+        /// window the workbench needs in units, which it is made smaller for again.
+        /// </summary>
+        private const float LeastScale = 0.9f, LeastWidth = 1520f, LeastHeight = 680f;
+
+        /// <summary>
+        /// How many pixels a unit of the interface is: the window against 1920 by 1080, halfway between its width and its
+        /// height, as Unity's version has it, and in a window that makes words too small to read, more.
+        /// </summary>
+        public static float UnitScale
+        {
+            get
+            {
+                float unity = MathF.Pow(2f, (MathF.Log2(width / 1920f) + MathF.Log2(height / 1080f)) * 0.5f);
+                return MathF.Max(unity, MathF.Min(LeastScale * _density, MathF.Min(width / LeastWidth, height / LeastHeight)));
+            }
+        }
     }
 
     public enum FullScreenMode { ExclusiveFullScreen, FullScreenWindow, MaximizedWindow, Windowed }

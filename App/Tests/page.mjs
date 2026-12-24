@@ -112,11 +112,13 @@ const tests = {
     const [down] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.mouse.click(w.x, w.y, { delay: 40 })]);
     check('a VCD is saved', /\.vcd$/.test(down.suggestedFilename()), down.suggestedFilename());
     await p.keyboard.press('e');
+    await sees(p, /PNG/);
     const png = await find(p, /PNG/);
     const [shot] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.mouse.click(png.x, png.y, { delay: 40 })]);
     if (pictures) await shot.saveAs(`${pictures}/waves.png`);
     check('a PNG is saved', /\.png$/.test(shot.suggestedFilename()));
     await press(p, 'FILE');
+    await sees(p, "IMPORT A PROJECT'S FILES");
     const item = await find(p, "IMPORT A PROJECT'S FILES");
     const [chooser] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), p.mouse.click(item.x, item.y, { delay: 40 })]);
     await chooser.setFiles([{ name: 'inv.sv', mimeType: 'text/plain', buffer: Buffer.from('module inv(input logic a, output logic y);\n  assign y = ~a;\nendmodule\n') }]);
@@ -131,18 +133,30 @@ const tests = {
     await picture(p, 'processor');
   },
 };
-const sizes = { 'laptop-1366': [[1366, 657], 1], 'laptop-1536': [[1536, 730], 1.25], 'sharp': [[1440, 790], 2] };
-await Promise.all([
-  ...Object.entries(tests).filter(([n]) => !only || n.includes(only)).map(([n, run]) => test(n, run)),
-]);
-if (!only) await Promise.all(Object.entries(sizes).map(([n, [size, scale]]) => test(n, async (p) => {
+const sizes = { 'laptop-1280': [[1280, 585], 1], 'laptop-1366': [[1366, 657], 1], 'laptop-1536': [[1536, 730], 1.25], 'sharp': [[1440, 790], 2] };
+const jobs = Object.entries(tests).filter(([n]) => !only || n.includes(only)).map(([n, run]) => () => test(n, run));
+if (!only) jobs.push(...Object.entries(sizes).map(([n, [size, scale]]) => () => test(n, async (p) => {
   await picture(p, n + '-home');
   await press(p, 'REFERENCE');
   await p.keyboard.press('Space');
   await p.waitForTimeout(500);
   await picture(p, n);
   check(n + ' shows the workbench', await sees(p, 'QUICK'));
+  // A laptop's window: words that read, and every one of them, and every button, inside the window.
+  const out = await p.evaluate(() => [...document.querySelectorAll('#shell .x')].filter((x) => x.textContent && x.checkVisibility({ visibilityProperty: true })).map((x) => {
+    const r = x.closest('.t').getBoundingClientRect(), q = x.getBoundingClientRect();
+    return { text: x.textContent, size: parseFloat(getComputedStyle(x).fontSize) * (q.width / x.offsetWidth || 1), left: r.left, right: r.right, bottom: r.bottom };
+  }));
+  const least = out.reduce((a, b) => (b.size < a.size ? b : a)), cut = out.filter((w) => w.left < 0 || w.right > size[0] - 8 || w.bottom > size[1] + 1);
+  check(n + ': the smallest word is 9.5 pixels or more', least.size >= 9.5, JSON.stringify(least));
+  check(n + ': nothing runs out of the window', cut.length === 0, JSON.stringify(cut.slice(0, 3)));
+  await p.keyboard.press('?');
+  await p.waitForTimeout(300);
+  const map = await find(p, 'KEYS AND GESTURES');
+  check(n + ': the keyboard map opens in it', map && map.y > 0 && map.y < 80, JSON.stringify(map));
 }, size, scale)));
+// Three pages at a time: with no graphics card, more starve one another, and a click lands on a frame not yet drawn.
+await Promise.all([0, 1, 2].map(async () => { while (jobs.length) await jobs.shift()(); }));
 await browser.close();
 console.log(failed ? `${failed} failed` : 'all passed');
 process.exit(failed ? 1 : 0);

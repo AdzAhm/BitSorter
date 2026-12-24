@@ -23,6 +23,11 @@ Needs the .NET 10 SDK with the `wasm-tools` workload, and Node.
 
 ## Not the same as the Unity version
 - The page fills its window: there is no frame or footer round it, so the circuit gets that room.
-- Text is the browser's own, so it is sharp at any screen's density. Its sizes are the Unity version's.
+- Text is the browser's own, so it is sharp at any screen's density. Its sizes are the Unity version's, but for a laptop's window.
+- **In a laptop's window** (`Screen.UnitScale`) words stop shrinking with it: the smallest is about 11 pixels at 1366 by 657, where
+  it was 8. The window then holds fewer units, and under 900 tall the workbench lays itself out for that
+  (`WorkbenchPanel.Short.cs`, `ShellLayout.IsShort`): the time slider stands beside STEP, in one row; what the run is doing takes the
+  place of the circuit's description in the header; the dock's tabs stand closer and the dock is a little shorter; a fitted circuit
+  keeps clear of TIDY and CODE; a hint takes less room; and the keyboard map scrolls. A window of 1080 units is as it was.
 - The browser keeps F5, F11, F12, Ctrl+R, T, W, N and L, and Ctrl with +, - or 0.
 - Nothing is ever reported: the DATA switch in Settings is off and stays off.
