@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>BitSorter</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="BitSorter: a SystemVerilog simulator for the Digital Systems and Computer Structure course.">
+    <link rel="icon" href="favicon.ico">
+    <!--style-->
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <!--mark-->
+    <canvas id="drawings"></canvas>
+    <div id="shell"></div>
+    <canvas id="over"></canvas>
+    <div id="bs-stage"><!--layer--></div>
+    <div id="failed" role="alert" hidden></div>
+    <!--script-->
+    <script>
+      window.bitSorterLoading = {
+        progress: (p) => window.setProgress(p),
+        done: () => { window.finishLoading(); document.getElementById('bs-stage').style.pointerEvents = 'none'; },
+        failed: (why) => { window.stopLoading(); const f = document.getElementById('failed'); f.hidden = false; f.textContent = 'BitSorter could not start: ' + why; },
+      };
+    </script>
+    <script src="codemirror.js"></script>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

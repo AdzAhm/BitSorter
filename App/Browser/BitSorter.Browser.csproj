@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <!-- The view and its engine as WebAssembly, and the calls between them and the page (App/page). Needs the wasm-tools
+       workload. App/build.mjs publishes this and puts the page together round it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <DebugType>none</DebugType>
+    <CompressionEnabled>false</CompressionEnabled>
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <!-- Compiled ahead of time when App/build.mjs asks: several times faster to run, and minutes to make. -->
+    <RunAOTCompilation Condition="'$(Aot)' == 'true'">true</RunAOTCompilation>
+    <BitSorterVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../ProjectSettings/ProjectSettings.asset')), 'bundleVersion: (\S+)').Groups[1].Value)</BitSorterVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../View/BitSorter.View.csproj" />
+    <EmbeddedResource Include="../../Assets/Resources/Exercises/*.json" LogicalName="Exercises/%(Filename)" />
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>BitSorterVersion</_Parameter1>
+      <_Parameter2>$(BitSorterVersion)</_Parameter2>
+    </AssemblyAttribute>
+    <!-- Its scripts are found by their messages' names, so nothing of them may be trimmed away. -->
+    <TrimmerRootAssembly Include="BitSorter.View" />
+    <TrimmerRootAssembly Include="BitSorter.Engine" />
+  </ItemGroup>
+
+</Project>

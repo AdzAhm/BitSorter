@@ -1,0 +1,42 @@
+// Makes the app: publishes App/Browser and puts the page round it in App/dist.
+//   node App/build.mjs         the one to publish, compiled ahead of time (minutes)
+//   node App/build.mjs --fast  the one to work with (interpreted, several times slower to run)
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const app = dirname(fileURLToPath(import.meta.url)), assets = join(app, '../Assets'), dist = join(app, 'dist');
+const fast = process.argv.includes('--fast'), out = join(app, 'Browser/bin', fast ? 'fast' : 'whole');
+
+if (!process.argv.includes('--page')) {
+  rmSync(out, { recursive: true, force: true });
+  execFileSync('dotnet', ['publish', join(app, 'Browser'), '-c', 'Release', '-o', out, '-v', 'q', '--nologo', `-p:Aot=${!fast}`], { stdio: 'inherit' });
+}
+rmSync(dist, { recursive: true, force: true });
+mkdirSync(join(dist, 'framework'), { recursive: true });
+mkdirSync(join(dist, 'fonts'));
+
+const built = join(out, 'wwwroot/_framework');
+for (const name of readdirSync(built))
+  if (!/\.(br|gz|map|pdb)$/.test(name)) cpSync(join(built, name), join(dist, 'framework', name));   // a host may refuse a folder named with _
+for (const name of ['main.js', 'draw.js', 'shell.js', 'files.js', 'style.css']) cpSync(join(app, 'page', name), join(dist, name));
+cpSync(join(assets, 'Plugins/WebGL/codemirror.jspre'), join(dist, 'codemirror.js'));
+for (const face of ['IBMPlexSans/IBMPlexSans-Regular.ttf', 'IBMPlexSans/IBMPlexSans-Bold.ttf', 'IBMPlexMono/IBMPlexMono-Regular.ttf'])
+  cpSync(join(assets, 'Fonts', face), join(dist, 'fonts', face.split('/')[1]));
+const licence = join(assets, 'Fonts/IBMPlexSans/OFL.txt');
+if (existsSync(licence)) cpSync(licence, join(dist, 'fonts/OFL.txt'));
+cpSync(join(assets, 'WebGLTemplates/BitSorter/TemplateData/favicon.ico'), join(dist, 'favicon.ico'));
+
+// The loading screen is the Unity page's own, taken from its template.
+const template = readFileSync(join(assets, 'WebGLTemplates/BitSorter/index.html'), 'utf8');
+const between = (from, to, text = template) => {
+  const a = text.indexOf(from), b = text.indexOf(to, a);
+  if (a < 0 || b < 0) throw new Error(`The template has no ${from}`);
+  return text.slice(a, b + to.length);
+};
+const style = between('<style>', '</style>'), mark = between('<svg width="0"', '</svg>');
+const layer = between('<div id="bs-loading">', '<div id="unity-warning">').replace(/<\/div>\s*<div id="unity-warning">$/, '');
+const script = between('<script>\n/* The loading layer', '</script>');
+writeFileSync(join(dist, 'index.html'), readFileSync(join(app, 'page/index.html'), 'utf8')
+  .replace('<!--style-->', () => style).replace('<!--mark-->', () => mark).replace('<!--layer-->', () => layer).replace('<!--script-->', () => script));

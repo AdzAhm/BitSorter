@@ -264,8 +264,8 @@ namespace UnityEngine.UIElements
                 {
                     int anchor = (int)v;
                     css.Append("text-align:").Append(Across[anchor % 3]).Append(';');
-                    if (text)
-                        css.Append("justify-content:").Append(Justifies[anchor / 3]).Append(';');
+                    // How high the words stand, for whatever words are in it.
+                    css.Append("--v:").Append(Justifies[anchor / 3]).Append(';');
                     continue;
                 }
                 if (of == Of.TextOverflow)
@@ -274,8 +274,6 @@ namespace UnityEngine.UIElements
                         css.Append("--cut:ellipsis;--clip:hidden;");
                     continue;
                 }
-                if (of == Of.JustifyContent && text && _kinds[(int)Of.TextAlign] != Kind.Unset)
-                    continue;
                 css.Append(Names[i]).Append(':');
                 switch (kind)
                 {
