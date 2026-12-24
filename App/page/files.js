@@ -53,7 +53,9 @@ export function tellSave(stamp, path) {
   last = last.then(() => { try { localStorage.setItem(KEY, JSON.stringify({ path, stamp })); } catch { /* no other tab hears */ } });
 }
 
+// A page inside another site may not start a download itself: whoever hosts it there gives window.saveFile.
 export function download(name, bytes, mime) {
+  if (window.saveFile) { window.saveFile(name, new Blob([bytes], { type: mime })); return; }
   const url = URL.createObjectURL(new Blob([bytes], { type: mime })), link = document.createElement('a');
   link.href = url;
   link.download = name;

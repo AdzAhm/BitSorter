@@ -1,0 +1,148 @@
+// The page as a student uses it, in Chromium: node App/Tests/page.mjs [url] [folder for pictures]. Needs App/dist served there.
+import { createRequire } from 'node:module';
+const require = createRequire(process.env.PLAYWRIGHT_FROM || '/opt/node22/lib/node_modules/');
+const { chromium } = require('playwright');
+const url = process.argv[2] || 'http://localhost:8102/', pictures = process.argv[3];
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+let failed = 0;
+
+async function open(size, scale = 1) {
+  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: scale, acceptDownloads: true });
+  const p = await context.newPage();
+  p.wrong = [];
+  p.on('pageerror', (e) => p.wrong.push(String(e)));
+  p.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) p.wrong.push(m.text().slice(0, 500)); });
+  await ready(p);
+  return p;
+}
+async function ready(p) {
+  await p.goto(url);
+  await p.waitForFunction(() => window.bitSorter?.frames > 5 && !document.getElementById('bs-loading'), null, { timeout: 60000 });
+}
+// Every word of the shell on screen, with the middle of where it stands.
+const words = (p) => p.evaluate(() => [...document.querySelectorAll('#shell .x')].filter((x) => x.textContent && x.checkVisibility({ visibilityProperty: true })).map((x) => {
+  const r = x.closest('.t').getBoundingClientRect();
+  return { text: x.textContent, x: r.x + r.width / 2, y: r.y + r.height / 2 };
+}));
+const find = async (p, text) => (await words(p)).find((w) => (text instanceof RegExp ? text.test(w.text) : w.text === text));
+const sees = async (p, text, ms = 5000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(50)) if (await find(p, text)) return true;
+  return false;
+};
+const press = async (p, text, how) => {
+  if (!(await sees(p, text))) throw new Error(`nothing says ${text}`);
+  const w = await find(p, text);
+  await p.mouse.click(w.x, w.y, { delay: 40, ...how });
+  await p.waitForTimeout(200);
+};
+const check = (name, right, more = '') => { if (!right) failed++; console.log(right ? 'ok  ' : 'FAIL', name, right ? '' : more); };
+const picture = (p, name) => pictures && p.screenshot({ path: `${pictures}/${name}.png` });
+async function test(name, run, size = [1667, 1041], scale) {
+  const p = await open(size, scale);
+  try { await run(p); } catch (e) { check(name, false, String(e).slice(0, 300)); await picture(p, 'failed-' + name.replace(/\W+/g, '-')); }
+  check(name + ': nothing went wrong', p.wrong.length === 0, p.wrong[0]);
+  await p.context().close();
+}
+
+const only = process.env.ONLY;
+const tests = {
+  async 'a circuit is kept'(p) {
+    // The card on the start page: the chip in the header says MY CIRCUIT too, and steps to the next sample.
+    const card = (await words(p)).find((w) => w.text === 'MY CIRCUIT' && w.y > 200);
+    await p.mouse.click(card.x, card.y, { delay: 40 });
+    await p.waitForTimeout(400);
+    await press(p, 'NOT');
+    await p.mouse.click(700, 400, { delay: 40 });
+    await p.keyboard.press('Escape');
+    check('a part placed', await sees(p, /^NOT g1/), JSON.stringify((await words(p)).slice(10, 20)));
+    await p.waitForTimeout(1500);
+    await ready(p); // A circuit opened is fitted to its window, so the part now stands in the middle of it.
+    check('it is there after loading the page again', await sees(p, 'QUICK') && !(await find(p, 'SAMPLES')));
+    await p.mouse.click(826, 464, { delay: 40 });
+    check('and can be selected', await sees(p, /^NOT g1/));
+    await p.waitForTimeout(900); // Past the double-click's own time, so the click above is not the first of it.
+    await p.mouse.dblclick(826, 464, { delay: 50 });
+    await p.waitForTimeout(400);
+    check('a double-click puts the keyboard in a field', await p.evaluate(() => document.activeElement.tagName === 'INPUT'));
+    await p.keyboard.press('Control+A');
+    await p.keyboard.type('inv1');
+    await picture(p, 'field');
+    await p.keyboard.press('Enter');
+    check('a name typed and entered', await sees(p, /^NOT inv1/));
+    await p.waitForTimeout(300);
+    await p.mouse.click(826, 464, { button: 'right' });
+    check('a right-click opens the menu', await sees(p, /COPY/));
+    await picture(p, 'menu');
+    await p.keyboard.press('Escape');
+    await p.keyboard.press('Control+z');
+    await p.waitForTimeout(300);
+    await p.mouse.click(826, 464, { delay: 40 });
+    check('Ctrl+Z takes the name back', await sees(p, /^NOT g1/));
+  },
+  async 'an exercise'(p) {
+    await press(p, /^START: 1/);
+    await picture(p, 'exercise');
+    check('it opens with GOAL and CHECK', await sees(p, 'CHECK') && await sees(p, 'GOAL'));
+    await p.waitForTimeout(500);
+    if (await find(p, 'START BUILDING')) await press(p, 'START BUILDING'); else await p.keyboard.press('Escape');
+    await press(p, 'CHECK');
+    await p.waitForTimeout(1200);
+    await picture(p, 'exercise-check');
+  },
+  async 'styles, the counter and settings'(p) {
+    await press(p, 'REFERENCE');
+    await p.keyboard.press('Space');
+    await press(p, 'SETTINGS');
+    await press(p, /^FPS COUNTER/);
+    await press(p, 'SCHEMATIC LIGHT');
+    await p.waitForTimeout(1500);
+    check('settings back in the new style', await sees(p, 'SCHEMATIC LIGHT'));
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(900);
+    await picture(p, 'light');
+    const lit = await p.evaluate(() => { const c = document.getElementById('over'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; });
+    check('the frame-rate counter is over it', lit > 20 && lit < 20000, lit);
+  },
+  async 'code and files'(p) {
+    await press(p, 'WRITTEN ADDER');
+    await press(p, 'CODE', {});
+    await p.keyboard.press('e');
+    check('E opens the export menu', await sees(p, /VCD/));
+    const w = await find(p, /VCD/);
+    const [down] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.mouse.click(w.x, w.y, { delay: 40 })]);
+    check('a VCD is saved', /\.vcd$/.test(down.suggestedFilename()), down.suggestedFilename());
+    await p.keyboard.press('e');
+    const png = await find(p, /PNG/);
+    const [shot] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.mouse.click(png.x, png.y, { delay: 40 })]);
+    if (pictures) await shot.saveAs(`${pictures}/waves.png`);
+    check('a PNG is saved', /\.png$/.test(shot.suggestedFilename()));
+    await press(p, 'FILE');
+    const item = await find(p, "IMPORT A PROJECT'S FILES");
+    const [chooser] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), p.mouse.click(item.x, item.y, { delay: 40 })]);
+    await chooser.setFiles([{ name: 'inv.sv', mimeType: 'text/plain', buffer: Buffer.from('module inv(input logic a, output logic y);\n  assign y = ~a;\nendmodule\n') }]);
+    await p.waitForTimeout(1500);
+    await picture(p, 'imported');
+    check('a file is imported', await sees(p, /inv/i));
+  },
+  async 'a processor'(p) {
+    await press(p, 'PIPELINED RISC-V');
+    check('it opens', await sees(p, /^PROGRAM: SUM/, 20000));
+    await press(p, 'DESIGN');
+    await picture(p, 'processor');
+  },
+};
+const sizes = { 'laptop-1366': [[1366, 657], 1], 'laptop-1536': [[1536, 730], 1.25], 'sharp': [[1440, 790], 2] };
+await Promise.all([
+  ...Object.entries(tests).filter(([n]) => !only || n.includes(only)).map(([n, run]) => test(n, run)),
+]);
+if (!only) await Promise.all(Object.entries(sizes).map(([n, [size, scale]]) => test(n, async (p) => {
+  await picture(p, n + '-home');
+  await press(p, 'REFERENCE');
+  await p.keyboard.press('Space');
+  await p.waitForTimeout(500);
+  await picture(p, n);
+  check(n + ' shows the workbench', await sees(p, 'QUICK'));
+}, size, scale)));
+await browser.close();
+console.log(failed ? `${failed} failed` : 'all passed');
+process.exit(failed ? 1 : 0);

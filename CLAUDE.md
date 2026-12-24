@@ -54,6 +54,12 @@ complete -- the name analytics reports it under too.
 - Assets/Scripts/View/ = Unity MonoBehaviours. Reads the engine and the
   document, renders them, and changes them only through their commands.
 
+- App/ = **BitSorter without Unity** (`App/README.md`, `.10x/adrs/001-*`): the same
+  Assets/Scripts/View, compiled unchanged against an engine of our own (`App/Engine`:
+  the Unity types the view uses, no code of Unity's) and run in a page as WebAssembly.
+  A change to the view reaches both versions, so one that uses a Unity type or member
+  the engine lacks fails App's build, and is added there. App is not in the CI yet.
+
 ## Conventions
 - Every construct gets a test, and a comparison against Icarus Verilog
   wherever the oracle can run it (`Tools/ci/Oracle`, the `oracle-compare`
@@ -197,7 +203,9 @@ stretch that way.
   code typed into a document's written modules and not applied, by module
   (`drafts`; Ahmad, 2026-11-03: code typed with an error is kept as a draft,
   shown back marked not applied, never lost on stepping out, another circuit,
-  a sample or quitting) -- `Docs/architecture-5.md`, section 8. Every key added
+  a sample or quitting -- but a browser runs nothing as its tab closes, so there
+  the typing of the two seconds before it closes can be) --
+  `Docs/architecture-5.md`, section 8. Every key added
   later is read as absent by an older file. 4.x had no version field, and its boards, free play and
   blocks are no longer read -- its solves and hints still are, being the same
   names. **Nothing is written over a save this window did not read** (Ahmad's
@@ -211,13 +219,6 @@ stretch that way.
   and copied beside itself, dated, before the first write. A document the save
   keeps that cannot open is left as it is, the reference circuit shown in its
   place (`WorkbenchSession.TryOpen`).
-
-  a sample or quitting -- but a browser runs nothing as its tab closes, so
-  there the typing of the two seconds before it closes can be) --
-  `Docs/architecture-5.md`, section 8. Every key added
-  later is read as absent by an older file. 4.x had no version field, and its
-  boards, free play and blocks are no longer read -- its solves and hints still
-  are, being the same names.
 
 ## Working agreement
 - **The loop below, with its exact calls, is the `unity-test-loop` skill**

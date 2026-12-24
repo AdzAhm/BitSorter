@@ -1,3 +1,3 @@
 # Handoff
 
-Build order is in decisions/engineering-manager. The reference is the gh-pages build of 5.1.0, served locally.
+Start at App/README.md. Next, once Ahmad agrees: App in the CI, the site, then the download.

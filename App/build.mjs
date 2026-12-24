@@ -10,6 +10,11 @@ const app = dirname(fileURLToPath(import.meta.url)), assets = join(app, '../Asse
 const fast = process.argv.includes('--fast'), out = join(app, 'Browser/bin', fast ? 'fast' : 'whole');
 
 if (!process.argv.includes('--page')) {
+  // One kind of build keeps what the other compiled and links nothing again, so a change of kind starts afresh.
+  const was = join(app, 'Browser/obj/kind'), kind = fast ? 'fast' : 'whole';
+  if (!existsSync(was) || readFileSync(was, 'utf8') !== kind) rmSync(join(app, 'Browser/obj'), { recursive: true, force: true });
+  mkdirSync(join(app, 'Browser/obj'), { recursive: true });
+  writeFileSync(was, kind);
   rmSync(out, { recursive: true, force: true });
   execFileSync('dotnet', ['publish', join(app, 'Browser'), '-c', 'Release', '-o', out, '-v', 'q', '--nologo', `-p:Aot=${!fast}`], { stdio: 'inherit' });
 }
