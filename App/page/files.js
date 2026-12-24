@@ -1,4 +1,6 @@
 // What BitSorter keeps between visits, in this browser's IndexedDB under a file name each, and files in and out.
+import { fromUnity } from './unity.js';
+
 const STORE = 'files', KEY = 'BitSorter.save';
 let base = null;
 
@@ -21,6 +23,10 @@ export async function read() {
       r.onblocked = () => no(new Error('blocked'));
     });
     const names = await ask('readonly', (s) => s.getAllKeys()), texts = await ask('readonly', (s) => s.getAll());
+    if (!names.includes('progress.json')) {
+      const older = await fromUnity().catch((e) => { console.warn('The Unity version\'s save was not read:', e); return []; });
+      for (const [name, text] of older) if (!names.includes(name)) { names.push(name); texts.push(text); keep(name, text); }
+    }
     return names.map((n, i) => [n, texts[i]]);
   } catch (e) {
     console.warn('Nothing can be kept between visits here:', e);

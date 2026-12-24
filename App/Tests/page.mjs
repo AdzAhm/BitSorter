@@ -1,7 +1,7 @@
 // The page as a student uses it, in Chromium: node App/Tests/page.mjs [url] [folder for pictures]. Needs App/dist served there.
 // With the download's program in place of the url, each test starts one of its own, its save in a folder made for it.
 import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -65,6 +65,35 @@ async function pipeline(p, name = 'pipeline') {
 
 const only = process.env.ONLY;
 const tests = {
+  // A save the Unity version made (unity-save.json), in the database it keeps, beside another game's on the same site.
+  async 'a save from the Unity version is brought over'(p) {
+    if (program) return;
+    const bases = () => p.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
+    check('no database of Unity\'s is made where there was none', !(await bases()).includes('/idbfs'));
+    await p.goto(new URL('style.css', p.url).href);
+    await p.evaluate(async (save) => {
+      const over = (r) => new Promise((yes, no) => { r.onsuccess = () => yes(r.result); r.onerror = r.onblocked = no; });
+      await over(indexedDB.deleteDatabase('BitSorter'));
+      const r = indexedDB.open('/idbfs', 21);
+      r.onupgradeneeded = () => r.result.createObjectStore('FILE_DATA');
+      const base = await over(r), t = base.transaction('FILE_DATA', 'readwrite'), put = (name, contents, day) => t.objectStore('FILE_DATA').put({ timestamp: new Date(2026, 11, day), mode: 33206, contents }, name);
+      const text = (x) => new TextEncoder().encode(x);
+      const prefs = [...text('UnityPrf'), 0, 0, 1, 0, 0, 0, 16, 0, 4, ...text('name'), 3, ...text('abc'), 14, ...text('bitsorter.look'), 0xfe, 4, 0, 0, 0];
+      put('/idbfs/aa/progress.json', text(save), 2);
+      put('/idbfs/aa/PlayerPrefs', new Uint8Array(prefs), 2);
+      put('/idbfs/bb/progress.json', text('{"level":3}'), 20);
+      await new Promise((yes) => { t.oncomplete = yes; });
+      base.close();
+    }, readFileSync(new URL('unity-save.json', import.meta.url), 'utf8'));
+    await ready(p);
+    check('its circuit is open', await sees(p, 'LAB2'));
+    await press(p, 'SETTINGS');
+    await picture(p, 'from-unity');
+    const kept = () => p.evaluate(() => new Promise((yes) => { const r = indexedDB.open('BitSorter'); r.onsuccess = () => { const q = r.result.transaction('files').objectStore('files').get('settings.txt'); q.onsuccess = () => { r.result.close(); yes(q.result); }; }; }));
+    check('and its style is on', /^bitsorter\.look=4$/m.test(await kept()), await kept());
+    await ready(p);
+    check('and both are there the next time', await sees(p, 'LAB2') && (await bases()).includes('/idbfs'));
+  },
   async 'a circuit is kept'(p) {
     // The card on the start page: the chip in the header says MY CIRCUIT too, and steps to the next sample.
     const card = (await words(p)).find((w) => w.text === 'MY CIRCUIT' && w.y > 200);

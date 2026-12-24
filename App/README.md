@@ -6,6 +6,7 @@ The workbench of `Assets/Scripts/View`, compiled as it stands and run in a page 
 - `View/`: builds the view's own scripts against it. `PageCalls.cs` is what they ask of the page.
 - `Browser/`: the program the page starts. `page/`: the page. `draw.js` draws the circuit and the waves (WebGL 2), `shell.js` the
   panels and the text (HTML), `files.js` keeps the save (IndexedDB) and handles imports and exports.
+  `unity.js` brings over, once, the save and settings of the Unity version on the same site, and leaves them there.
 - `Native/`: the download, a program on the student's own computer behind the same page (`.10x/adrs/002-*`). `Program.cs` runs the
   engine and opens the window, `Server.cs` serves the page to this computer alone, and `Link.cs` is the socket between the two.
 - `Tests/`: `Smoke.cs` runs the app with no page. `page.mjs` uses it in Chromium as a student would.
