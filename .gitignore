@@ -39,6 +39,10 @@ ExportedObj/
 !/Tools/ci/**/*.csproj
 /Tools/ci/**/bin/
 /Tools/ci/**/obj/
+!/App/**/*.csproj
+/App/**/bin/
+/App/**/obj/
+/App/**/node_modules/
 *.unityproj
 *.sln
 *.slnx
