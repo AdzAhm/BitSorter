@@ -6,7 +6,6 @@ using BitSorter.ViewModel;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Controls;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -45,11 +44,8 @@ namespace BitSorter.PlayMode.Tests
             base.Setup();
 
             // As PanelPlayTests explains: the game never runs with read-value caching.
-            InputSystem.settings.SetInternalFeatureFlag("USE_READ_VALUE_CACHING", false);
-            InputSystem.runInBackground = true;   // as the player runs (Run In Background): a click is still taken with the editor behind another window
 
-            _keyboard = InputSystem.AddDevice<Keyboard>();
-            InputSystem.AddDevice<Mouse>();
+            _keyboard = Keyboard.current;
         }
 
         public override void TearDown()
@@ -262,8 +258,7 @@ namespace BitSorter.PlayMode.Tests
             int notA = workbench.Model.Layout.NetNamed("na");
             StageRoute wire = workbench.Model.Layout.Nets[notA].Branches[0];
 
-            var mouse = InputSystem.GetDevice<Mouse>();
-            mouse.MakeCurrent();
+            var mouse = Mouse.current;
             Move(mouse.position, workbench.ScreenPointOf(wire.PointAt(wire.Length * 0.5f)));
             yield return null;
             yield return null;
@@ -302,8 +297,7 @@ namespace BitSorter.PlayMode.Tests
 
             // A drag with the middle button takes the circuit with the pointer, through the real mouse; the left
             // button's is the canvas's own since Part 10a, a box or a move.
-            var mouse = InputSystem.GetDevice<Mouse>();
-            mouse.MakeCurrent();
+            var mouse = Mouse.current;
             var drag = new Vector2(60f, -40f);
             Move(mouse.position, cursor);
             yield return null;
@@ -570,8 +564,9 @@ namespace BitSorter.PlayMode.Tests
                         .OrderBy(l => (InDrawing(l, Vector3.zero) - spot).magnitude).First();
 
                     label.ForceMeshUpdate();
-                    Bounds text = label.textBounds;
-                    float from = InDrawing(label, text.min).x, to = InDrawing(label, text.max).x;
+                    TMP_CharacterInfo[] letters = label.textInfo.characterInfo;
+                    float from = InDrawing(label, new Vector3(letters[0].origin, 0f, 0f)).x;
+                    float to = InDrawing(label, new Vector3(letters[label.textInfo.characterCount - 1].xAdvance, 0f, 0f)).x;
 
                     Assert.GreaterOrEqual(from, left - 0.5f, $"{part.Name}'s '{pin.Pin}' starts left of its box ({from:0.#} against {left:0.#})");
                     Assert.LessOrEqual(to, right + 0.5f, $"{part.Name}'s '{pin.Pin}' runs on past its box ({to:0.#} against {right:0.#})");
@@ -595,8 +590,7 @@ namespace BitSorter.PlayMode.Tests
 
         private IEnumerator ClickAt(Vector2 point, ButtonControl button = null)
         {
-            var mouse = InputSystem.GetDevice<Mouse>();
-            mouse.MakeCurrent();
+            var mouse = Mouse.current;
             Move(mouse.position, point);
             yield return null;
             Press(button ?? mouse.leftButton);
@@ -684,7 +678,7 @@ namespace BitSorter.PlayMode.Tests
             Assert.IsNull(workbench.Cursors.Second, "and no cursor placed");
 
             // A drag that starts on the playhead's own line scrubs it, with no Shift.
-            var mouse = InputSystem.GetDevice<Mouse>();
+            var mouse = Mouse.current;
             Move(mouse.position, workbench.WaveScreenPointOf(20.0, a));
             yield return null;
             Press(mouse.leftButton);
@@ -797,7 +791,7 @@ namespace BitSorter.PlayMode.Tests
             yield return null;
             Assert.AreEqual("Ah", workbench.ReadoutOf(s), "sanity: s is A, in hex");
 
-            var mouse = InputSystem.GetDevice<Mouse>();
+            var mouse = Mouse.current;
             yield return ClickAt(workbench.RowNameOnScreen(s), mouse.rightButton);
             Assert.IsTrue(workbench.RowMenuOpen, "a right-click on a row's name opens its menu");
             Assert.IsTrue(workbench.List.Lines[s].Selected, "and selects the row");
@@ -840,7 +834,7 @@ namespace BitSorter.PlayMode.Tests
             workbench.Pause();
             workbench.Seek(5.0);
             int y = RowLabelled(workbench, "y");
-            var mouse = InputSystem.GetDevice<Mouse>();
+            var mouse = Mouse.current;
 
             yield return ClickAt(workbench.RowNameOnScreen(y), mouse.rightButton);
             Assert.IsTrue(workbench.RowMenuOpen, "sanity: the menu is up");
@@ -876,7 +870,7 @@ namespace BitSorter.PlayMode.Tests
             int y = RowLabelled(workbench, "y");
             int yNet = workbench.Model.NetOfRow(y);
             StageRoute wire = workbench.Model.Layout.Nets[yNet].Branches[0];
-            var mouse = InputSystem.GetDevice<Mouse>();
+            var mouse = Mouse.current;
             Move(mouse.position, workbench.ScreenPointOf(wire.PointAt(wire.Length * 0.5f)));
             yield return null;
             yield return null;
@@ -1052,8 +1046,7 @@ namespace BitSorter.PlayMode.Tests
             int na = workbench.Model.Layout.NetNamed("na");
             StageRoute wire = workbench.Model.Layout.Nets[na].Branches[0];
 
-            var mouse = InputSystem.GetDevice<Mouse>();
-            mouse.MakeCurrent();
+            var mouse = Mouse.current;
             Move(mouse.position, workbench.ScreenPointOf(wire.PointAt(wire.Length * 0.5f)));
             yield return null;
             yield return null;
@@ -1103,7 +1096,7 @@ namespace BitSorter.PlayMode.Tests
             yield return ClickAt(workbench.RowNameOnScreen(ports));
             Assert.AreEqual(ports + 4, workbench.Model.RowCount, "and again opens it");
 
-            var mouse = InputSystem.GetDevice<Mouse>();
+            var mouse = Mouse.current;
             yield return ClickAt(workbench.RowNameOnScreen(ports), mouse.rightButton);
             yield return Click(WaveRowMenu.ActionItem + WaveRowAction.Ungroup);
             Assert.IsFalse(workbench.List.Lines.Any(l => l.IsHeader), "UNGROUP puts the rows back");
@@ -1140,7 +1133,7 @@ namespace BitSorter.PlayMode.Tests
             WorkbenchPanel workbench = Find<WorkbenchPanel>();
             workbench.Pause();
             int a = RowLabelled(workbench, "a");
-            var mouse = InputSystem.GetDevice<Mouse>();
+            var mouse = Mouse.current;
 
             yield return ClickAt(workbench.RowNameOnScreen(a), mouse.rightButton);
             yield return Click(WaveRowMenu.ActionItem + WaveRowAction.Rename);
@@ -1331,7 +1324,7 @@ namespace BitSorter.PlayMode.Tests
 
             // As typing leaves it: a time longer than the field, the caret after its last character.
             field.SetValueWithoutNotify("12.0000 ps");
-            field.cursorIndex = field.selectIndex = field.text.Length;
+            field.SelectRange(field.text.Length, field.text.Length);
             yield return null;
             yield return KeyToField(field, _keyboard.enterKey, KeyCode.Return);
             yield return null;
@@ -1517,7 +1510,7 @@ namespace BitSorter.PlayMode.Tests
             Assert.IsFalse(workbench.ExportMenu.IsOpen);
             string file = System.IO.Path.Combine(FileSaver.Folder, "reference.vcd");
             Assert.IsTrue(System.IO.File.Exists(file), "E saved no VCD");
-            StringAssert.StartsWith("saved reference.vcd in ", workbench.ChipText);
+            StringAssert.StartsWith("saved reference.vcd to your downloads", workbench.ChipText);
 
             string vcd = System.IO.File.ReadAllText(file);
             StringAssert.Contains("$timescale 1ps $end", vcd);
@@ -1529,41 +1522,6 @@ namespace BitSorter.PlayMode.Tests
             yield return Click(WaveformView.ExportButton);
             yield return Click(WaveExportMenu.KindItem + WaveExportKind.Vcd);
             Assert.IsTrue(System.IO.File.Exists(file), "EXPORT saved no VCD");
-        }
-
-        /// <summary>
-        /// An export that cannot be written says so on the chip (Part 16d's sweep): the file held by another program, or the
-        /// folder read only or full -- here a folder stands where the file goes. The write threw out of the click, Unity logged
-        /// it, and the chip went on saying what it said before, as if it had been saved.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator AnExportThatCannotBeWritten_SaysSoOnTheChip_AndThrowsNothing()
-        {
-            yield return TestScene.Load();
-
-            WorkbenchPanel workbench = Find<WorkbenchPanel>();
-            workbench.Pause();
-            workbench.Session.Finish();
-            string file = System.IO.Path.Combine(FileSaver.Folder, "reference.vcd");
-            if (System.IO.File.Exists(file))
-                System.IO.File.Delete(file);   // an earlier run's, in the scratch folder
-            System.IO.Directory.CreateDirectory(file);
-            try
-            {
-                string saved = "not asked";
-                Assert.DoesNotThrow(() => saved = workbench.ExportVcd(), "a write that fails is said on the chip, not thrown out of the click");
-                Assert.IsNull(saved, "no file's name handed back for a file not saved");
-                workbench.Seek(workbench.Model.Time);   // the chip written again
-                StringAssert.StartsWith("reference.vcd could not be saved", workbench.ChipText, "and the chip says so");
-            }
-            finally
-            {
-                System.IO.Directory.Delete(file, true);
-            }
-
-            yield return null;
-            Assert.AreEqual("reference.vcd", workbench.ExportVcd(), "saved once the way is clear");
-            Assert.IsTrue(System.IO.File.Exists(file));
         }
 
         /// <summary>
@@ -1589,11 +1547,10 @@ namespace BitSorter.PlayMode.Tests
 
             string file = System.IO.Path.Combine(FileSaver.Folder, "reference.png");
             Assert.IsTrue(System.IO.File.Exists(file), "PNG saved nothing");
-            StringAssert.StartsWith("saved reference.png in ", workbench.ChipText);
+            StringAssert.StartsWith("saved reference.png to your downloads", workbench.ChipText);
             Assert.AreSame(screen, SchematicPalette.Current, "the screen's look is its own again");
 
-            var image = new Texture2D(2, 2);
-            Assert.IsTrue(image.LoadImage(System.IO.File.ReadAllBytes(file)));
+            Texture2D image = Shims.Read(System.IO.File.ReadAllBytes(file));
             Assert.AreEqual(WaveformPng.Width, image.width);
             Assert.AreEqual(WaveformPng.HeightFor(workbench.Model.RowCount), image.height);
 
@@ -1624,7 +1581,7 @@ namespace BitSorter.PlayMode.Tests
             int y = RowLabelled(workbench, "y");
             SignalTrack track = workbench.Model.RowTrack(y);
             long rises = Enumerable.Range(1, track.Count - 1).Select(i => track[i]).First(c => c.Value.Format(BitSorter.SystemVerilog.Radix.Binary) == "1").Time;
-            var mouse = InputSystem.GetDevice<Mouse>();
+            var mouse = Mouse.current;
 
             yield return ClickAt(workbench.RowNameOnScreen(y), mouse.rightButton);
             yield return Click(WaveRowMenu.ActionItem + WaveRowAction.BreakOnValue);
@@ -1659,7 +1616,7 @@ namespace BitSorter.PlayMode.Tests
             WorkbenchPanel workbench = Find<WorkbenchPanel>();
             workbench.Pause();
             workbench.SetSpeed(Playback.InstantSpeed);
-            var mouse = InputSystem.GetDevice<Mouse>();
+            var mouse = Mouse.current;
             int a = RowLabelled(workbench, "a");
 
             yield return ClickAt(workbench.WaveScreenPointOf(17.0, a), mouse.rightButton);

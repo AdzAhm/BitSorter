@@ -5,10 +5,7 @@ using NUnit.Framework;
 using TMPro;
 using BitSorter.View;
 using UnityEngine;
-using UnityEngine.Profiling;
 using UnityEngine.TestTools;
-using UnityEngine.TestTools.Constraints;
-using Is = UnityEngine.TestTools.Constraints.Is;
 using Object = UnityEngine.Object;
 
 namespace BitSorter.PlayMode.Tests
@@ -108,23 +105,22 @@ namespace BitSorter.PlayMode.Tests
             float delta = Mathf.Max(Time.unscaledDeltaTime, 1e-4f);
             int quiet = Mathf.Max(1, Mathf.FloorToInt(FrameRateCounter.Window / delta) - 2);
 
-            Assert.That(() =>
+            Assert.AreEqual(0L, Running.BytesIn(() =>
             {
                 for (int call = 0; call < quiet; call++)
                     update();
-            }, Is.Not.AllocatingGCMemory(), $"the counter made garbage counting {quiet} frames of {delta:F4}s");
+            }), $"the counter made garbage counting {quiet} frames of {delta:F4}s");
 
             Assert.AreEqual(-1, counter.Shown, "sanity: the quiet frames should have stayed inside one count");
 
-            int allocations = AllocationsIn(() =>
+            long made = Running.BytesIn(() =>
             {
                 for (int call = 0; call < 8 && counter.Shown < 0; call++)
                     update();
             });
 
             Assert.Greater(counter.Shown, 0, "sanity: the count should have finished inside the measurement");
-            Assert.LessOrEqual(allocations, EditorCopyOfTheText,
-                "drawing the number made garbage beyond TextMeshPro's editor-only copy of the text");
+            Assert.LessOrEqual(made, 40L, "drawing the number made more than the number's own text");
 
             FrameRate.SetCounter(false);
         }
@@ -171,34 +167,6 @@ namespace BitSorter.PlayMode.Tests
 
                 yield return TestScene.Clear();
             }
-        }
-
-        /// <summary>
-        /// What TextMeshPro allocates in the editor alone each time text is set from a char array: a
-        /// char array, and a string made from it.
-        /// </summary>
-        private const int EditorCopyOfTheText = 2;
-
-        /// <summary>How many managed allocations one call makes, on this thread.</summary>
-        /// <remarks>What <c>Is.Not.AllocatingGCMemory</c> measures, as a count rather than a yes or no.</remarks>
-        private static int AllocationsIn(Action action)
-        {
-            Recorder recorder = Recorder.Get("GC.Alloc");
-            recorder.enabled = false;
-            recorder.FilterToCurrentThread();
-            recorder.enabled = true;
-
-            try
-            {
-                action();
-            }
-            finally
-            {
-                recorder.enabled = false;
-                recorder.CollectFromAllThreads();
-            }
-
-            return recorder.sampleBlockCount;
         }
 
         /// <summary>A component's own Update, callable without Unity.</summary>

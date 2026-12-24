@@ -77,7 +77,8 @@ namespace BitSorter.EditMode.Tests
             StringAssert.Contains("tester", Credits.TesterThanks.ToLowerInvariant());
             StringAssert.DoesNotContain("playtester", Credits.TesterThanks.ToLowerInvariant(), "a game's word, in a simulator's thanks");
             CollectionAssert.Contains(roll, "BUILT WITH");
-            CollectionAssert.Contains(roll, "Unity");
+            CollectionAssert.Contains(roll, ".NET");
+            CollectionAssert.DoesNotContain(roll, "Unity");
         }
 
         /// <summary>
@@ -155,7 +156,7 @@ namespace BitSorter.EditMode.Tests
         [Test]
         public void TheCopyright_MatchesTheLicence()
         {
-            string licence = File.ReadAllText(Path.Combine(Application.dataPath, "..", "LICENSE"));
+            string licence = File.ReadAllText(Path.Combine(Running.Repository, "LICENSE"));
 
             StringAssert.Contains("Copyright (c) 2026 Ahmad Zoabi (ZADZ)", licence,
                 "the LICENSE file's holder changed; the credits' copyright line must follow it");

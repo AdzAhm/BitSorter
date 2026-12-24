@@ -106,15 +106,12 @@ namespace BitSorter.EditMode.Tests
         /// A setting the game actually keeps, read through the seam.
         /// </summary>
         /// <remarks>
-        /// Its default is load-bearing: reporting is on unless the player turns it off, which the
-        /// README promises. A redirected run therefore begins with analytics on, which is exactly
-        /// why the Play Mode fixtures turn it off *after* redirecting rather than before. The
-        /// frame-rate counter is the opposite, off until asked for.
+        /// Nothing is reported anywhere, and the frame-rate counter is off until asked for.
         /// </remarks>
         [Test]
         public void TheGamesOwnSettings_HaveTheirDocumentedDefaults()
         {
-            Assert.IsTrue(GameAnalytics.Reporting, "reporting is on unless the player turns it off");
+            Assert.IsFalse(GameAnalytics.Reporting, "nothing is reported");
             Assert.IsFalse(FrameRate.ShowsCounter, "the frame-rate counter is off until the player asks for it");
         }
 

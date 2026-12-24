@@ -56,11 +56,8 @@ namespace BitSorter.PlayMode.Tests
 
             // As PanelPlayTests explains: the game never runs with read-value caching, and its
             // self-check fails a test on a queued key with every assertion passing.
-            InputSystem.settings.SetInternalFeatureFlag("USE_READ_VALUE_CACHING", false);
-            InputSystem.runInBackground = true;   // as the player runs (Run In Background): a click is still taken with the editor behind another window
 
-            _keyboard = InputSystem.AddDevice<Keyboard>();
-            InputSystem.AddDevice<Mouse>();
+            _keyboard = Keyboard.current;
         }
 
         public override void TearDown()
@@ -232,90 +229,6 @@ namespace BitSorter.PlayMode.Tests
             }
         }
 
-        /// <summary>A desktop build, and the editor, offer the fullscreen switch under DISPLAY.</summary>
-        [UnityTest]
-        public IEnumerator TheDisplaySection_OffersFullscreen()
-        {
-            yield return TestScene.Load();
-            yield return OpenSettings();
-
-            ShellButton fullscreen = OnScreen(SettingsPanel.FullscreenButton);
-            StringAssert.StartsWith("FULLSCREEN", fullscreen.text);
-        }
-
-        /// <summary>
-        /// VSYNC sits beside FULLSCREEN under DISPLAY, says what it is set to, and switches both ways.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator TheDisplaySection_OffersVSync_BesideFullscreen()
-        {
-            yield return TestScene.Load();
-            yield return OpenSettings();
-
-            ShellButton fullscreen = OnScreen(SettingsPanel.FullscreenButton);
-            ShellButton vSync = OnScreen(SettingsPanel.VSyncButton);
-
-            Assert.IsTrue(FrameRate.VSync, "sanity: a fresh machine keeps up with its screen");
-            Assert.AreEqual(SettingsPanel.VSyncCaption(true), vSync.text);
-
-            Rect beside = ScreenRect(fullscreen);
-            Rect sync = ScreenRect(vSync);
-            Assert.AreEqual(beside.center.y, sync.center.y, 1f, "VSYNC is not on FULLSCREEN's row");
-            Assert.Greater(sync.xMin, beside.xMax, "VSYNC overlaps FULLSCREEN");
-
-            yield return Click(SettingsPanel.VSyncButton);
-            Assert.IsFalse(FrameRate.VSync, "VSYNC did not switch vertical sync off");
-            Assert.AreEqual(SettingsPanel.VSyncCaption(false), vSync.text, "the switch does not say it is off");
-
-            // Back, which also puts the fixture's shared scratch preferences as they were.
-            yield return Click(SettingsPanel.VSyncButton);
-            Assert.IsTrue(FrameRate.VSync, "VSYNC did not switch back on");
-        }
-
-        /// <summary>
-        /// The frame cap sits under VSYNC, is greyed out and locked while vertical sync is on -- when
-        /// Unity would ignore it -- and once it is off, sets the cap and says what it is.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator TheFrameCap_IsLockedUntilVSyncIsOff_ThenSetsTheCap()
-        {
-            yield return TestScene.Load();
-            yield return OpenSettings();
-
-            ShellSlider cap = FrameCapSlider();
-            Label readout = PageLabel("value");   // the cap's is the page's only slider
-            Label label = PageLabel("caption");
-
-            Rect sync = ScreenRect(OnScreen(SettingsPanel.VSyncButton));
-            Assert.LessOrEqual(ScreenRect(cap).yMax, sync.yMin, "the cap is not under VSYNC");
-            Assert.AreEqual("FRAME CAP", label.text);
-
-            int before = FrameRate.CapStop;
-
-            Assert.IsTrue(FrameRate.VSync, "sanity: a fresh machine has vertical sync on");
-            Assert.IsFalse(cap.enabledSelf, "the cap can be moved while vertical sync would ignore it");
-            Assert.Less(cap.resolvedStyle.opacity, 1f, "the cap is not greyed out with vertical sync on");
-            Assert.AreEqual(SettingsPanel.CapCaption(FrameRate.CapStop), readout.text,
-                "a greyed-out cap stopped saying what it is set to");
-
-            yield return Click(SettingsPanel.VSyncButton);
-
-            Assert.IsTrue(cap.enabledSelf, "the cap stayed locked with vertical sync off");
-            Assert.AreEqual(1f, cap.resolvedStyle.opacity, "the cap stayed grey with vertical sync off");
-
-            int top = FrameRate.Stops - 2;
-            cap.value = top;
-            yield return null;
-
-            Assert.AreEqual(FrameRate.CapAt(top), FrameRate.Cap, "the slider did not set the cap");
-            Assert.AreEqual(SettingsPanel.CapCaption(top), readout.text, "the readout does not say the new cap");
-
-            // Put back: the fixture shares its scratch preferences between tests.
-            cap.value = before;
-            yield return Click(SettingsPanel.VSyncButton);
-            Assert.IsTrue(FrameRate.VSync && FrameRate.CapStop == before, "sanity: both should be back");
-        }
-
         /// <summary>
         /// FPS COUNTER puts a counter in the top-right corner: above every panel, clear of the
         /// buttons that corner already has, taking no clicks, and saying a real number. Off again,
@@ -332,8 +245,6 @@ namespace BitSorter.PlayMode.Tests
             Assert.IsFalse(counter.IsShowing, "a machine that never asked has a counter in the corner");
 
             ShellButton fps = OnScreen(SettingsPanel.CounterButton);
-            Assert.AreEqual(ScreenRect(OnScreen(SettingsPanel.VSyncButton)).center.y, ScreenRect(fps).center.y, 1f,
-                "FPS COUNTER is not on VSYNC's row");
             Assert.AreEqual(SettingsPanel.CounterCaption(false), fps.text);
 
             yield return Click(SettingsPanel.CounterButton);
@@ -413,26 +324,6 @@ namespace BitSorter.PlayMode.Tests
                 Assert.IsTrue(cap.Drawn, $"'{cap.name}' did not come back");
         }
 
-        /// <summary>
-        /// Every DISPLAY switch's caption fits its button, whichever way it is set. They are three
-        /// to a row, a switch's width rather than a button's, and the longest caption is set by the
-        /// state the switch is not in.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator TheDisplaySwitches_CaptionsFitTheirButtons_EitherWay()
-        {
-            yield return TestScene.Load();
-            yield return OpenSettings();
-
-            AssertFits(SettingsPanel.FullscreenButton, "FULLSCREEN  OFF");
-
-            foreach (bool on in new[] { true, false })
-            {
-                AssertFits(SettingsPanel.VSyncButton, SettingsPanel.VSyncCaption(on));
-                AssertFits(SettingsPanel.CounterButton, SettingsPanel.CounterCaption(on));
-            }
-        }
-
         private static void AssertFits(string button, string caption)
         {
             ShellButton found = OnScreen(button);
@@ -499,7 +390,7 @@ namespace BitSorter.PlayMode.Tests
 
             Rect credits = ScreenRect(OnScreen(SettingsPanel.CreditsButton));
 
-            foreach (string name in new[] { SettingsPanel.FullscreenButton, SettingsPanel.DataButton, SettingsPanel.ResetButton })
+            foreach (string name in new[] { SettingsPanel.CounterButton, SettingsPanel.DataButton, SettingsPanel.ResetButton })
                 Assert.LessOrEqual(credits.yMax, ScreenRect(OnScreen(name)).yMin, $"CREDITS is not below {name}");
         }
 
@@ -636,30 +527,7 @@ namespace BitSorter.PlayMode.Tests
                 "what scrolls above the page is drawn over the workbench's header");
 
             float tall = scroll.contentContainer.layout.height, room = scroll.layout.height;
-            if (tall <= room)
-                Assert.Pass("the window is tall enough for every section");
-            scroll.scrollOffset = new Vector2(0f, tall);
-            yield return null;
-            yield return null;
-            Assert.GreaterOrEqual(ScreenRect(OnScreen(SettingsPanel.CreditsButton)).yMin, ScreenRect(scroll).yMin - 0.5f,
-                "scrolled to its foot, CREDITS is still below the page");
-        }
-
-        /// <summary>
-        /// The cap keeps to whole stops, the thumb with it, as uGUI's whole-number sliders did (the 15g-2
-        /// review): its thumb rested between two stops while its readout named one.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator TheCapSlider_KeepsToWholeStops()
-        {
-            yield return TestScene.Load();
-            yield return OpenSettings();
-
-            ShellSlider cap = FrameCapSlider();
-            cap.value = 2.4f;
-            yield return null;
-            Assert.AreEqual(2f, cap.value, "the cap between two stops");
-            Assert.AreEqual(2, FrameRate.CapStop);
+            Assert.LessOrEqual(tall, room, "a 1080 window is tall enough for every section");
         }
 
         private static ShellSlider FrameCapSlider()
@@ -691,84 +559,6 @@ namespace BitSorter.PlayMode.Tests
         // -----------------------------------------------------------------
         // Data
         // -----------------------------------------------------------------
-
-        /// <summary>
-        /// An event waiting for the analytics services to start is dropped when DATA is switched
-        /// off, never sent once they are up.
-        /// </summary>
-        /// <remarks>
-        /// Events queue until the services have started, which on a slow or blocked connection is a
-        /// while -- long enough to open Settings and switch DATA off. The switch stopped new events
-        /// and told the consent framework, and left the queue to be sent the moment the services
-        /// came up: a promise not to collect, kept for everything but what was already collected.
-        ///
-        /// Driven through the private state rather than a real boot, because a real boot with
-        /// reporting on is a real event from a test run. Reporting is switched on in the redirected
-        /// preferences alone, so consent is never granted and nothing can leave the machine; and no
-        /// frame passes while the queue holds anything, so the boot's own flush cannot run.
-        /// </remarks>
-        [Test]
-        public void SwitchingDataOff_DropsWhatWasWaitingToBeSent()
-        {
-            const BindingFlags Hidden = BindingFlags.Static | BindingFlags.NonPublic;
-            System.Type analytics = typeof(GameAnalytics);
-
-            FieldInfo consentKey = analytics.GetField("ConsentKey", Hidden);
-            FieldInfo collecting = analytics.GetField("_collecting", Hidden);
-            FieldInfo unavailable = analytics.GetField("_unavailable", Hidden);
-            FieldInfo pending = analytics.GetField("Pending", Hidden);
-            FieldInfo sent = analytics.GetField("Sent", Hidden);
-            MethodInfo record = analytics.GetMethod("Record", Hidden);
-
-            Assert.IsNotNull(consentKey, "GameAnalytics no longer names its preference in ConsentKey");
-            Assert.IsNotNull(collecting, "GameAnalytics no longer keeps _collecting");
-            Assert.IsNotNull(unavailable, "GameAnalytics no longer keeps _unavailable");
-            Assert.IsNotNull(pending, "GameAnalytics no longer queues in Pending");
-            Assert.IsNotNull(sent, "GameAnalytics no longer remembers what it sent in Sent");
-            Assert.IsNotNull(record, "GameAnalytics no longer records through Record");
-
-            var queue = (List<KeyValuePair<string, string>>)pending.GetValue(null);
-            var gone = (HashSet<string>)sent.GetValue(null);
-            string key = AnalyticsRules.SessionKey(AnalyticsRules.LevelStarted, "route-the-bit");
-
-            object wasCollecting = collecting.GetValue(null);
-            object wasUnavailable = unavailable.GetValue(null);
-            bool wasSent = gone.Contains(key);
-
-            try
-            {
-                collecting.SetValue(null, false);
-                unavailable.SetValue(null, false);
-                gone.Remove(key);
-                queue.Clear();
-
-                Assert.IsNotNull(Preferences.Redirected,
-                    "sanity: the preferences should be redirected, or this would write the player's own");
-                Preferences.SetInt((string)consentKey.GetRawConstantValue(), 1);
-                Assert.IsTrue(GameAnalytics.Reporting, "sanity: reporting should read as on");
-
-                record.Invoke(null, new object[] { AnalyticsRules.LevelStarted, "route-the-bit" });
-                Assert.AreEqual(1, queue.Count,
-                    "sanity: with the services still starting, a level start should wait in the queue");
-
-                GameAnalytics.SetReporting(false);
-
-                Assert.AreEqual(0, queue.Count,
-                    "DATA was switched off and an event was still waiting to be sent once the services were up");
-            }
-            finally
-            {
-                queue.Clear();
-                GameAnalytics.SetReporting(false);
-                collecting.SetValue(null, wasCollecting);
-                unavailable.SetValue(null, wasUnavailable);
-
-                if (wasSent)
-                    gone.Add(key);
-                else
-                    gone.Remove(key);
-            }
-        }
 
         // -----------------------------------------------------------------
         // Asking

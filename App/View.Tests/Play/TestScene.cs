@@ -68,11 +68,6 @@ namespace BitSorter.PlayMode.Tests
         /// <summary>Loads the game as it opens: the simulator, on the last thing open or the start page.</summary>
         internal static IEnumerator LoadSimulator()
         {
-            // Before the load, so the frames the scene takes to wake are driven too. The reference
-            // shots choose a 120th before they load, and that choice stands.
-            if (Time.captureDeltaTime <= 0f)
-                Time.captureDeltaTime = FrameSeconds;
-
             yield return SceneManager.LoadSceneAsync(GameScene, LoadSceneMode.Single);
 
             // Two frames past the load. Awake and Start have both run by the first, but components
@@ -93,27 +88,11 @@ namespace BitSorter.PlayMode.Tests
         /// </remarks>
         internal static IEnumerator Clear()
         {
-            // An empty scene has to exist and be active before the game can be unloaded: Unity
-            // refuses to unload the last loaded scene, and the active scene is where anything built
-            // after this lands.
-            Scene empty = SceneManager.CreateScene("Cleared" + _cleared++);
-            SceneManager.SetActiveScene(empty);
-
-            for (int i = SceneManager.sceneCount - 1; i >= 0; i--)
-            {
-                Scene scene = SceneManager.GetSceneAt(i);
-
-                if (scene.isLoaded && scene.name == GameScene)
-                    yield return SceneManager.UnloadSceneAsync(scene);
-            }
-
+            Engine.Clear();
             yield return null;
 
             // Nothing is left to write it now.
             SaveGuard.Clear();
-
-            // Real time back, whatever step the test left: the next fixture may not load the game.
-            Time.captureDeltaTime = 0f;
         }
     }
 }

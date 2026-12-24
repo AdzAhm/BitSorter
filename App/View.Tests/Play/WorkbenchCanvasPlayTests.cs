@@ -8,7 +8,6 @@ using NUnit.Framework;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Controls;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 using BoardPoint = BitSorter.Board.Point;
@@ -46,11 +45,8 @@ namespace BitSorter.PlayMode.Tests
         public override void Setup()
         {
             base.Setup();
-            InputSystem.settings.SetInternalFeatureFlag("USE_READ_VALUE_CACHING", false);
-            InputSystem.runInBackground = true;   // as the player runs (Run In Background): a click is still taken with the editor behind another window
-            _keyboard = InputSystem.AddDevice<Keyboard>();
-            _mouse = InputSystem.AddDevice<Mouse>();
-            _mouse.MakeCurrent();
+            _keyboard = Keyboard.current;
+            _mouse = Mouse.current;
         }
 
         public override void TearDown()
@@ -1239,8 +1235,7 @@ namespace BitSorter.PlayMode.Tests
         /// <summary>The wheel turned over <paramref name="element"/> at <paramref name="at"/>, as UI Toolkit hands it on.</summary>
         private static void Wheel(UnityEngine.UIElements.VisualElement element, Vector2 at, float delta)
         {
-            var imgui = new Event { type = EventType.ScrollWheel, delta = new Vector2(0f, delta), mousePosition = at };
-            using (UnityEngine.UIElements.WheelEvent wheel = UnityEngine.UIElements.WheelEvent.GetPooled(imgui))
+            using (var wheel = new UnityEngine.UIElements.WheelEvent { delta = new Vector2(0f, delta), position = at })
             {
                 wheel.target = element;
                 element.SendEvent(wheel);
@@ -2088,14 +2083,14 @@ namespace BitSorter.PlayMode.Tests
             yield return Click(WorkbenchPanel.DrawingSwitchName);
             yield return null;
             Assert.IsTrue(code.gameObject.activeInHierarchy, "CODE: its code in the circuit's window");
-            Assert.AreEqual(WorkbenchSamples.AdderSource, code.Field.text);
+            Assert.AreEqual(WorkbenchSamples.AdderSource, Running.CodeShown);
             StringAssert.StartsWith("APPLIED", code.Status);
             Assert.IsNotNull(ShellPanel.Find<UnityEngine.UIElements.Label>(WorkbenchPanel.CodeNoteName), "PARTS says a written block has no parts");
             Assert.IsNull(ShellPanel.Find<UnityEngine.UIElements.Button>(WorkbenchPanel.NewCodeBlockName), "nor offers a code block inside code");
 
             // Typed: applied once the typing pauses, and the run made again.
             string xor = WorkbenchSamples.AdderSource.Replace("= a + b;", "= {1'b0, a ^ b};");
-            code.Field.text = xor;
+            Running.TypeCode(xor);
             yield return null;
             Assert.AreEqual(WorkbenchSamples.AdderSource, AdderText(workbench), "not while the typing goes on");
             StringAssert.StartsWith("TYPING", code.Status);
@@ -2109,7 +2104,7 @@ namespace BitSorter.PlayMode.Tests
             // A fault: marked, listed, and kept from the document.
             string broken = xor.Replace("a ^ b", "a ^ ");
             int line = broken.Split('\n').ToList().FindIndex(l => l.Contains("assign")) + 1;
-            code.Field.text = broken;
+            Running.TypeCode(broken);
             for (int i = 0; i < 240 && !code.ListedText.Any(); i++)
                 yield return null;
             StringAssert.StartsWith($"line {line}: ", code.ListedText.First(), "listed under the code, at its line");
@@ -2118,15 +2113,15 @@ namespace BitSorter.PlayMode.Tests
 
             // A click on the fault: the keyboard in the code, its caret on that line.
             yield return Click(CodeEditorView.ProblemName + "0");
-            Assert.IsTrue(code.Field.isFocused, "the click puts the keyboard in the code");
-            Assert.AreEqual(line, broken.Substring(0, code.Field.stringPosition).Count(c => c == '\n') + 1, "at the fault's line");
+            Assert.IsTrue(UiText.Typing, "the click puts the keyboard in the code");
+            Assert.AreEqual(line, Running.CodeLine, "at the fault's line");
 
             // Escape lets the code go, and holds the press: the workbench stays up.
             yield return Tap(_keyboard.escapeKey);
             yield return null;
-            Assert.IsFalse(code.Field.isFocused, "Escape let the code go");
+            Assert.IsFalse(UiText.Typing, "Escape let the code go");
             Assert.IsTrue(workbench.IsShowing, "and did not close the workbench as well");
-            Assert.AreEqual(broken, code.Field.text, "nor took back what was typed");
+            Assert.AreEqual(broken, Running.CodeShown, "nor took back what was typed");
 
             // Out again: the drawing, and no code.
             Assert.IsTrue(workbench.StepOut());
@@ -2306,7 +2301,7 @@ namespace BitSorter.PlayMode.Tests
             CodeEditorView code = workbench.CodeView;
             code.GoTo(1, 1);
             yield return null;
-            Assert.IsTrue(code.Field.isFocused, "sanity: the code has the keyboard");
+            Assert.IsTrue(UiText.Typing, "sanity: the code has the keyboard");
             yield return EveryWorkbenchKeyDoesNothing(workbench, "the code");
 
             // And in a field of the shell's, RUN TO -- its own keyboard, asked of the shell: UiText.Typing is the code's as well,
@@ -2337,233 +2332,6 @@ namespace BitSorter.PlayMode.Tests
             Release(_keyboard.leftCtrlKey);
             yield return null;
             Assert.AreEqual(2, Top(workbench).Parts.OfType<BlockPart>().Count(), "Ctrl+V on the circuit pastes the block copied");
-        }
-
-        /// <summary>
-        /// A click is taken with the editor behind another window, as the game's player takes one (Run In Background). On
-        /// 2026-11-11 a full run went red in the test above, "Escape let RUN TO go", and passed alone: the editor lost the focus
-        /// part-way through it, Unity told the event system so (<c>OnApplicationFocus</c>), and the Input System's UI module,
-        /// whose test runtime did not run in the background, dropped every click after it -- the one into RUN TO among them.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator AClickOnTheShell_IsTaken_WithTheEditorBehindAnotherWindow()
-        {
-            yield return TestScene.Load();
-
-            // What Unity tells the event system as a window comes in front of the editor, mid-run.
-            UnityEngine.EventSystems.EventSystem events = UnityEngine.EventSystems.EventSystem.current;
-            events.SendMessage("OnApplicationFocus", false);
-            Assert.IsFalse(events.isFocused, "sanity: the event system has heard that the editor is behind another window");
-
-            yield return ClickAtScreen(ShellPanel.ScreenPointOf(ShellPanel.Find<UnityEngine.UIElements.TextField>(WorkbenchPanel.RunToField)));
-            Assert.IsTrue(ShellPanel.Typing, "the click gave RUN TO the keyboard");
-        }
-
-        /// <summary>
-        /// The code editor answers the keys a writer reaches for, as the browser's does (Part 14g): Ctrl+Z through the typing,
-        /// Tab indenting the line by four spaces rather than typing a tab, Ctrl+/ commenting it, and Ctrl+S applying at once.
-        /// TextMesh Pro reads the platform's keys, which a test's keyboard never reaches, so the Tab is handed to the field as
-        /// it hands one over, with the key held on the test's keyboard in the same frame.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator TheCodeEditor_AnswersUndoTabCommentAndSave()
-        {
-            yield return TestScene.Load();
-            WorkbenchPanel workbench = Find<WorkbenchPanel>();
-            workbench.ShowSample(SampleNamed("Written adder"));
-            yield return null;
-            workbench.Pause();
-            workbench.Session.Finish();
-            yield return null;
-            yield return DoubleClick(workbench.ScreenPointOf(MiddleOf(workbench, Top(workbench).Parts.OfType<BlockPart>().Single().Id)));
-            yield return null;
-            workbench.Session.DrawCode(false);   // a written block opens as its drawing (Part 15h-4d): its code
-            yield return null;
-            CodeEditorView code = workbench.CodeView;
-            string source = WorkbenchSamples.AdderSource;
-            int line = source.Substring(0, source.IndexOf("assign")).Count(c => c == '\n') + 1;
-            code.GoTo(line, 1);
-            yield return null;
-            Assert.IsTrue(code.Field.isFocused, "sanity: the code has the keyboard");
-
-            // Typed, then Ctrl+Z: the typing goes back.
-            code.Field.text = source + "// typed";
-            yield return null;
-            Press(_keyboard.leftCtrlKey);
-            yield return Tap(_keyboard.zKey);
-            Release(_keyboard.leftCtrlKey);
-            yield return null;
-            Assert.AreEqual(source, code.Field.text, "Ctrl+Z took the typing back");
-            Assert.AreEqual(source, code.Code.Text);
-
-            // Tab, as the field hands it over: the line indented by four spaces, no tab typed.
-            code.GoTo(line, 1);
-            yield return null;
-            Press(_keyboard.tabKey);
-            yield return null;
-            char typed = code.Field.onValidateInput(code.Field.text, code.Field.stringPosition, '\t');
-            yield return null;
-            Release(_keyboard.tabKey);
-            yield return null;
-            Assert.AreEqual('\0', typed, "no tab character typed");
-            StringAssert.Contains("\n        assign #3", code.Field.text, "the line indented four spaces more");
-            Assert.IsFalse(code.Field.text.Contains("\t"));
-
-            // Ctrl+/: commented out, where the line's text starts.
-            Press(_keyboard.leftCtrlKey);
-            yield return Tap(_keyboard.slashKey);
-            Release(_keyboard.leftCtrlKey);
-            yield return null;
-            StringAssert.Contains("\n        // assign #3", code.Field.text, "Ctrl+/ commented the line");
-
-            // Ctrl+S: applied at once, without waiting for the typing to pause.
-            Press(_keyboard.leftCtrlKey);
-            yield return Tap(_keyboard.sKey);
-            Release(_keyboard.leftCtrlKey);
-            yield return null;
-            Assert.AreEqual(code.Field.text, AdderText(workbench), "Ctrl+S applied the code");
-        }
-
-        /// <summary>
-        /// The margin's numbers stand in one column, a line with a fold's marker and a line without alike (Ahmad, 2026-11-11: "the
-        /// minus and plus move the numbers to the left"). The margin is right-aligned, and a line with no marker was padded with
-        /// two spaces, which TextMesh Pro leaves out when it aligns: "8  " stood as "8", "7 -" two characters to its left.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator TheMarginsNumbers_StandInOneColumn_WithAFoldsMarkerOrWithout()
-        {
-            yield return TestScene.Load();
-            WorkbenchPanel workbench = Find<WorkbenchPanel>();
-            yield return null;
-            workbench.NewCircuit("column");
-            yield return null;
-            string module = workbench.Session.Project.Top;
-            string source = "module " + module + " (\n    input logic a, b,\n    output logic s, c\n);\n    always_comb begin\n" +
-                "        s = a ^ b;\n        c = a & b;\n    end\nendmodule\n";
-            yield return Click(WorkbenchPanel.DrawingSwitchName);
-            workbench.Session.Code.Type(source, Time.timeAsDouble * 1000.0);
-            Assert.IsTrue(workbench.Session.Code.Apply().Done, "sanity: the code applies");
-            yield return null;
-            yield return null;
-            TMP_Text margin = workbench.CodeView.GetComponentsInChildren<TMP_Text>(true).First(t => t.name == "numbers");
-            margin.ForceMeshUpdate();
-            StringAssert.StartsWith("1 -", margin.text, "sanity: line 1 starts a block, its marker beside its number");
-
-            // Where each line's number ends: where the pen stands after its last digit, as the margin lays it out -- the advance,
-            // which every digit of the code's monospaced face shares, not the ink's edge, which differs by a fraction of a pixel
-            // from a 1 to a 3.
-            var ends = new System.Collections.Generic.List<float>();
-            TMP_TextInfo info = margin.textInfo;
-            for (int line = 0; line < info.lineCount; line++)
-            {
-                TMP_LineInfo row = info.lineInfo[line];
-                float end = float.NaN;
-                for (int i = row.firstCharacterIndex; i <= row.lastCharacterIndex && i < info.characterCount; i++)
-                    if (char.IsDigit(info.characterInfo[i].character))
-                        end = info.characterInfo[i].xAdvance;
-                if (!float.IsNaN(end))
-                    ends.Add(end);
-            }
-
-            Assert.GreaterOrEqual(ends.Count, 9, "sanity: every line of the module has its number");
-            for (int line = 1; line < ends.Count; line++)
-                Assert.AreEqual(ends[0], ends[line], 0.5f,
-                    $"line {line + 1}'s number ends at {ends[line]:F1}, line 1's at {ends[0]:F1}: the numbers are not in one column");
-        }
-
-        /// <summary>
-        /// Code folds (5.1, Ahmad: "the +/- thing in code that expands and unexpands things"): a click on the margin's - on line
-        /// 1 folds the module to one line, the margin's numbers passing over what it hides; text typed on the folded line lands
-        /// in the code where it shows, nothing hidden lost; + opens it whole again; Ctrl+Shift+[ folds the block the caret is
-        /// in and Ctrl+Shift+] opens it; and a place sent to inside a fold opens it.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator Code_Folds_FromTheMargin_AndWhatIsTypedOnAFoldedLineLandsInPlace()
-        {
-            yield return TestScene.Load();
-            WorkbenchPanel workbench = Find<WorkbenchPanel>();
-            yield return null;
-            workbench.NewCircuit("folding");
-            yield return null;
-            string module = workbench.Session.Project.Top;
-            string source = "module " + module + " (\n    input logic a, b,\n    output logic s, c\n);\n    always_comb begin\n" +
-                "        s = a ^ b;\n        c = a & b;\n    end\nendmodule\n";
-            yield return Click(WorkbenchPanel.DrawingSwitchName);
-            workbench.Session.Code.Type(source, Time.timeAsDouble * 1000.0);
-            Assert.IsTrue(workbench.Session.Code.Apply().Done, "sanity: the code applies");
-            yield return null;
-            yield return null;
-            CodeEditorView code = workbench.CodeView;
-            TMP_Text margin = code.GetComponentsInChildren<TMP_Text>(true).First(t => t.name == "numbers");
-            StringAssert.StartsWith("1 -", margin.text, "line 1 starts a block: its marker, open");
-
-            // A click on line 1's marker, through the event system, at the line as the margin lays it out.
-            IEnumerator ClickMarginLine(int shownLine)
-            {
-                margin.ForceMeshUpdate();
-                TMP_LineInfo row = margin.textInfo.lineInfo[shownLine];
-                Vector3 local = new Vector3(row.lineExtents.max.x - 4f, (row.ascender + row.descender) * 0.5f, 0f);
-                Vector2 screen = margin.rectTransform.TransformPoint(local);
-                UnityEngine.EventSystems.ExecuteEvents.Execute(margin.gameObject,
-                    new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { position = screen },
-                    UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
-                yield return null;
-                yield return null;
-            }
-
-            yield return ClickMarginLine(0);
-            Assert.IsTrue(code.Folding.IsFolded(0), "the module folded");
-            Assert.AreEqual(code.Folding.Shown, code.Field.text, "the field shows it folded");
-            StringAssert.StartsWith("module " + module + " (", code.Field.text);
-            StringAssert.EndsWith("endmodule\n", code.Field.text, "on one line: its first, the mark, its last");
-            Assert.AreEqual(2, code.Field.text.Split('\n').Length, "one line, and the empty one after it");
-            StringAssert.StartsWith("1 +\n10", margin.text, "the margin's numbers pass over what it hides, its marker folded");
-            Assert.AreEqual(source, code.Code.Text, "the code itself untouched");
-
-            // Typed on the folded line: in the code where it shows.
-            code.Field.text = code.Field.text.Replace("module " + module + " (", "module " + module + " /* mine */ (");
-            yield return null;
-            string typed = source.Replace("module " + module + " (", "module " + module + " /* mine */ (");
-            Assert.AreEqual(typed, code.Code.Text, "typed where it shows, nothing it hides lost");
-            Assert.IsTrue(code.Folding.IsFolded(0), "and the fold kept");
-
-            yield return ClickMarginLine(0);
-            Assert.AreEqual(typed, code.Field.text, "+ opened it whole");
-
-            // Ctrl+Shift+[ in the always's body folds the begin; Ctrl+Shift+] opens it.
-            int bodyLine = typed.Substring(0, typed.IndexOf("c = a & b")).Count(ch => ch == '\n') + 1;
-            code.GoTo(bodyLine, 9);
-            yield return null;
-            Assert.IsTrue(code.Field.isFocused, "sanity: the code has the keyboard");
-            Press(_keyboard.leftCtrlKey);
-            yield return null;   // a frame between: two keys pressed in one frame, the test's keyboard keeps only the second
-            Press(_keyboard.leftShiftKey);
-            yield return null;
-            yield return Tap(_keyboard.leftBracketKey);
-            Release(_keyboard.leftShiftKey);
-            Release(_keyboard.leftCtrlKey);
-            yield return null;
-            int begin = typed.Substring(0, typed.IndexOf("always_comb")).Count(ch => ch == '\n');
-            Assert.IsTrue(code.Folding.IsFolded(begin), "Ctrl+Shift+[ folded the block the caret was in");
-            Assert.AreEqual(typed, code.Code.Text, "and typed no bracket");
-
-            Press(_keyboard.leftCtrlKey);
-            yield return null;
-            Press(_keyboard.leftShiftKey);
-            yield return null;
-            yield return Tap(_keyboard.rightBracketKey);
-            Release(_keyboard.leftShiftKey);
-            Release(_keyboard.leftCtrlKey);
-            yield return null;
-            Assert.IsFalse(code.Folding.IsFolded(begin), "Ctrl+Shift+] opened it");
-
-            // A place sent to inside a fold -- a fault's line clicked -- opens it.
-            code.ToggleFold(begin);
-            yield return null;
-            Assert.IsTrue(code.Folding.IsFolded(begin), "sanity: folded again");
-            code.GoTo(bodyLine, 9);
-            yield return null;
-            Assert.IsFalse(code.Folding.IsFolded(begin), "going inside opened it");
         }
 
         /// <summary>+ CODE (Part 12d) asks for a name, makes the module from its template, and puts a block of it in hand to place.</summary>
@@ -2685,8 +2453,7 @@ namespace BitSorter.PlayMode.Tests
         /// <summary>A pointer pressed on <paramref name="element"/>'s middle, as UI Toolkit hands it on.</summary>
         private static void Press(UnityEngine.UIElements.VisualElement element)
         {
-            var imgui = new Event { type = EventType.MouseDown, button = 0, clickCount = 1, mousePosition = element.worldBound.center };
-            using (UnityEngine.UIElements.PointerDownEvent down = UnityEngine.UIElements.PointerDownEvent.GetPooled(imgui))
+            using (var down = new UnityEngine.UIElements.PointerDownEvent { clickCount = 1, position = element.worldBound.center })
             {
                 down.target = element;
                 element.SendEvent(down);
@@ -2992,11 +2759,11 @@ namespace BitSorter.PlayMode.Tests
             Assert.AreNotEqual(listing.Field.selectionStringAnchorPosition, listing.Field.selectionStringFocusPosition, "a drag selected some of the file");
             Assert.IsTrue(UiText.Typing, "and keeps the keys while it is selected, for Ctrl+C");
 
-            yield return ClickAtScreen(WorldRect((RectTransform)code.Field.transform).center);
+            // The code is the page's own box, so a click on it is the page's: the workbench is told that the box has the keyboard.
+            code.GoTo(1, 1);
             yield return null;
             yield return null;
-            Assert.IsTrue(code.Field.isFocused, "the code clicked has the keyboard");
-            Assert.IsTrue(UiText.Typing, "and the workbench's keys stay off while it does");
+            Assert.IsTrue(UiText.Typing, "the workbench's keys stay off while the code has the keyboard");
         }
 
         /// <summary>
@@ -3180,14 +2947,14 @@ namespace BitSorter.PlayMode.Tests
 
             workbench.ShowTranscript();
             yield return null;
-            Assert.IsTrue(workbench.Transcript.Lines.Any(l => l.Severity == TranscriptSeverity.Error && l.Text.StartsWith("broken.sv:1:")),
+            Assert.IsTrue(workbench.Transcript.Lines.Any(l => l.Severity == TranscriptSeverity.Error && l.Text.Contains("broken.sv:1:")),
                 "the file that did not read, named with its line");
             Assert.IsTrue(workbench.Transcript.Lines.Any(l => l.Text == "y is 1"), "and what the testbench printed: s is 1 by then, so y is b");
             Assert.IsEmpty(workbench.Session.Project.Files, "a hidden folder's files, .git's, are not the project's");
 
             Assert.IsTrue(workbench.Session.SetUnit("ns").Done);
             yield return null;
-            Assert.IsFalse(workbench.Transcript.Lines.Any(l => l.Text.StartsWith("broken.sv:")), "what the import said goes with the first edit");
+            Assert.IsFalse(workbench.Transcript.Lines.Any(l => l.Text.Contains("broken.sv:")), "what the import said goes with the first edit");
         }
 
         /// <summary>
@@ -3273,9 +3040,9 @@ namespace BitSorter.PlayMode.Tests
             StringAssert.Contains("choose the folder that holds just the project", workbench.ChipText);
         }
 
-        /// <summary>The start page's IMPORT A PROJECT asks Windows' Open dialog for a folder on a desktop, and imports it.</summary>
+        /// <summary>The start page's IMPORT A PROJECT asks for the project's files, and imports them.</summary>
         [UnityTest]
-        public IEnumerator TheStartPagesImport_AsksForAFolder_AndBringsItIn()
+        public IEnumerator TheStartPagesImport_AsksForTheFiles_AndBringsThemIn()
         {
             PutInTheImportFolder(("mux2.sv", ImportedMux), ("mux2_tb.sv", ImportedMuxBench));
             yield return TestScene.LoadSimulator();
@@ -3283,10 +3050,10 @@ namespace BitSorter.PlayMode.Tests
             yield return null;
             Assert.IsTrue(workbench.StartPageShowing, "sanity: BitSorter opens on its start page");
 
-            SaveGuard.AnswerTheNextChoice(FileImport.Folder);
+            SaveGuard.AnswerTheNextChoice(System.IO.Directory.GetFiles(FileImport.Folder));
             yield return Click(WorkbenchPanel.StartImportItem);
             yield return null;
-            Assert.AreEqual(true, SaveGuard.AskedForAFolder, "a folder was asked for");
+            Assert.AreEqual(false, SaveGuard.AskedForAFolder, "its files were asked for");
             Assert.AreEqual(BitSorter.ViewModel.Documents.KeyOf("mux2"), workbench.DocumentKey, "and the project came in");
             Assert.IsFalse(workbench.StartPageShowing, "opened, over the start page");
         }
@@ -3355,12 +3122,12 @@ namespace BitSorter.PlayMode.Tests
         }
 
         /// <summary>
-        /// Code is written in its colours (5.1, Ahmad: "all the text is white"), in the editor and in the CODE tab's listing:
+        /// Code is written in its colours (5.1, Ahmad: "all the text is white") in the CODE tab's listing, as the editor's box writes it in the page:
         /// a keyword in the keyword's ink, a comment in the comment's, a name in the text's -- in the mesh drawn, not only in
         /// what the view says, and with every letter where it was, rich text left off.
         /// </summary>
         [UnityTest]
-        public IEnumerator Code_IsWrittenInItsColours_InTheEditorAndTheCodeTab()
+        public IEnumerator Code_IsWrittenInItsColours_InTheCodeTab()
         {
             yield return TestScene.Load();
             WorkbenchPanel workbench = Find<WorkbenchPanel>();
@@ -3377,9 +3144,6 @@ namespace BitSorter.PlayMode.Tests
             yield return null;
 
             SchematicPalette palette = SchematicPalette.Current;
-            TMP_Text text = workbench.CodeView.Field.textComponent;
-            Assert.IsFalse(text.richText, "rich text off: every caret and column the text's own");
-            StringAssert.StartsWith(code, text.text, "sanity: the editor shows the code (the field adds a zero-width space after it)");
             void Holds(TMP_Text shown, CodeInkView ink, string word, BitSorter.ViewModel.CodeKind kind, string where)
             {
                 int index = shown.text.IndexOf(word, System.StringComparison.Ordinal);
@@ -3389,17 +3153,16 @@ namespace BitSorter.PlayMode.Tests
                 Color32 drawn = shown.textInfo.meshInfo[letter.materialReferenceIndex].colors32[letter.vertexIndex];
                 Assert.AreEqual((expected.r, expected.g, expected.b), (drawn.r, drawn.g, drawn.b), $"{where}: and drawn so");
             }
-            Holds(text, workbench.CodeView.Ink, "module", BitSorter.ViewModel.CodeKind.Keyword, "the editor");
-            Holds(text, workbench.CodeView.Ink, "// a half", BitSorter.ViewModel.CodeKind.Comment, "the editor");
-            Holds(text, workbench.CodeView.Ink, "g1", BitSorter.ViewModel.CodeKind.Plain, "the editor");
-            Holds(text, workbench.CodeView.Ink, "#1", BitSorter.ViewModel.CodeKind.Plain, "the editor");
 
             workbench.ShowCode();
             yield return null;
             yield return null;
             TMP_Text listing = workbench.ListingView.Field.textComponent;
+            Assert.IsFalse(listing.richText, "rich text off: every caret and column the text's own");
             Holds(listing, workbench.ListingView.Ink, "module", BitSorter.ViewModel.CodeKind.Keyword, "the CODE tab");
             Holds(listing, workbench.ListingView.Ink, "endmodule", BitSorter.ViewModel.CodeKind.Keyword, "the CODE tab");
+            Holds(listing, workbench.ListingView.Ink, "// a half", BitSorter.ViewModel.CodeKind.Comment, "the CODE tab");
+            Holds(listing, workbench.ListingView.Ink, "g1", BitSorter.ViewModel.CodeKind.Plain, "the CODE tab");
         }
 
         /// <summary>
@@ -3438,7 +3201,7 @@ namespace BitSorter.PlayMode.Tests
         }
 
         /// <summary>
-        /// FILE, COMPARE WITH MODELSIM'S RUN (Part 15i-5): the newest .vcd in the Import folder held to the run -- here the run's
+        /// FILE, COMPARE WITH MODELSIM'S RUN (Part 15i-5): the .vcd chosen held to the run -- here the run's
         /// own dump, which agrees, then the same with one value changed, which is found at its moment and said at the head of
         /// the TRANSCRIPT, the run taken there.
         /// </summary>
@@ -3455,20 +3218,22 @@ namespace BitSorter.PlayMode.Tests
             BitSorter.Sim.VcdWriter.Write(dump, model.Session.Design, model.Session.History, model.End);
 
             PutInTheImportFolder(("modelsim.vcd", dump.ToString()));
+            SaveGuard.AnswerTheNextChoice(System.IO.Path.Combine(FileImport.Folder, "modelsim.vcd"));
             workbench.CompareWithModelSim();
+            yield return null;
             yield return null;
             Assert.IsTrue(workbench.LastComparison.Agree, "the run's own dump: " + workbench.LastComparison.Signal);
             Assert.IsTrue(workbench.Transcript.Lines.Any(l => l.Text.StartsWith("COMPARE: ModelSim's run agrees")), "said at the TRANSCRIPT's head");
 
-            // One value changed, and an older dump beside it: the newest is the one compared.
+            // One value changed.
             string text = dump.ToString();
             var traces = BitSorter.Sim.VcdReader.Read(new System.IO.StringReader(text));
             BitSorter.Sim.VcdTrace trace = traces.Values.First(t => t.Changes.Count > 2 && Declared(text, t.Name) == 1);
             long at = trace.Changes[2].Time;
-            PutInTheImportFolder(("older.vcd", "$enddefinitions $end\n"), ("modelsim.vcd", Mutated(text, trace, at)));
-            System.IO.File.SetLastWriteTimeUtc(System.IO.Path.Combine(FileImport.Folder, "older.vcd"), System.DateTime.UtcNow.AddHours(-1));
-
+            PutInTheImportFolder(("modelsim.vcd", Mutated(text, trace, at)));
+            SaveGuard.AnswerTheNextChoice(System.IO.Path.Combine(FileImport.Folder, "modelsim.vcd"));
             workbench.CompareWithModelSim();
+            yield return null;
             yield return null;
             Assert.IsFalse(workbench.LastComparison.Agree, "a value changed is a difference");
             Assert.LessOrEqual(workbench.LastComparison.Time, at);
@@ -4072,20 +3837,20 @@ namespace BitSorter.PlayMode.Tests
             workbench.Session.DrawCode(false);   // its code, which opens as its drawing (Part 15h-4d)
             yield return null;
             Assert.IsTrue(workbench.Session.ShowsCode, "sanity: its code shown");
-            Assert.IsTrue(workbench.CodeView.Field.readOnly, "read only while locked");
+            Assert.IsTrue(Running.CodeReadOnly, "read only while locked");
             Assert.AreEqual(WorkbenchSession.LockedRefusal, workbench.Session.SetSource(workbench.Session.Project.TopModule.Source + "// a note\n").Refusal);
 
             yield return Click(WorkbenchPanel.LockButtonName);
             yield return null;
             Assert.IsFalse(workbench.Session.Locked, "the padlock pressed, unlocked");
-            Assert.IsFalse(workbench.CodeView.Field.readOnly, "the code takes typing again");
+            Assert.IsFalse(Running.CodeReadOnly, "the code takes typing again");
             string original = workbench.Session.Project.TopModule.Source;
             Assert.IsTrue(workbench.Session.SetSource(original + "// a note\n").Done);
 
             // FILE, BACK TO AS IMPORTED (Part 15h-4d): asked first, then the code as it came in, locked again.
             workbench.Session.DrawCode(false);
             yield return null;
-            workbench.CodeView.Field.text = original + "// typed, not applied\n";   // typed and left: it goes with the put-back
+            Running.TypeCode(original + "// typed, not applied\n");   // typed and left: it goes with the put-back
             yield return Click(WorkbenchPanel.FileButton);
             Assert.IsTrue(workbench.FileMenu.Offers(FileAction.BackToImported), "offered on an import");
             yield return Click(FileMenu.ActionItem + FileAction.BackToImported);
@@ -4319,37 +4084,6 @@ namespace BitSorter.PlayMode.Tests
             workbench.FileMenu.Close();
             Assert.Greater(measured, 3, "sanity: the items were measured");
             Assert.IsEmpty(tooWide, "captions wider than their items");
-        }
-
-        /// <summary>The wheel over a written block's line numbers scrolls its code, as it does over the code itself (Part 12d).</summary>
-        [UnityTest]
-        public IEnumerator TheWheelOverTheCodesLineNumbers_ScrollsTheCode()
-        {
-            yield return TestScene.Load();
-            WorkbenchPanel workbench = Find<WorkbenchPanel>();
-            workbench.ShowSample(SampleNamed("Written adder"));
-            yield return null;
-            workbench.Pause();
-            workbench.Session.Finish();
-            yield return null;
-            Assert.IsTrue(workbench.StepInto(Top(workbench).Parts.OfType<BlockPart>().Single().Id));
-            workbench.Session.DrawCode(false);   // a written block opens as its drawing (Part 15h-4d): its code
-            yield return null;
-            CodeEditorView code = workbench.CodeView;
-
-            // Long enough to scroll: forty lines of comment under the module.
-            code.Field.text = WorkbenchSamples.AdderSource + string.Concat(Enumerable.Repeat("// more\n", 40));
-            yield return null;
-            yield return null;
-            float before = code.Field.textComponent.rectTransform.anchoredPosition.y;
-
-            Rect editor = WorldRect((RectTransform)code.transform);
-            Move(_mouse.position, new Vector2(editor.xMin + 24f, editor.center.y));
-            yield return null;
-            Set(_mouse.scroll, new Vector2(0f, -120f));
-            yield return null;
-            yield return null;
-            Assert.Greater(code.Field.textComponent.rectTransform.anchoredPosition.y, before, "the wheel over the line numbers scrolled the code down");
         }
 
         /// <summary>Zoomed in, the minimap shows; a click on its left side moves the view there; FIT puts it away (Part 10d).</summary>

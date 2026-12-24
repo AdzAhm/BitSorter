@@ -202,7 +202,7 @@ namespace BitSorter.EditMode.Tests
                     $"{WorkbenchGraphic.DrawingMilliseconds / all:0.00} drawing meshes and {WorkbenchGraphic.HandingOverMilliseconds / all:0.00} " +
                     $"handing them over), 90th " +
                     $"{times[times.Count * 9 / 10]:0.00} ms, slowest {times[times.Count - 1]:0.00} ms, at most {most} changes in flight, " +
-                    $"largest chunk {layers.MostVertices} vertices, code optimization {UnityEditor.Compilation.CompilationPipeline.codeOptimization}");
+                    $"largest chunk {layers.MostVertices} vertices");
 
                 var byLayer = new System.Text.StringBuilder();
                 foreach (WorkbenchGraphic.Layer layer in System.Enum.GetValues(typeof(WorkbenchGraphic.Layer)))
@@ -680,40 +680,20 @@ namespace BitSorter.EditMode.Tests
                 Show(model, layers, 30.0, all: true);
                 Show(model, layers, 30.0, all: true);
 
-                int quiet = AllocationsIn(() => Show(model, layers, 30.0));
+                long quiet = Running.BytesIn(() => Show(model, layers, 30.0));
                 Dictionary<WorkbenchGraphic, int> before = layers.All.ToDictionary(g => g, g => g.Rebuilds);
-                int everything = AllocationsIn(() => Show(model, layers, 30.0, all: true));
+                long everything = Running.BytesIn(() => Show(model, layers, 30.0, all: true));
 
                 int wires = layers.All.Count(g => g.Draws == WorkbenchGraphic.Layer.Wires && g.Rebuilds != before[g]);
                 Assert.AreEqual(layers.All.Count(g => g.Draws == WorkbenchGraphic.Layer.Wires), wires, "sanity: every wire chunk was drawn again");
                 int nets = model.Layout.Nets.Count;
-                Assert.Less(everything - quiet, nets / 10,
-                    $"drawing everything again made {everything} allocations and drawing the playhead {quiet}: the drawing made garbage going through {nets} nets");
+                Assert.Less(everything - quiet, nets * 32L / 10,
+                    $"drawing everything again made {everything} bytes and drawing the playhead {quiet}: the drawing made garbage going through {nets} nets");
             }
             finally
             {
                 Object.DestroyImmediate(canvas);
             }
-        }
-
-        /// <summary>How many managed allocations <paramref name="action"/> makes, on this thread (as <c>Is.Not.AllocatingGCMemory</c> counts them).</summary>
-        private static int AllocationsIn(System.Action action)
-        {
-            UnityEngine.Profiling.Recorder recorder = UnityEngine.Profiling.Recorder.Get("GC.Alloc");
-            recorder.enabled = false;
-            recorder.FilterToCurrentThread();
-            recorder.enabled = true;
-            try
-            {
-                action();
-            }
-            finally
-            {
-                recorder.enabled = false;
-                recorder.CollectFromAllThreads();
-            }
-
-            return recorder.sampleBlockCount;
         }
     }
 }

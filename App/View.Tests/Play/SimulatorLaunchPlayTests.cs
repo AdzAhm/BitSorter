@@ -7,7 +7,6 @@ using BitSorter.ViewModel;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Controls;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -39,11 +38,8 @@ namespace BitSorter.PlayMode.Tests
         public override void Setup()
         {
             base.Setup();
-            InputSystem.settings.SetInternalFeatureFlag("USE_READ_VALUE_CACHING", false);
-            InputSystem.runInBackground = true;   // as the player runs (Run In Background): a click is still taken with the editor behind another window
-            _keyboard = InputSystem.AddDevice<Keyboard>();
-            _mouse = InputSystem.AddDevice<Mouse>();   // as every fixture adds one: the UI's input module wants a pointer
-            _mouse.MakeCurrent();
+            _keyboard = Keyboard.current;
+            _mouse = Mouse.current;   // as every fixture adds one: the UI's input module wants a pointer
         }
 
         public override void TearDown()
@@ -170,30 +166,12 @@ namespace BitSorter.PlayMode.Tests
             return default;
         }
 
-        /// <summary>Every report the workbench asks GameAnalytics for while <paramref name="body"/> runs, as event and id.</summary>
-        private static IEnumerator Listening(List<string> asked, IEnumerator body)
-        {
-            void Heard(string name, string id) => asked.Add(name + " " + id);
-            GameAnalytics.Asked += Heard;
-            try
-            {
-                while (body.MoveNext())
-                    yield return body.Current;
-            }
-            finally
-            {
-                GameAnalytics.Asked -= Heard;
-            }
-        }
-
         /// <summary>
-        /// An exercise open last whose answer cannot open is not reported started: the reference circuit opens in its place
-        /// (save-1), and the launch reported a level started for it all the same -- the one thing analytics measures being
-        /// which exercise people stop at (the save-1 fix's review). One that opens is reported, so the absence is the
-        /// workbench's and not a listener that heard nothing.
+        /// An exercise open last whose answer cannot open: the reference circuit opens in its place (save-1), saying why, and
+        /// another exercise still opens.
         /// </summary>
         [UnityTest]
-        public IEnumerator AnExerciseOpenLast_WhoseAnswerCannotOpen_IsNotReportedStarted()
+        public IEnumerator AnExerciseOpenLast_WhoseAnswerCannotOpen_LeavesTheReferenceInItsPlace()
         {
             (Exercise exercise, Project answer) = AnAnswerThatCannotOpen();
             Exercise other = ExerciseCatalog.Run.First(e => e.Id != exercise.Id);
@@ -202,57 +180,35 @@ namespace BitSorter.PlayMode.Tests
                 store.SetProject(exercise.Id, answer);
                 store.LastOpen = Documents.ExerciseKey(exercise.Id);
             });
-            var asked = new List<string>();
-            WorkbenchPanel workbench = null;
-            yield return Listening(asked, Launched());
+            yield return TestScene.LoadSimulator();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            Assert.IsNull(workbench.ExerciseOpen, "the exercise did not open");
+            Assert.AreEqual(1, workbench.Sample, "the reference circuit in its place");
+            StringAssert.Contains("could not be opened", workbench.StartPageNotice, "saying why");
 
-            IEnumerator Launched()
-            {
-                yield return TestScene.LoadSimulator();
-                workbench = Find<WorkbenchPanel>();
-                Assert.IsNull(workbench.ExerciseOpen, "sanity: the exercise did not open");
-                Assert.AreEqual(1, workbench.Sample, "sanity: the reference circuit in its place");
-                StringAssert.Contains("could not be opened", workbench.StartPageNotice, "sanity: saying why");
-
-                workbench.OpenExercise(other.Id);
-                yield return null;
-                Assert.AreSame(other, workbench.ExerciseOpen, "sanity: an exercise that opens");
-            }
-
-            CollectionAssert.DoesNotContain(asked, AnalyticsRules.LevelStarted + " " + exercise.Id, "an exercise that never opened, reported started");
-            CollectionAssert.Contains(asked, AnalyticsRules.LevelStarted + " " + other.Id, "one that opened, reported");
+            workbench.OpenExercise(other.Id);
+            yield return null;
+            Assert.AreSame(other, workbench.ExerciseOpen, "one that opens");
         }
 
-        /// <summary>
-        /// An exercise opened from EXERCISES whose answer cannot open is not reported started either (the save-1 fix's review),
-        /// and one opened after it that does open is.
-        /// </summary>
+        /// <summary>The same from EXERCISES: the reference in its place, and one opened after it that does open.</summary>
         [UnityTest]
-        public IEnumerator AnExerciseOpened_WhoseAnswerCannotOpen_IsNotReportedStarted()
+        public IEnumerator AnExerciseOpened_WhoseAnswerCannotOpen_LeavesTheReferenceInItsPlace()
         {
             (Exercise exercise, Project answer) = AnAnswerThatCannotOpen();
             Exercise other = ExerciseCatalog.Run.First(e => e.Id != exercise.Id);
             Plant(store => store.SetProject(exercise.Id, answer));
-            var asked = new List<string>();
-            yield return Listening(asked, Opened());
+            yield return TestScene.LoadSimulator();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
 
-            IEnumerator Opened()
-            {
-                yield return TestScene.LoadSimulator();
-                WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            workbench.OpenExercise(exercise.Id);
+            yield return null;
+            Assert.IsNull(workbench.ExerciseOpen, "the exercise did not open");
+            Assert.AreEqual(1, workbench.Sample, "the reference circuit in its place");
 
-                workbench.OpenExercise(exercise.Id);
-                yield return null;
-                Assert.IsNull(workbench.ExerciseOpen, "sanity: the exercise did not open");
-                Assert.AreEqual(1, workbench.Sample, "sanity: the reference circuit in its place");
-
-                workbench.OpenExercise(other.Id);
-                yield return null;
-                Assert.AreSame(other, workbench.ExerciseOpen, "sanity: an exercise that opens");
-            }
-
-            CollectionAssert.DoesNotContain(asked, AnalyticsRules.LevelStarted + " " + exercise.Id, "an exercise that never opened, reported started");
-            CollectionAssert.Contains(asked, AnalyticsRules.LevelStarted + " " + other.Id, "one that opened, reported");
+            workbench.OpenExercise(other.Id);
+            yield return null;
+            Assert.AreSame(other, workbench.ExerciseOpen, "one that opens");
         }
 
         [UnityTest]

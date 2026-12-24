@@ -26,7 +26,7 @@ namespace BitSorter.EditMode.Tests
         private const string Template = "WebGLTemplates/BitSorter";
 
         private static string Read(string file) =>
-            File.ReadAllText(Path.Combine(Application.dataPath, Template, file));
+            File.ReadAllText(Path.Combine(Running.Repository, "Assets", Template, file));
 
         /// <summary>The page with its comments taken out, so that a line commented out never counts as one that runs.</summary>
         private static string Code(string page) =>
@@ -196,7 +196,7 @@ namespace BitSorter.EditMode.Tests
             StringAssert.DoesNotContain("unity-logo", page, "the page still draws Unity's logo");
             StringAssert.DoesNotContain("progress-bar-", page, "the page still draws Unity's stock progress bar");
 
-            string[] files = Directory.GetFiles(Path.Combine(Application.dataPath, Template, "TemplateData"))
+            string[] files = Directory.GetFiles(Path.Combine(Running.Repository, "Assets", Template, "TemplateData"))
                 .Select(file => Path.GetFileName(file)).ToArray();
             CollectionAssert.Contains(files, "favicon.ico", "sanity: the template's own files are not where they are looked for");
             CollectionAssert.IsEmpty(files.Where(file => file.StartsWith("unity-logo", StringComparison.Ordinal)
@@ -220,7 +220,7 @@ namespace BitSorter.EditMode.Tests
             StringAssert.DoesNotContain("puzzle", page.ToLowerInvariant().Replace("bitsorter 4.x", string.Empty), "never the 4.x game's words for it");
             StringAssert.Contains("https://adzahm.github.io/BitSorter/TemplateData/preview.png", page, "the picture at the address the page is published at");
 
-            string picture = Path.Combine(Application.dataPath, Template, "TemplateData", "preview.png");
+            string picture = Path.Combine(Running.Repository, "Assets", Template, "TemplateData", "preview.png");
             Assert.IsTrue(File.Exists(picture), "the picture is the template's own");
             var image = new Texture2D(2, 2);
             Assert.IsTrue(image.LoadImage(File.ReadAllBytes(picture)), "sanity: it reads as an image");
@@ -345,14 +345,14 @@ namespace BitSorter.EditMode.Tests
         public void ThePagesDark_IsTakenFromThePalette()
         {
             string build = Regex.Replace(
-                File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "View", "Editor", "WebGLBuild.cs")), "//[^\n]*", "");
+                File.ReadAllText(Path.Combine(Running.Repository, "Assets", "Scripts", "View", "Editor", "WebGLBuild.cs")), "//[^\n]*", "");
             int configure = build.IndexOf("void Configure()", StringComparison.Ordinal);
             Assert.IsTrue(configure >= 0, "sanity: WebGLBuild has no Configure");
             StringAssert.Contains("PlayerSettings.SplashScreen.backgroundColor = SchematicPalette.Dark.Ground;",
                 build.Substring(configure, build.IndexOf("\n        }", configure, StringComparison.Ordinal) - configure),
                 "the browser build does not take the page's dark from the palette");
 
-            string path = Path.Combine(Application.dataPath, "..", "ProjectSettings", "ProjectSettings.asset");
+            string path = Path.Combine(Running.Repository, "ProjectSettings", "ProjectSettings.asset");
             Match saved = Regex.Match(File.ReadAllText(path),
                 @"^\s*m_SplashScreenBackgroundColor:\s*\{r: ([\d.]+), g: ([\d.]+), b: ([\d.]+)", RegexOptions.Multiline);
             Assert.IsTrue(saved.Success, "sanity: ProjectSettings.asset has no splash screen colour");

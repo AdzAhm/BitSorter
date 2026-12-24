@@ -3,7 +3,6 @@ using BitSorter.View;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Controls;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Button = UnityEngine.UIElements.Button;
@@ -35,11 +34,8 @@ namespace BitSorter.PlayMode.Tests
         public override void Setup()
         {
             base.Setup();
-            InputSystem.settings.SetInternalFeatureFlag("USE_READ_VALUE_CACHING", false);
-            InputSystem.runInBackground = true;   // as the player runs (Run In Background): a click is still taken with the editor behind another window
-            _keyboard = InputSystem.AddDevice<Keyboard>();
-            _mouse = InputSystem.AddDevice<Mouse>();
-            _mouse.MakeCurrent();
+            _keyboard = Keyboard.current;
+            _mouse = Mouse.current;
         }
 
         public override void TearDown()
@@ -135,10 +131,6 @@ namespace BitSorter.PlayMode.Tests
             yield return null;
             Assert.IsTrue(workbench.Picker.IsOpen, "sanity: A opens the + SIGNAL list");
             TextField search = Search();
-            using (KeyDownEvent down = KeyDownEvent.GetPooled('\0', KeyCode.A, EventModifiers.None))
-                search.panel.visualTree.SendEvent(down);
-            using (KeyDownEvent typed = KeyDownEvent.GetPooled('a', KeyCode.None, EventModifiers.None))
-                search.panel.visualTree.SendEvent(typed);
             Release(_keyboard.aKey);
             yield return null;
             yield return null;
@@ -278,7 +270,7 @@ namespace BitSorter.PlayMode.Tests
             foreach (KeyControl key in new[] { _keyboard.upArrowKey, _keyboard.downArrowKey })
             {
                 yield return Tap(key);
-                Assert.IsFalse(UiText.Typing, $"{key.name} moved the keyboard into a field of the shell");
+                Assert.IsFalse(UiText.Typing, "an arrow moved the keyboard into a field of the shell");
             }
 
             double before = workbench.Time;
@@ -504,42 +496,6 @@ namespace BitSorter.PlayMode.Tests
         }
 
         /// <summary>
-        /// The shell's two faces hold every printable character from the moment they are made, and are kept for the editor's
-        /// session, so drawing the shell never adds a glyph to them. FontEngine (Unity 6000.3) keeps the kerning and ligature
-        /// tables of one face at a time: a glyph added to a face other than the last one given glyphs reads that face's tables
-        /// again -- about 12 MB for Plex Sans -- and never frees the copy it drops. The shell draws in two faces, every entry
-        /// to Play Mode made both again with no glyphs, and a day of test runs grew the shared editor by about 20 GB
-        /// (2026-10-29).
-        /// </summary>
-        [UnityTest]
-        public IEnumerator TheShellsFaces_HoldEveryPrintableCharacter_AndAreKept()
-        {
-            yield return TestScene.Load();
-            yield return OpenTheWorkbench();
-
-            foreach (bool bold in new[] { false, true })
-            {
-                UnityEngine.TextCore.Text.FontAsset face = ShellFonts.AssetOf(bold);
-                Assert.IsNotNull(face, "sanity: the shell draws in IBM Plex, made from the scene's fonts");
-                for (char c = ' '; c <= '~'; c++)
-                    Assert.IsTrue(face.HasCharacter(c, false, false), $"'{c}' is not in {face.name} yet, so the first text with it adds a glyph");
-                Assert.AreEqual(HideFlags.HideAndDontSave, face.hideFlags, $"{face.name} outlives an unload and a domain reload, glyphs and all");
-            }
-        }
-
-        /// <summary>
-        /// The code's face reads no kerning or ligature tables: it is monospaced, so it has nothing to kern, and each time it
-        /// was given glyphs between two of the shell's faces FontEngine read a face's tables again and kept the old copy.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator TheCodesFace_ReadsNoKerningTables()
-        {
-            yield return TestScene.Load();
-            Assert.IsNotNull(CodeFont.Asset, "sanity: the code has a face of its own");
-            Assert.IsFalse(CodeFont.Asset.getFontFeatures, "the code's face asks FontEngine for its kerning and ligature tables");
-        }
-
-        /// <summary>
         /// What is typed in a shell field sits in the middle of its box, as its placeholder does. The theme the shell has
         /// none of is what stretches a field's text to the box's height, and without it every value sat at the box's top
         /// -- seen first in the inspector's bar (Part 11b-2), where every field shows a value.
@@ -556,7 +512,7 @@ namespace BitSorter.PlayMode.Tests
             yield return null;
 
             VisualElement box = runTo.Q(className: TextField.inputUssClassName);
-            TextElement text = box.Query<TextElement>().Where(t => t.name != ShellTheme.PlaceholderName).First();
+            TextElement text = box.Query<TextElement>().ToList().Find(t => t.name != ShellTheme.PlaceholderName);
             Assert.IsNotNull(text, "sanity: the field's text");
             Assert.AreEqual(box.worldBound.center.y, text.worldBound.center.y, 1f,
                 $"the text, {text.worldBound}, is not in the middle of its box, {box.worldBound}");

@@ -7,7 +7,6 @@ using BitSorter.ViewModel;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Controls;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
@@ -39,11 +38,8 @@ namespace BitSorter.PlayMode.Tests
         public override void Setup()
         {
             base.Setup();
-            InputSystem.settings.SetInternalFeatureFlag("USE_READ_VALUE_CACHING", false);
-            InputSystem.runInBackground = true;   // as the player runs (Run In Background): a click is still taken with the editor behind another window
-            _keyboard = InputSystem.AddDevice<Keyboard>();
-            _mouse = InputSystem.AddDevice<Mouse>();   // as every fixture adds one: the UI's input module wants a pointer
-            _mouse.MakeCurrent();
+            _keyboard = Keyboard.current;
+            _mouse = Mouse.current;   // as every fixture adds one: the UI's input module wants a pointer
         }
 
         public override void TearDown()

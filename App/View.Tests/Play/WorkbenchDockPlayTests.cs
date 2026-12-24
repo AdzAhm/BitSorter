@@ -40,11 +40,8 @@ namespace BitSorter.PlayMode.Tests
         public override void Setup()
         {
             base.Setup();
-            InputSystem.settings.SetInternalFeatureFlag("USE_READ_VALUE_CACHING", false);
-            InputSystem.runInBackground = true;   // as the player runs (Run In Background): a click is still taken with the editor behind another window
-            _keyboard = InputSystem.AddDevice<Keyboard>();
-            _mouse = InputSystem.AddDevice<Mouse>();
-            _mouse.MakeCurrent();
+            _keyboard = Keyboard.current;
+            _mouse = Mouse.current;
         }
 
         public override void TearDown()
@@ -606,7 +603,7 @@ namespace BitSorter.PlayMode.Tests
         // The keyboard map and the status line (Part 11d)
         // -----------------------------------------------------------------
 
-        private IEnumerator Tap(UnityEngine.InputSystem.Controls.KeyControl key)
+        private IEnumerator Tap(UnityEngine.InputSystem.KeyControl key)
         {
             Press(key);
             yield return null;

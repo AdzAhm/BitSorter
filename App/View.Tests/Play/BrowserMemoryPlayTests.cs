@@ -5,7 +5,6 @@ using BitSorter.Board;
 using BitSorter.View;
 using BitSorter.ViewModel;
 using NUnit.Framework;
-using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
@@ -58,8 +57,7 @@ namespace BitSorter.PlayMode.Tests
                     index = i;
             Assert.GreaterOrEqual(index, 0, "sanity: the pipelined processor on the start page");
 
-            using (var recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame"))
-            {
+                        {
                 yield return null;
                 workbench.OpenProcessor(index, "FIBONACCI");
 
@@ -67,10 +65,8 @@ namespace BitSorter.PlayMode.Tests
                 for (int f = 0; f < 10; f++)
                 {
                     yield return null;
-                    worst = Math.Max(worst, recorder.LastValue);
+                    worst = Math.Max(worst, Running.LastFrameBytes);
                 }
-
-                Assert.IsTrue(recorder.Valid, "sanity: the editor counts what a frame allocates");
                 Assert.Greater(worst, 1_000_000L, "sanity: the counter saw the open at all -- a processor is tens of MB to make");
                 Assert.AreEqual("FIBONACCI", workbench.Session.Choices[0].Chosen, "sanity: opened on the program asked for");
                 TestContext.WriteLine($"the worst frame opening the pipelined processor made {worst / 1_000_000} MB");
@@ -106,8 +102,7 @@ namespace BitSorter.PlayMode.Tests
                 long chars = File.ReadAllText(path).Length;
                 Assert.Greater(chars, 3_000_000L, "sanity: a save of megabytes, sixty processors in it");
 
-                using (var recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame"))
-                {
+                                {
                     yield return null;
                     yield return null;
 
@@ -117,7 +112,7 @@ namespace BitSorter.PlayMode.Tests
                     for (int f = 0; f < 3; f++)
                     {
                         yield return null;
-                        reader = Math.Max(reader, recorder.LastValue);
+                        reader = Math.Max(reader, Running.LastFrameBytes);
                     }
 
                     var store = new ProgressStore(path);
@@ -126,10 +121,8 @@ namespace BitSorter.PlayMode.Tests
                     for (int f = 0; f < 3; f++)
                     {
                         yield return null;
-                        load = Math.Max(load, recorder.LastValue);
+                        load = Math.Max(load, Running.LastFrameBytes);
                     }
-
-                    Assert.IsTrue(recorder.Valid, "sanity: the editor counts what a frame allocates");
                     Assert.IsNotNull(read, "sanity: Unity's reader read it");
                     Assert.IsNull(store.LastError, "sanity: the store read it");
                     Assert.IsNull(store.FromANewerVersion, "sanity: this BitSorter's own save, nothing in it unknown");
@@ -173,8 +166,7 @@ namespace BitSorter.PlayMode.Tests
             yield return null;
             yield return null;
 
-            using (var recorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame"))
-            {
+                        {
                 yield return null;
                 workbench.SetInputEnd("100000");
 
@@ -182,10 +174,8 @@ namespace BitSorter.PlayMode.Tests
                 for (int f = 0; f < 10; f++)
                 {
                     yield return null;
-                    worst = Math.Max(worst, recorder.LastValue);
+                    worst = Math.Max(worst, Running.LastFrameBytes);
                 }
-
-                Assert.IsTrue(recorder.Valid, "sanity: the editor counts what a frame allocates");
                 Assert.AreEqual(100_000L, workbench.Model.End, "sanity: the run is replayed as long as END says");
                 TestContext.WriteLine($"the worst frame replaying END = 100000 made {worst / 1_000_000} MB");
                 Assert.Less(worst, LongRunCap,

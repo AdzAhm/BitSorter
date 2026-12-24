@@ -5,8 +5,6 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
-using UnityEngine.TestTools.Constraints;
-using Is = UnityEngine.TestTools.Constraints.Is;
 using Object = UnityEngine.Object;
 
 namespace BitSorter.PlayMode.Tests
@@ -58,11 +56,11 @@ namespace BitSorter.PlayMode.Tests
                 Assert.AreSame(plain, EventSystem.current.currentSelectedGameObject, "sanity: selected");
                 Assert.IsFalse(UiText.Typing, "nothing is being typed in");
 
-                Assert.That(() =>
+                Assert.AreEqual(0L, Running.BytesIn(() =>
                 {
                     for (int read = 0; read < 100; read++)
                         _ = UiText.Keyboard;
-                }, Is.Not.AllocatingGCMemory(), "a hundred reads of the keyboard, something but a field selected");
+                }), "a hundred reads of the keyboard, something but a field selected");
             }
             finally
             {

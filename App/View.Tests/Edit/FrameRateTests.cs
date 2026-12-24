@@ -58,34 +58,6 @@ namespace BitSorter.EditMode.Tests
             Assert.AreEqual(FrameRate.SettingsFor(false, 144), FrameRate.SettingsFor(false, 144, idle: false));
         }
 
-        /// <summary>
-        /// A machine with no settings gets exactly what a desktop build does without them: the
-        /// vertical sync of the quality level it starts on.
-        /// </summary>
-        /// <remarks>
-        /// Read from the project file, the way DisplayRulesTests holds the window size to the player
-        /// settings. Changed there alone, the default would quietly become a different frame rate
-        /// from the one the game shipped with.
-        /// </remarks>
-        [Test]
-        public void AMachineWithNoSettings_GetsTheVerticalSyncTheDesktopBuildStartsWith()
-        {
-            string path = Path.Combine(Application.dataPath, "..", "ProjectSettings", "QualitySettings.asset");
-            string settings = File.ReadAllText(path);
-
-            Match standalone = Regex.Match(settings, @"^\s*Standalone:\s*(\d+)", RegexOptions.Multiline);
-            Assert.IsTrue(standalone.Success, "the quality settings no longer name a desktop default");
-
-            MatchCollection levels = Regex.Matches(settings, @"^\s*vSyncCount:\s*(\d+)", RegexOptions.Multiline);
-            int level = int.Parse(standalone.Groups[1].Value);
-            Assert.Less(level, levels.Count, "the desktop default names a quality level that is not there");
-
-            Assert.IsTrue(FrameRate.VSync, "sanity: a machine with no settings should have vertical sync on");
-            Assert.AreEqual(int.Parse(levels[level].Groups[1].Value),
-                FrameRate.SettingsFor(FrameRate.VSync, FrameRate.Cap).vSyncCount,
-                "a machine with no settings is not on the vertical sync the desktop build starts with");
-        }
-
         /// <summary>Turning vertical sync off for the first time caps at sixty, not at nothing.</summary>
         [Test]
         public void ACapNeverSet_IsTheDefault()

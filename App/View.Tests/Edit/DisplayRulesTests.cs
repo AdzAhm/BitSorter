@@ -47,51 +47,6 @@ namespace BitSorter.EditMode.Tests
         }
 
         /// <summary>
-        /// The window the switch comes back to is the window the game opens at.
-        /// </summary>
-        /// <remarks>
-        /// The player settings are an editor-only API, so <see cref="DisplayRules"/> states the size
-        /// and this reads the project file to hold the two together. Changed in one place only, the
-        /// game would open at one size and come out of fullscreen at another.
-        /// </remarks>
-        [Test]
-        public void ThePreferredWindow_IsThePlayerSettingsDefault()
-        {
-            string path = Path.Combine(Application.dataPath, "..", "ProjectSettings", "ProjectSettings.asset");
-            string settings = File.ReadAllText(path);
-
-            Match width = Regex.Match(settings, @"^\s*defaultScreenWidth:\s*(\d+)", RegexOptions.Multiline);
-            Match height = Regex.Match(settings, @"^\s*defaultScreenHeight:\s*(\d+)", RegexOptions.Multiline);
-
-            Assert.IsTrue(width.Success && height.Success, "the project settings no longer name a default size");
-            Assert.AreEqual(int.Parse(width.Groups[1].Value), DisplayRules.PreferredWindow.x);
-            Assert.AreEqual(int.Parse(height.Groups[1].Value), DisplayRules.PreferredWindow.y);
-        }
-
-        /// <summary>
-        /// Settings says Alt+Enter switches fullscreen too, which is Unity's own switch and only
-        /// true while the player settings allow it.
-        /// </summary>
-        [Test]
-        public void AltEnter_IsAllowed_BecauseSettingsSaysItIs()
-        {
-            StringAssert.Contains("Alt+Enter", SettingsPanel.DisplayText, "sanity: the promise this test holds");
-
-            string path = Path.Combine(Application.dataPath, "..", "ProjectSettings", "ProjectSettings.asset");
-            Match allowed = Regex.Match(File.ReadAllText(path), @"^\s*allowFullscreenSwitch:\s*(\d)", RegexOptions.Multiline);
-
-            Assert.IsTrue(allowed.Success, "the project settings no longer say whether Alt+Enter is allowed");
-            Assert.AreEqual("1", allowed.Groups[1].Value,
-                "Alt+Enter is switched off in the player settings, and Settings still tells players it works");
-        }
-
-        [Test]
-        public void TheSwitchIsOffered_InTheEditorAndOnTheDesktop()
-        {
-            Assert.IsTrue(DisplayRules.Offered);
-        }
-
-        /// <summary>
         /// A browser's DISPLAY holds the FPS counter and nothing else: fullscreen and the frame rate
         /// are the browser's, and a switch for either would visibly do nothing.
         /// </summary>

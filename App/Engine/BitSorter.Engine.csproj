@@ -13,4 +13,8 @@
     <IsTrimmable>false</IsTrimmable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="BitSorter.View.Tests" />
+  </ItemGroup>
+
 </Project>
