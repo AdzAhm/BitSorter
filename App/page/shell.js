@@ -16,6 +16,7 @@ export class Shell {
   scale(unit) {
     this.unit = unit;
     document.documentElement.style.fontSize = unit * 100 + 'px';
+    document.documentElement.style.setProperty('--dot', 1 / devicePixelRatio + 'px');
     for (const e of this.byId.values()) if (e._paint) this.repaint(e);
   }
 

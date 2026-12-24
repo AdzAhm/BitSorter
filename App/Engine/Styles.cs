@@ -138,14 +138,14 @@ namespace UnityEngine.UIElements
 
         private readonly VisualElement _on;
         private readonly Kind[] _kinds = new Kind[(int)Of.Count];
-        private readonly float[] _values = new float[(int)Of.Count];
+        private readonly double[] _values = new double[(int)Of.Count];
         private FontDefinition _font;
 
         internal Style(VisualElement on) => _on = on;
 
-        private void Put(Of of, Kind kind, float value)
+        private void Put(Of of, Kind kind, double value)
         {
-            if (_kinds[(int)of] == kind && _values[(int)of].Equals(value))
+            if (_kinds[(int)of] == kind && _values[(int)of] == value)
                 return;
             _kinds[(int)of] = kind;
             _values[(int)of] = value;
@@ -160,26 +160,26 @@ namespace UnityEngine.UIElements
             return k == Kind.Unset ? StyleKeyword.Null : k == Kind.Auto ? StyleKeyword.Auto : k == Kind.None ? StyleKeyword.None : StyleKeyword.Undefined;
         }
 
-        private StyleLength L(Of of) => new StyleLength(new Length(_values[(int)of], _kinds[(int)of] == Kind.Percent ? LengthUnit.Percent : LengthUnit.Pixel)) { keyword = Word(of) };
+        private StyleLength L(Of of) => new StyleLength(new Length((float)_values[(int)of], _kinds[(int)of] == Kind.Percent ? LengthUnit.Percent : LengthUnit.Pixel)) { keyword = Word(of) };
         private void L(Of of, StyleLength v)
         {
             Kind kind = KindOf(v.keyword, v.value.unit == LengthUnit.Percent ? Kind.Percent : Kind.Units);
             Put(of, kind, kind == Kind.Units || kind == Kind.Percent ? v.value.value : 0f);
         }
 
-        private StyleFloat F(Of of) => new StyleFloat { value = _values[(int)of], keyword = Word(of) };
+        private StyleFloat F(Of of) => new StyleFloat { value = (float)_values[(int)of], keyword = Word(of) };
         private void F(Of of, StyleFloat v, Kind kind) => Put(of, KindOf(v.keyword, kind), v.keyword == StyleKeyword.Undefined ? v.value : 0f);
 
         private StyleColor C(Of of)
         {
-            uint c = BitConverter.SingleToUInt32Bits(_values[(int)of]);
+            var c = (uint)_values[(int)of];
             return new StyleColor { value = new Color32((byte)c, (byte)(c >> 8), (byte)(c >> 16), (byte)(c >> 24)), keyword = Word(of) };
         }
 
         private void C(Of of, StyleColor v)
         {
             Color32 c = v.value;
-            Put(of, KindOf(v.keyword, Kind.Colour), BitConverter.UInt32BitsToSingle((uint)(c.r | (c.g << 8) | (c.b << 16) | (c.a << 24))));
+            Put(of, KindOf(v.keyword, Kind.Colour), (uint)(c.r | (c.g << 8) | (c.b << 16) | (c.a << 24)));
         }
 
         private StyleEnum<T> E<T>(Of of) where T : struct, Enum => new StyleEnum<T> { value = (T)Enum.ToObject(typeof(T), (int)_values[(int)of]), keyword = Word(of) };
@@ -245,6 +245,9 @@ namespace UnityEngine.UIElements
             }
         }
 
+        /// <summary>The size words of <paramref name="size"/> units are drawn at: a whole number of pixels.</summary>
+        internal static float Drawn(float size) => Mathf.Round(size * Screen.UnitScale) / Screen.UnitScale;
+
         internal Font Face => _font.fontAsset?.sourceFontFile;
 
         /// <summary>A length in the page's own unit, which is a hundred of the interface's: the page sets how large one is by the window.</summary>
@@ -258,7 +261,7 @@ namespace UnityEngine.UIElements
                 Kind kind = _kinds[i];
                 if (kind == Kind.Unset)
                     continue;
-                float v = _values[i];
+                var v = (float)_values[i];
                 var of = (Of)i;
                 if (of == Of.TextAlign)
                 {
@@ -275,6 +278,14 @@ namespace UnityEngine.UIElements
                     continue;
                 }
                 css.Append(Names[i]).Append(':');
+                if (of == Of.FontSize && kind == Kind.Units)
+                {
+                    // In whole pixels of the screen, as UI Toolkit sets words: they are sharper, and lines break where they did.
+                    css.Append("round(");
+                    Units(css, v);
+                    css.Append(",var(--dot));");
+                    continue;
+                }
                 switch (kind)
                 {
                     case Kind.Units: Units(css, v); break;
@@ -283,7 +294,7 @@ namespace UnityEngine.UIElements
                     case Kind.Auto: css.Append("auto"); break;
                     case Kind.None: css.Append("none"); break;
                     case Kind.Colour:
-                        uint c = BitConverter.SingleToUInt32Bits(v);
+                        var c = (uint)_values[i];
                         css.Append('#').Append(((c & 0xFF) << 24 | (c >> 8 & 0xFF) << 16 | (c >> 16 & 0xFF) << 8 | c >> 24).ToString("x8"));
                         break;
                     case Kind.Choice:

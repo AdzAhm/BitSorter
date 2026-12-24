@@ -1019,6 +1019,7 @@ namespace UnityEngine.UIElements
             }
             if (face == null)
                 return Vector2.zero;
+            size = Style.Drawn(size);
             float wide = 0f, line = 0f, word = 0f;
             int lines = 1;
             bool wraps = widthMode != MeasureMode.Undefined && width > 0f;
@@ -1169,7 +1170,7 @@ namespace UnityEngine.UIElements
             get
             {
                 Font face = Words.style.Face ?? parentFace();
-                float size = style.fontSize.value.value;
+                float size = Style.Drawn(style.fontSize.value.value);
                 return new Vector2(face == null ? 0f : face.Width(_value.Substring(0, Math.Min(_focus, _value.Length)), size) - Engine.Host.FieldScroll(Words.Id), 0f);
                 Font parentFace() => style.Face;
             }
