@@ -543,6 +543,20 @@ namespace BitSorter.ViewModel.Tests
             Assert.Less(made, 64L << 20, "what it makes");
         }
 
+        /// <summary>
+        /// Two thousand parts routed (2026-12-24): each wire with another in its way tried every column and height of the whole
+        /// drawing, so four times the parts took some fifteen times as long -- 7 s for four thousand on Ahmad's machine, at
+        /// the open and again at every edit.
+        /// </summary>
+        [Test]
+        public void AVeryBigDrawing_IsRoutedInMoments()
+        {
+            Project project = Adder(250);
+            double took = Fastest(() => WireGeometry.Wires(project, project.TopModule));
+            TestContext.WriteLine($"{project.TopModule.Parts.Count} parts and {project.TopModule.Wires.Count} wires routed: {took:F0} ms");
+            Assert.Less(took, 1200, "in milliseconds");
+        }
+
         /// <summary>The fastest of three runs: what the work costs, without whatever else the machine was doing in one of them.</summary>
         private static double Fastest(System.Action work)
         {
