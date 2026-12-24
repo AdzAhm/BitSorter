@@ -55,6 +55,9 @@ public sealed class Running
     internal static void TypeCode(string text) => _page.Type(text);
     internal static void LeaveTheCode() => _page.CodeBlur();
     internal static string CodeShown => _page.Shown;
+
+    /// <summary>Whether the page has that box up, over whatever else is there.</summary>
+    internal static bool CodeUp => _page.Up;
     internal static int CodeLine => _page.Line;
     internal static bool CodeReadOnly => _page.ReadOnly;
 
@@ -171,12 +174,13 @@ public sealed class Running
         private string _typed;
         private bool _codeHasTheKeyboard;
         internal string Shown = "";
+        internal bool Up;
         internal int Line;
         internal bool ReadOnly;
         public TestPage(PageFunctions page) => _page = page;
         public override void CodeCreate(string colours) => _page.CodeCreate(colours);
         public override void CodePlace(float x, float y, float width, float height, float font) => _page.CodePlace(x, y, width, height, font);
-        public override void CodeShow(int shown) { _codeHasTheKeyboard &= shown != 0; _page.CodeShow(shown); }
+        public override void CodeShow(int shown) { Up = shown != 0; _codeHasTheKeyboard &= Up; _page.CodeShow(shown); }
         public override void CodeLoad(string text) => _page.CodeLoad(Shown = text);
         public override void CodeSetText(string text) => _page.CodeSetText(Shown = text);
         public override string CodeGetText() => Shown;
