@@ -19,7 +19,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #151515; ove
 .b:active { background-image: linear-gradient(color-mix(in srgb, currentColor 24%, transparent) 0 0) }
 .b:focus { outline: none }
 .b:focus-visible { outline: max(2px, .025rem) solid currentColor; outline-offset: max(1px, .015rem) }
-.s { overflow-y: auto !important; scrollbar-width: none }
+.s { overflow-y: auto !important; scrollbar-width: none; touch-action: pan-y }
 .p { position: absolute; pointer-events: none }
 #bs-stage { position: fixed; inset: 0; z-index: 20 }
 #failed { position: fixed; left: 50%; top: 24px; transform: translateX(-50%); z-index: 30; padding: 10px 16px; background: #1D1D1C; color: #F1EFE8; border: 1px solid #E5484D; border-radius: 6px; font: 14px bs1, sans-serif }

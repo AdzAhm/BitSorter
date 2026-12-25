@@ -14,7 +14,7 @@ const program = !/^http/.test(url);
 const begin = (folder) => new Promise((yes) => spawn(url, ['--no-window', '--folder', folder]).stdout.once('data', (d) => yes(String(d).trim())));
 
 async function open(size, scale = 1) {
-  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: scale, acceptDownloads: true });
+  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: scale, acceptDownloads: true, hasTouch: size[0] < size[1] });
   const p = await context.newPage();
   p.wrong = [];
   p.folder = program && mkdtempSync(join(tmpdir(), 'bitsorter-'));
@@ -105,7 +105,7 @@ const tests = {
     check('a part placed', await sees(p, /^NOT g1/), JSON.stringify((await words(p)).slice(10, 20)));
     await p.waitForTimeout(1500);
     await ready(p); // A circuit opened is fitted to its window, so the part now stands in the middle of it.
-    check('it is there after loading the page again', await sees(p, 'QUICK') && !(await find(p, 'SAMPLES')));
+    check('it is there after loading the page again', await sees(p, 'NOTHING SELECTED') && !(await find(p, 'SAMPLES')));
     await p.mouse.click(826, 464, { delay: 40 });
     check('and can be selected', await sees(p, /^NOT g1/));
     await p.waitForTimeout(900); // Past the double-click's own time, so the click above is not the first of it.
@@ -161,7 +161,7 @@ const tests = {
     await picture(p, 'focus');
     check('to a sample on the page', await to('REFERENCE'), await on());
     await p.keyboard.press('Enter');
-    check('Enter opens it', await sees(p, 'QUICK') && await p.waitForFunction(() => ![...document.querySelectorAll('.x')].some((x) => x.textContent === 'SAMPLES' && x.checkVisibility())).then(() => true, () => false));
+    check('Enter opens it', await sees(p, 'NOTHING SELECTED') && await p.waitForFunction(() => ![...document.querySelectorAll('.x')].some((x) => x.textContent === 'SAMPLES' && x.checkVisibility())).then(() => true, () => false));
     check('to PAUSE', await to('PAUSE'), await on());
     await p.keyboard.press('Space');
     await p.waitForTimeout(300);
@@ -248,7 +248,7 @@ const tests = {
   async 'writing code'(p) {
     await press(p, 'WRITTEN ADDER');
     await p.waitForTimeout(400);
-    await p.mouse.click(1357, 271, { delay: 40 }); // CODE, which is drawn, over the circuit
+    await p.mouse.click(1357, 203, { delay: 40 }); // CODE, which is drawn, over the circuit
     const code = () => p.evaluate(() => window.BitSorterCode.getText());
     const line = p.locator('.cm-line');
     check('the code is shown to type into', await line.first().waitFor({ timeout: 5000 }).then(() => true, () => false));
@@ -309,17 +309,35 @@ const cutOff = (p) => p.evaluate(() => [...document.querySelectorAll('#shell .x,
   const r = (x.closest('.t') || x.parentElement).getBoundingClientRect();
   return { text: x.textContent || x.placeholder || 'a field', left: r.left, right: r.right, wide: r.width };
 }).filter((w) => w.wide >= 1 && (w.right > innerWidth + 1 || w.left < -1)));
+// Upright, a tablet's or a phone's: the whole start page inside its sides, words that read, and the rest of it a swipe away.
+const upright = { 'phone': [390, 844], 'tablet': [768, 1024] };
 // A window nearer square, a 16 by 10 laptop's or an old monitor's: the dock is narrower than its tools beside wide tabs.
 const squarer = { '1440 by 900': [1440, 900], '1280 by 800': [1280, 800], '1024 by 768': [1024, 768] };
 const sizes = { 'laptop-1280': [[1280, 585], 1], 'laptop-1366': [[1366, 657], 1], 'laptop-1536': [[1536, 730], 1.25], 'sharp': [[1440, 790], 2] };
 const jobs = Object.entries(tests).filter(([n]) => !only || n.includes(only)).map(([n, run]) => () => test(n, run));
+for (const [n, size] of Object.entries(upright)) if (!only || 'upright'.includes(only)) jobs.push(() => test(n + ' upright', async (p) => {
+  check(n + ' upright says the workbench needs more room', await sees(p, /^The workbench needs a wider screen/));
+  const out = await p.evaluate(() => [...[...document.querySelectorAll('#shell .s')].find((s) => /START HERE/.test(s.textContent)).querySelectorAll('.x')].filter((x) => {
+    const r = x.getBoundingClientRect();
+    return x.textContent && r.left < -1 || r.right > innerWidth + 1;
+  }).map((x) => x.textContent));
+  check(n + ' upright has every word inside its sides', out.length === 0, out.join(' | '));
+  const last = await find(p, 'ISA'), swipe = await p.context().newCDPSession(p);
+  await picture(p, n + '-upright');
+  for (let y = 700; y >= 200; y -= 20) await swipe.send('Input.dispatchTouchEvent', { type: y === 700 ? 'touchStart' : 'touchMove', touchPoints: [{ x: size[0] / 2, y }] });
+  await swipe.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await p.waitForTimeout(300);
+  if (last.y > size[1]) check(n + ' upright is swiped down', (await find(p, 'ISA')).y < last.y - 300);
+  await p.mouse.click(...Object.values(await find(p, 'COUNTER')).slice(1), { delay: 40 });
+  check(n + ' upright opens what is pressed', await sees(p, 'SAMPLE: COUNTER') && await sees(p, 'RESTART'));
+}, size));
 if (!only) jobs.push(...Object.entries(sizes).map(([n, [size, scale]]) => () => test(n, async (p) => {
   await picture(p, n + '-home');
   await press(p, 'REFERENCE');
   await p.keyboard.press('Space');
   await p.waitForTimeout(500);
   await picture(p, n);
-  check(n + ' shows the workbench', await sees(p, 'QUICK'));
+  check(n + ' shows the workbench, its room the circuit\'s', await sees(p, 'RESTART') && !(await find(p, 'NOTHING SELECTED')));
   for (let i = 0; i < 50 && await find(p, 'SAMPLES'); i++) await p.waitForTimeout(100); // the start page goes a frame after the workbench comes
   // A laptop's window: words that read, and every one of them, and every button, inside the window.
   const out = await p.evaluate(() => [...document.querySelectorAll('#shell .x')].filter((x) => x.textContent && x.checkVisibility({ visibilityProperty: true })).map((x) => {
