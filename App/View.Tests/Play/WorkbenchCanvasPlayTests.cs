@@ -1309,6 +1309,35 @@ namespace BitSorter.PlayMode.Tests
             StimulusEdits.ValueAt(workbench.Session.Project.Stimulus, port, time)?.Format(Radix.Binary);
 
         /// <summary>
+        /// CHECK pressed with an exercise's brief up checks at once, as the brief goes: the first press only closed it, and a new
+        /// student pressed CHECK and saw nothing checked. GOAL's own press puts the brief up and takes it down.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator CheckPressedUnderTheBrief_Checks()
+        {
+            yield return TestScene.LoadSimulator();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            workbench.OpenExercise("half-adder");
+            for (int frame = 0; frame < 10 && !workbench.ExerciseCard.IsOpen; frame++)
+                yield return null;
+            yield return null;
+            Assert.IsTrue(workbench.ExerciseCard.IsOpen, "sanity: its brief is up");
+
+            Vector2 At(string name) => ShellPanel.ScreenPointOf(ShellPanel.Find<UnityEngine.UIElements.VisualElement>(name));
+            yield return ClickAtScreen(At(ExerciseCard.GoalName));
+            Assert.IsTrue(workbench.ExerciseCard.IsOpen, "a press on the brief is the brief's");
+            yield return ClickAtScreen(At(WorkbenchPanel.GoalButton));
+            Assert.IsFalse(workbench.ExerciseCard.IsOpen, "GOAL takes it down");
+            yield return ClickAtScreen(At(WorkbenchPanel.GoalButton));
+            Assert.IsTrue(workbench.ExerciseCard.IsOpen, "and puts it up");
+
+            Assert.IsNull(workbench.LastGrade, "sanity: nothing checked yet");
+            yield return ClickAtScreen(At(WorkbenchPanel.CheckButton));
+            Assert.IsNotNull(workbench.LastGrade, "one press checks");
+            Assert.IsFalse(workbench.ExerciseCard.IsOpen, "and the brief is gone");
+        }
+
+        /// <summary>
         /// An input selected on the circuit is set beside it, 0 or 1, and the circuit answers at the moment shown; a bus is typed;
         /// a gate, and an exercise's input, have no such control.
         /// </summary>
