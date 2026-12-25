@@ -92,6 +92,7 @@ namespace BitSorter.View
             Chip.style.left = isShort ? _headerFree : ChipLeft;
             Chip.style.top = isShort ? 0.5f * (HeaderHeight - ChipLineHeight) : 9f;
             Chip.style.right = isShort ? _headerEnd : end;
+            FitDescription();
             ShowChipOrDescription();
         }
 

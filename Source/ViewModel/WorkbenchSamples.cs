@@ -47,7 +47,7 @@ namespace BitSorter.ViewModel
             Array.AsReadOnly(new (string Name, string Says, Func<Project> Build)[]
             {
                 ("Reference",
-                    "The look reference's circuit as a board document, run on BitSorter's 5.0 engine: every value, and every change on its way, is the engine's.",
+                    "Four small circuits showing what a wire can carry: gates with their delays, a glitch on y, a four-bit bus, and q let go to z while en is 0.",
                     ReferenceCircuit.Document),
                 ("Full adder",
                     "A full adder of two half-adder blocks and an OR, stepped through all eight inputs: where the two paths to s differ, it glitches.",

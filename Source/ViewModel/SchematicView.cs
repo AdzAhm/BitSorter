@@ -60,10 +60,13 @@ namespace BitSorter.ViewModel
         public Vec2 Home { get; }
 
         /// <summary>
-        /// How much of the window's top the fit leaves for the buttons over it: none, unless the window is a laptop's, where
-        /// a fitted circuit fills it and TIDY and CODE would stand on its first row.
+        /// How much of the window's top the fit leaves for the buttons over it, where a circuit that fills the window would have
+        /// TIDY and CODE on its first row.
         /// </summary>
         public float Clear { get; private set; }
+
+        /// <summary>What of <see cref="Clear"/> the fit keeps: none in a window too low for it and the strip at its foot both, whose words matter more.</summary>
+        private float ClearKept => Window.y - Home.y * 2f - Clear - Arith.Max(0f, Foot - Home.y) < LeastRoom ? 0f : Clear;
 
         /// <summary>
         /// How much of the window's foot is under the strip a hint or the tutorial stands in; 0 while there is none. A fit that
@@ -73,7 +76,7 @@ namespace BitSorter.ViewModel
         public float Foot { get; private set; }
 
         /// <summary>The room the window keeps for the drawing, all of it but its edges and what <see cref="Clear"/> leaves.</summary>
-        private Vec2 WholeRoom => Window - Home * 2f - new Vec2(0f, Clear);
+        private Vec2 WholeRoom => Window - Home * 2f - new Vec2(0f, ClearKept);
 
         /// <summary>That room, less what the strip at the foot takes where the fit would reach under it.</summary>
         private Vec2 FitRoom
@@ -120,7 +123,7 @@ namespace BitSorter.ViewModel
         /// Where the fit puts the drawing's corner: centred in the room the window keeps for it, at home when it fills
         /// that room -- or when it is <see cref="Blank"/>.
         /// </summary>
-        public Vec2 FitOffset => Blank ? Home : Home + new Vec2(0f, Clear) + (FitRoom - Drawing * FitZoom) * 0.5f;
+        public Vec2 FitOffset => Blank ? Home : Home + new Vec2(0f, ClearKept) + (FitRoom - Drawing * FitZoom) * 0.5f;
 
         /// <summary>Whether it is the fit: the whole circuit, where it belongs.</summary>
         public bool IsFitted => Zoom == FitZoom && Offset == FitOffset;

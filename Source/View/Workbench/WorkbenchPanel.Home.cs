@@ -79,6 +79,7 @@ namespace BitSorter.View
         private readonly ShellButton[] _recentItems = new ShellButton[RecentShown];
         private readonly List<string> _recentKeys = new List<string>();
         private Label _recentNone;
+        private ShellButton _startTutorial;
         private HelpMenu _helpMenu;
         private SettingsPanel _settings;
         private CreditsPanel _credits;
@@ -366,7 +367,7 @@ namespace BitSorter.View
             _homeNotice.text = "";
             _home.style.display = DisplayStyle.Flex;
             _home.BringToFront();
-            SetText(_description, StartSays);
+            Describe(StartSays);
             RememberWhatIsOpen("");
         }
 
@@ -376,7 +377,7 @@ namespace BitSorter.View
             if (!StartPageShowing)
                 return;
             _home.style.display = DisplayStyle.None;
-            SetText(_description, Says());
+            Describe(Says());
         }
 
         /// <summary>Escape on the start page: down, the circuit under it what is open.</summary>
@@ -436,7 +437,7 @@ namespace BitSorter.View
             Item(start, StartOpenItem, "OPEN A CIRCUIT", OpenOpenMenu, palette);
             Item(start, StartImportItem, "IMPORT A PROJECT", () => FileChosen(FileImport.Picks ? FileAction.ImportFiles : FileAction.ImportPickedFolder), palette);
             Heading(start, "HELP", palette, 28f);
-            Item(start, StartTutorialItem, "TUTORIAL", StartTutorial, palette);
+            _startTutorial = Item(start, StartTutorialItem, "TUTORIAL", StartTutorial, palette);
             Item(start, StartKeysItem, "KEYBOARD MAP", () => { if (!_keyMap.IsOpen) _keyMap.Toggle(); }, palette);
             Item(start, StartSettingsItem, "SETTINGS", OpenSettings, palette);
 

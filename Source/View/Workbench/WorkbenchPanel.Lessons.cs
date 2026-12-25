@@ -107,6 +107,40 @@ namespace BitSorter.View
             _circuitPanel.Add(_lesson);
         }
 
+        private Label _emptySays;
+
+        /// <summary>The element saying how to begin on an empty circuit, and what it says.</summary>
+        public const string EmptyName = "Workbench empty circuit",
+            EmptySays = "Nothing here yet.\n1.  Choose a part in PARTS, on the left.\n2.  Click in this window to put it down.\n3.  Drag between two pins to join them with a wire.";
+
+        /// <summary>
+        /// The middle of an empty circuit's window says how to begin, taking no clicks, until there is a part in it. A new
+        /// circuit was a blank window, with the one line that told how cut off in the header.
+        /// </summary>
+        private void BuildEmpty(SchematicPalette palette)
+        {
+            _emptySays = ShellTheme.Label(EmptyName, EmptySays, UiType.Body, palette.TextDim);
+            _emptySays.style.whiteSpace = WhiteSpace.Normal;
+            _emptySays.style.position = Position.Absolute;
+            _emptySays.style.width = EmptyWidth;
+            _emptySays.style.display = DisplayStyle.None;
+            _circuitPanel.Add(_emptySays);
+        }
+
+        private const float EmptyWidth = 440f, EmptyHeight = 100f;
+
+        private void TickEmpty()
+        {
+            if (_emptySays == null || _session == null)
+                return;
+            bool empty = Blank(_model.Layout) && !_session.ShowsCode && !_session.ShowsWritten && !PageShowing && LessonText == null;
+            Show(_emptySays, empty);
+            if (!empty)
+                return;
+            _emptySays.style.left = Mathf.Max(8f, (_regions.Circuit.width - EmptyWidth) * 0.5f);
+            _emptySays.style.top = Mathf.Max(8f, (_regions.Circuit.height - EmptyHeight) * 0.5f);
+        }
+
         private void ShowLesson(string text, string button)
         {
             if (_lesson == null)

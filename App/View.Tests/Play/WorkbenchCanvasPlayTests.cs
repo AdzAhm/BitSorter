@@ -2034,7 +2034,7 @@ namespace BitSorter.PlayMode.Tests
 
             // A new block, not yet wired, takes a count, and its pins widen with it.
             var ids = new System.Collections.Generic.List<int>();
-            yield return Place(workbench, "block:half_adder", new BoardPoint(6, -4), ids);
+            yield return Place(workbench, "block:half_adder", new BoardPoint(12, -3), ids);
             Assert.IsTrue(workbench.InspectorType("copies", "3"));
             workbench.InspectorApply();
             yield return null;
@@ -3693,8 +3693,8 @@ namespace BitSorter.PlayMode.Tests
 
         /// <summary>
         /// While Settings is up the workbench takes no keys (the 15g-2 review): S, the sample chip's key on the start page,
-        /// changed the circuit under Settings unseen. The chip itself, in the header over Settings, still shows the next
-        /// sample, and takes Settings down as HOME does.
+        /// changed the circuit under Settings unseen. The chip itself, in the header over Settings, still lists the samples,
+        /// and one chosen takes Settings down as HOME does.
         /// </summary>
         [UnityTest]
         public IEnumerator UnderSettings_TheWorkbenchTakesNoKeys_AndTheSampleChipTakesSettingsDown()
@@ -3711,7 +3711,8 @@ namespace BitSorter.PlayMode.Tests
             Assert.IsTrue(Find<SettingsPanel>().IsShowing);
 
             yield return Click(WorkbenchPanel.SampleButton);
-            Assert.AreNotEqual(0, workbench.Sample, "the chip over Settings shows a sample");
+            yield return Click(SampleMenu.ItemName(1));
+            Assert.AreEqual(1, workbench.Sample, "the chip over Settings shows a sample");
             Assert.IsFalse(Find<SettingsPanel>().IsShowing, "and takes Settings down");
         }
 
