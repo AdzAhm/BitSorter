@@ -449,20 +449,23 @@ namespace BitSorter.Board
             Gather(true, true);
             Gather(false, true);
 
-            // The least in order that is clear, and any as good, one either side of the middle: found without sorting them all,
-            // since one worse than a clear one already found need not be asked.
+            // The least in order that is clear, and any as good, one either side of the middle: asked from the least on, so that no
+            // more are asked than it takes to find it, and kept as a heap, since most are never asked and sorting them all cost
+            // more than the asking.
+            for (int i = tries.Count / 2 - 1; i >= 0; i--)
+                Settle(i);
             var best = new List<(bool Across, double At, int Corners, double Length, double Off)>();
-            foreach ((bool Across, double At, int Corners, double Length, double Off) tried in tries)
+            while (tries.Count > 0)
             {
-                int order = best.Count == 0 ? -1 : InOrder(tried, best[0]);
-                if (order > 0)
-                    continue;
+                (bool Across, double At, int Corners, double Length, double Off) tried = tries[0];
+                if (best.Count > 0 && InOrder(tried, best[0]) > 0)
+                    break;
+                tries[0] = tries[tries.Count - 1];
+                tries.RemoveAt(tries.Count - 1);
+                Settle(0);
                 Made(tried.Across, tried.At);
-                if (!around.Clear(tidy, own))
-                    continue;
-                if (order < 0)
-                    best.Clear();
-                best.Add(tried);
+                if (around.Clear(tidy, own))
+                    best.Add(tried);
             }
             if (best.Count == 0)
                 return route;
@@ -484,6 +487,22 @@ namespace BitSorter.Board
             }
             Made(best[0].Across, best[0].At);
             return new List<Point>(tidy);
+
+            // The try at a place in the heap taken down to where none under it comes before it.
+            void Settle(int at)
+            {
+                while (true)
+                {
+                    int least = at;
+                    for (int under = 2 * at + 1; under <= 2 * at + 2; under++)
+                        if (under < tries.Count && InOrder(tries[under], tries[least]) < 0)
+                            least = under;
+                    if (least == at)
+                        return;
+                    (tries[at], tries[least]) = (tries[least], tries[at]);
+                    at = least;
+                }
+            }
 
             // Across, up or down at a column, and across again; or up or down, across at a height, and up or down again -- at
             // every quarter of a cell, or only those that could be clear.

@@ -774,8 +774,8 @@ assembler here.
   whole) -- and, past 400 wires following it, carries along unrouted, with no bends, a
   wire between two of them (`CanvasEditor.RoutedUpTo`; the 16d sweep: all of a
   thousand-part drawing dragged was half a second a step), never on a drag of a few,
-  where a wire carried ran through what it passed over; and a route tried asks only the squares of the board it crosses
-  (`WireObstacles`) -- every route as it was, held to the character on fifty
+  where a wire carried ran through what it passed over; and a route tried asks only what lies on its own lines, the
+  tries nearest the best asked first (`WireObstacles`, `WireGeometry.Avoiding`) -- every route as it was, held to the character on fifty
   drawings. In a browser, a drawing slow to draw again says once a run that the
   desktop version is faster (`DesktopHint`). **A double-click on a part or a wire, or Enter
   with one selected, puts the keyboard in its inspector** (Part 10c): the side panel,

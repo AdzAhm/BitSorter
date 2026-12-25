@@ -10,10 +10,14 @@ namespace BitSorter.Board.Tests
     /// </summary>
     internal static class RoutesTryingEverything
     {
-        public static List<Point> Avoiding(Point a, Facing? fa, Point b, Facing? fb, WireObstacles around, ICollection<int> own)
+        public static List<Point> Avoiding(Point a, Facing? fa, Point b, Facing? fb, WireObstacles around, ICollection<int> own) =>
+            Avoiding(a, fa, b, fb, around.RunsAlongAnother, around.Clear, own);
+
+        public static List<Point> Avoiding(Point a, Facing? fa, Point b, Facing? fb, Func<IReadOnlyList<Point>, ICollection<int>, bool> runsAlongAnother,
+            Func<IReadOnlyList<Point>, ICollection<int>, bool> clear, ICollection<int> own)
         {
             List<Point> route = WireGeometry.Orthogonal(a, fa, b, fb);
-            if (!around.RunsAlongAnother(route, own))
+            if (!runsAlongAnother(route, own))
                 return route;
 
             Point s = Out(a, fa), e = Out(b, fb);
@@ -36,7 +40,7 @@ namespace BitSorter.Board.Tests
             foreach ((bool Across, double At, int Corners, double Length, double Off) tried in tries)
             {
                 List<Point> tidy = Made(tried.Across, tried.At);
-                if (around.Clear(tidy, own))
+                if (clear(tidy, own))
                     return tidy;
             }
             return route;

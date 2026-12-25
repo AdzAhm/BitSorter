@@ -3401,6 +3401,12 @@ the slower of the two, and it was made more than once an edit.
 - **The router asks only what is near** (`WireObstacles`): corners, pins and part bodies are kept by the square of the
   board they are in, two cells a side, a body in every square it covers, and a piece asks only the squares under it. Each
   of the three is a hit only where it touches the piece's own extent, so the answer is the one asking all of them gave.
+  **By lines and strips since 2026-12-25**: a piece as long as a drawing of 4,000 gates is tall walked some two thousand
+  squares, nearly all empty. Corners and pins are kept by the line they are on, bodies by strips two cells across in order
+  along them, and the tries are taken best first from a heap rather than all sorted. Every route is the same
+  (`RouteSearchTests` holds whole drawings to trying everything), and that adder over buses is routed in about a second
+  rather than 39. Importing it ran it once in 14 seconds, a wide bus with a gate to each bit made again for each gate;
+  `LogicVec.Pieces` puts one together in place, in 0.3.
 - **A route tried is made only when it is asked about** (`WireGeometry.Avoiding`): a wire across a drawing hundreds of
   cells wide tries thousands of columns and heights, and each was two lists of points. Each try is kept as what makes it
   and what it sorts by; sorted as before -- the same keys from the same tries in the same order, through the same unstable
@@ -3450,7 +3456,7 @@ the slower of the two, and it was made more than once an edit.
   from nothing gives; the hit map and the drawing take the routes they are given; the hint's rule, the session keeping the
   slowest until asked, and a slow edit of the thousand-part adder heard as slow; and that adder drawn, timed and dragged
   within budgets, each the fastest of three after a warm run -- the drag's tight, since the old way was three hundred times
-  slower. **`WireObstaclesTests`** hold the index of squares to the old way of asking everything, kept beside it in the
+  slower. **`WireObstaclesTests`** hold the index to the old way of asking everything, kept beside it in the
   tests (`ObstaclesAskingEverything`), on 40,000 random routes round square edges, tolerances and negative coordinates;
   the index's tolerance made a millionth of a cell narrower fails it.
 - **The review** (Sonnet) found no route changed -- it held the old and new routing to 40,000 random modules, rotations,

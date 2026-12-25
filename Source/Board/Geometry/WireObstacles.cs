@@ -11,12 +11,14 @@ namespace BitSorter.Board
     /// </summary>
     /// <remarks>
     /// Pieces are kept by the line they run along -- a piece across by its height, one up or down by its column -- so a
-    /// route asks only the pieces on its own lines, and a board of hundreds of wires asks a handful each time.
+    /// route asks only the pieces on its own lines (<see cref="Row{T}"/>), and a board of hundreds of wires asks a handful each time.
     ///
-    /// **Corners, pins and bodies are kept by the square of the board they are in** (Part 15g), <see cref="Square"/> cells a
-    /// side, a body in every square it covers, so a piece asks only the squares under it. Each of the three is a hit only
-    /// where it touches the piece's own extent, so the answer is the one asking all of them gives; asking all of them for
-    /// every piece of every route tried made routing a 1,000-part drawing take a second, on every edit.
+    /// **Corners and pins are kept so too, and bodies by the strips of the board they stand in**, in order along each
+    /// (<see cref="Strip"/>), so a piece asks only what lies on its own line and between its ends. Each is a hit only where it
+    /// touches the piece's own extent, so the answer is the one asking all of them gives; asking all of them for every piece of
+    /// every route tried made routing a 1,000-part drawing take a second, on every edit (Part 15g). They were kept by squares two
+    /// cells a side then, and a piece as long as a drawing of 4,000 gates is tall walked some two thousand of them, nearly all
+    /// empty: two thirds of the minute one took to open (2026-12-25).
     /// </remarks>
     public sealed class WireObstacles
     {
@@ -25,14 +27,14 @@ namespace BitSorter.Board
 
         private const double Near = 1e-6;
 
-        private readonly Dictionary<long, List<(double Lo, double Hi, int Net)>> _across = new Dictionary<long, List<(double, double, int)>>();
-        private readonly Dictionary<long, List<(double Lo, double Hi, int Net)>> _upright = new Dictionary<long, List<(double, double, int)>>();
-        private readonly Dictionary<long, List<(Point At, int Net)>> _corners = new Dictionary<long, List<(Point, int)>>();
-        private readonly Dictionary<long, List<Point>> _pins = new Dictionary<long, List<Point>>();
-        private readonly Dictionary<long, List<PartOutline>> _bodies = new Dictionary<long, List<PartOutline>>();
+        private readonly Dictionary<long, Row<(double Lo, double Hi, int Net)>> _across = new Dictionary<long, Row<(double, double, int)>>();
+        private readonly Dictionary<long, Row<(double Lo, double Hi, int Net)>> _upright = new Dictionary<long, Row<(double, double, int)>>();
+        private readonly Dictionary<long, Row<(Point At, int Net)>> _cornersAcross = new Dictionary<long, Row<(Point, int)>>(), _cornersUpright = new Dictionary<long, Row<(Point, int)>>();
+        private readonly Dictionary<long, Row<Point>> _pinsAcross = new Dictionary<long, Row<Point>>(), _pinsUpright = new Dictionary<long, Row<Point>>();
+        private readonly Dictionary<int, Strip> _bodiesAcross = new Dictionary<int, Strip>(), _bodiesUpright = new Dictionary<int, Strip>();
 
-        /// <summary>How many cells a side the squares are that corners, pins and bodies are kept by.</summary>
-        public const double Square = 2;
+        /// <summary>How many cells across the strips are that bodies are kept by.</summary>
+        private const double Across = 2;
 
         /// <summary>A wire of net <paramref name="net"/>, drawn through <paramref name="points"/>.</summary>
         public void AddWire(IReadOnlyList<Point> points, int net)
@@ -43,13 +45,16 @@ namespace BitSorter.Board
             {
                 Point a = points[i - 1], b = points[i];
                 if (Math.Abs(a.Y - b.Y) < Near && Math.Abs(a.X - b.X) >= Near)
-                    Line(_across, a.Y).Add((Math.Min(a.X, b.X), Math.Max(a.X, b.X), net));
+                    Lay(_across, a.Y, Math.Min(a.X, b.X), Math.Max(a.X, b.X), net);
                 else if (Math.Abs(a.X - b.X) < Near && Math.Abs(a.Y - b.Y) >= Near)
-                    Line(_upright, a.X).Add((Math.Min(a.Y, b.Y), Math.Max(a.Y, b.Y), net));
+                    Lay(_upright, a.X, Math.Min(a.Y, b.Y), Math.Max(a.Y, b.Y), net);
             }
 
             for (int i = 1; i < points.Count - 1; i++)
-                In(_corners, SquareOf(points[i].X), SquareOf(points[i].Y)).Add((points[i], net));
+            {
+                Of(_cornersAcross, Key(points[i].Y)).Add(points[i].X, points[i].X, (points[i], net));
+                Of(_cornersUpright, Key(points[i].X)).Add(points[i].Y, points[i].Y, (points[i], net));
+            }
         }
 
         /// <summary>A part, by its outline: its body, which no route crosses, and its pins, which no route runs over but its own.</summary>
@@ -57,11 +62,15 @@ namespace BitSorter.Board
         {
             if (outline == null)
                 return;
-            for (int x = SquareOf(outline.Left - Near); x <= SquareOf(outline.Right + Near); x++)
-                for (int y = SquareOf(outline.Bottom - Near); y <= SquareOf(outline.Top + Near); y++)
-                    In(_bodies, x, y).Add(outline);
+            for (int y = StripOf(outline.Bottom - Near); y <= StripOf(outline.Top + Near); y++)
+                Of(_bodiesAcross, y).Add(outline.Left, outline.Right, outline);
+            for (int x = StripOf(outline.Left - Near); x <= StripOf(outline.Right + Near); x++)
+                Of(_bodiesUpright, x).Add(outline.Bottom, outline.Top, outline);
             foreach (PinSpot pin in outline.Pins)
-                In(_pins, SquareOf(pin.At.X), SquareOf(pin.At.Y)).Add(pin.At);
+            {
+                Of(_pinsAcross, Key(pin.At.Y)).Add(pin.At.X, pin.At.X, pin.At);
+                Of(_pinsUpright, Key(pin.At.X)).Add(pin.At.Y, pin.At.Y, pin.At);
+            }
         }
 
         /// <summary>Whether a piece of <paramref name="route"/> runs along, or ends against on its line, a wire of a net not in <paramref name="own"/>.</summary>
@@ -86,9 +95,11 @@ namespace BitSorter.Board
         {
             if (!(across ? _across : _upright).TryGetValue(Key(at), out var pieces))
                 return false;
-            foreach ((double Lo, double Hi, int Net) piece in pieces)
-                if (lo < piece.Hi + Apart - Near && hi > piece.Lo - Apart + Near && !Owns(own, piece.Net))
-                    return true;
+            for (int i = pieces.From(lo - Apart), last = pieces.To(hi + Apart); i <= last; i++)
+                if (pieces.At(i) is List<(double Lo, double Hi, int Net)> there)
+                    foreach ((double Lo, double Hi, int Net) piece in there)
+                        if (lo < piece.Hi + Apart - Near && hi > piece.Lo - Apart + Near && !Owns(own, piece.Net))
+                            return true;
             return false;
         }
 
@@ -103,32 +114,44 @@ namespace BitSorter.Board
 
             Point start = route[0], end = route[route.Count - 1];
             for (int i = 1; i < route.Count; i++)
-            {
-                Point a = route[i - 1], b = route[i];
-                // The squares under the piece, a hair wider than it: nothing outside them can touch it.
-                int x0 = SquareOf(Math.Min(a.X, b.X) - Near), x1 = SquareOf(Math.Max(a.X, b.X) + Near);
-                int y0 = SquareOf(Math.Min(a.Y, b.Y) - Near), y1 = SquareOf(Math.Max(a.Y, b.Y) + Near);
-                for (int x = x0; x <= x1; x++)
-                    for (int y = y0; y <= y1; y++)
-                    {
-                        long square = SquareKey(x, y);
-                        if (_corners.TryGetValue(square, out var corners))
-                            foreach ((Point At, int Net) corner in corners)
-                                if (!Owns(own, corner.Net) && OnPiece(corner.At, a, b))
-                                    return false;
-                        if (_pins.TryGetValue(square, out var pins))
-                            foreach (Point pin in pins)
-                                if (!Same(pin, start) && !Same(pin, end) && OnPiece(pin, a, b))
-                                    return false;
-                        if (_bodies.TryGetValue(square, out var bodies))
-                            foreach (PartOutline body in bodies)
-                                if (Through(body, a, b))
-                                    return false;
-                    }
-            }
+                if (!Clear(route[i - 1], route[i], own, start, end))
+                    return false;
 
             for (int i = 1; i < route.Count - 1; i++)
                 if (OnAnotherWire(route[i], own))
+                    return false;
+            return true;
+        }
+
+        /// <summary>Whether the piece from <paramref name="a"/> to <paramref name="b"/> goes through no corner of another net's, no pin but the route's own two, and no body.</summary>
+        private bool Clear(Point a, Point b, ICollection<int> own, Point start, Point end)
+        {
+            double left = Math.Min(a.X, b.X) - Near, right = Math.Max(a.X, b.X) + Near;
+            double bottom = Math.Min(a.Y, b.Y) - Near, top = Math.Max(a.Y, b.Y) + Near;
+            // The lines a hair either side of the piece's own: two at most, and nothing on another can touch it.
+            bool across = top - bottom <= right - left;
+            double beside = across ? bottom : left, beyond = across ? top : right, lo = across ? left : bottom, hi = across ? right : top;
+            var cornersOn = across ? _cornersAcross : _cornersUpright;
+            var pinsOn = across ? _pinsAcross : _pinsUpright;
+            for (long line = Key(beside); line <= Key(beyond); line++)
+            {
+                if (cornersOn.TryGetValue(line, out var corners))
+                    for (int i = corners.From(lo), last = corners.To(hi); i <= last; i++)
+                        if (corners.At(i) is List<(Point At, int Net)> there)
+                            foreach ((Point At, int Net) corner in there)
+                                if (OnPiece(corner.At, a, b) && !Owns(own, corner.Net))
+                                    return false;
+                if (pinsOn.TryGetValue(line, out var pins))
+                    for (int i = pins.From(lo), last = pins.To(hi); i <= last; i++)
+                        if (pins.At(i) is List<Point> there)
+                            foreach (Point pin in there)
+                                if (OnPiece(pin, a, b) && !Same(pin, start) && !Same(pin, end))
+                                    return false;
+            }
+
+            Dictionary<int, Strip> bodiesIn = across ? _bodiesAcross : _bodiesUpright;
+            for (int strip = StripOf(beside); strip <= StripOf(beyond); strip++)
+                if (bodiesIn.TryGetValue(strip, out Strip bodies) && bodies.Through(a, b, lo, hi))
                     return false;
             return true;
         }
@@ -156,43 +179,40 @@ namespace BitSorter.Board
             here *= way;
 
             if ((across ? _across : _upright).TryGetValue(Key(at), out var pieces))
-                foreach ((double Lo, double Hi, int Net) piece in pieces)
-                {
-                    double near = up ? piece.Lo : -piece.Hi, far = up ? piece.Hi : -piece.Lo;
-                    if (near - Apart + Near < stop && here < far + Apart - Near && !Owns(own, piece.Net))
-                        stop = near - Apart + Near;
-                }
-
-            int a0 = SquareOf(at - Near), a1 = SquareOf(at + Near);
-            for (int along = SquareOf(way * here - way * Near); ; along += (int)way)
-            {
-                // The square's nearest edge, past what already stops it: nothing in it can stop it sooner.
-                if ((up ? along : -(along + 1)) * Square - Near > stop)
-                    break;
-                for (int beside = a0; beside <= a1; beside++)
-                {
-                    long square = across ? SquareKey(along, beside) : SquareKey(beside, along);
-                    if (_corners.TryGetValue(square, out var corners))
-                        foreach ((Point At, int Net) corner in corners)
-                            if (InTheWay(corner.At) && !Owns(own, corner.Net))
-                                stop = way * (across ? corner.At.X : corner.At.Y) - Near;
-                    if (_pins.TryGetValue(square, out var pins))
-                        foreach (Point pin in pins)
-                            if (InTheWay(pin) && !Same(pin, start) && !Same(pin, end))
-                                stop = way * (across ? pin.X : pin.Y) - Near;
-                    if (_bodies.TryGetValue(square, out var bodies))
-                        foreach (PartOutline body in bodies)
+                for (int i = up ? pieces.From(here - Apart) : pieces.To(-here + Apart);
+                    up ? i <= pieces.To(stop + Apart) : i >= pieces.From(-stop - Apart); i += (int)way)
+                    if (pieces.At(i) is List<(double Lo, double Hi, int Net)> there)
+                        foreach ((double Lo, double Hi, int Net) piece in there)
                         {
-                            double low = across ? body.Bottom : body.Left, high = across ? body.Top : body.Right;
-                            if (at >= high - Near || at <= low + Near)
-                                continue;
-                            double near = across ? (up ? body.Left : -body.Right) : (up ? body.Bottom : -body.Top);
-                            double far = across ? (up ? body.Right : -body.Left) : (up ? body.Top : -body.Bottom);
-                            if (here < far - Near && near + Near < stop)
-                                stop = near + Near;
+                            double near = up ? piece.Lo : -piece.Hi, far = up ? piece.Hi : -piece.Lo;
+                            if (near - Apart + Near < stop && here < far + Apart - Near && !Owns(own, piece.Net))
+                                stop = near - Apart + Near;
                         }
-                }
+
+            var cornersOn = across ? _cornersAcross : _cornersUpright;
+            var pinsOn = across ? _pinsAcross : _pinsUpright;
+            for (long line = Key(at - Near); line <= Key(at + Near); line++)
+            {
+                if (cornersOn.TryGetValue(line, out var corners))
+                    for (int i = up ? corners.From(here - Near) : corners.To(-here + Near);
+                        up ? i <= corners.To(stop + Near) : i >= corners.From(-stop - Near); i += (int)way)
+                        if (corners.At(i) is List<(Point At, int Net)> there)
+                            foreach ((Point At, int Net) corner in there)
+                                if (InTheWay(corner.At) && !Owns(own, corner.Net))
+                                    stop = way * (across ? corner.At.X : corner.At.Y) - Near;
+                if (pinsOn.TryGetValue(line, out var pins))
+                    for (int i = up ? pins.From(here - Near) : pins.To(-here + Near);
+                        up ? i <= pins.To(stop + Near) : i >= pins.From(-stop - Near); i += (int)way)
+                        if (pins.At(i) is List<Point> there)
+                            foreach (Point pin in there)
+                                if (InTheWay(pin) && !Same(pin, start) && !Same(pin, end))
+                                    stop = way * (across ? pin.X : pin.Y) - Near;
             }
+
+            var bodiesIn = across ? _bodiesAcross : _bodiesUpright;
+            for (int strip = StripOf(at - Near); strip <= StripOf(at + Near); strip++)
+                if (bodiesIn.TryGetValue(strip, out Strip bodies))
+                    stop = bodies.Reach(across, at, up, here, stop);
             return way * stop;
 
             bool InTheWay(Point p)
@@ -205,14 +225,20 @@ namespace BitSorter.Board
         /// <summary>Whether <paramref name="p"/> lies on a wire of a net not in <paramref name="own"/>.</summary>
         private bool OnAnotherWire(Point p, ICollection<int> own)
         {
-            if (_across.TryGetValue(Key(p.Y), out var across))
-                foreach ((double Lo, double Hi, int Net) piece in across)
-                    if (!Owns(own, piece.Net) && p.X > piece.Lo - Near && p.X < piece.Hi + Near)
-                        return true;
-            if (_upright.TryGetValue(Key(p.X), out var upright))
-                foreach ((double Lo, double Hi, int Net) piece in upright)
-                    if (!Owns(own, piece.Net) && p.Y > piece.Lo - Near && p.Y < piece.Hi + Near)
-                        return true;
+            if (_across.TryGetValue(Key(p.Y), out var across) && OnOne(across, p.X, own))
+                return true;
+            if (_upright.TryGetValue(Key(p.X), out var upright) && OnOne(upright, p.Y, own))
+                return true;
+            return false;
+        }
+
+        private static bool OnOne(Row<(double Lo, double Hi, int Net)> pieces, double along, ICollection<int> own)
+        {
+            for (int i = pieces.From(along - Near), last = pieces.To(along + Near); i <= last; i++)
+                if (pieces.At(i) is List<(double Lo, double Hi, int Net)> there)
+                    foreach ((double Lo, double Hi, int Net) piece in there)
+                        if (along > piece.Lo - Near && along < piece.Hi + Near && !Owns(own, piece.Net))
+                            return true;
             return false;
         }
 
@@ -232,27 +258,155 @@ namespace BitSorter.Board
 
         private static bool Same(Point a, Point b) => Math.Abs(a.X - b.X) < Near && Math.Abs(a.Y - b.Y) < Near;
 
-        private static List<(double, double, int)> Line(Dictionary<long, List<(double, double, int)>> lines, double at)
-        {
-            long key = Key(at);
-            if (!lines.TryGetValue(key, out var pieces))
-                lines[key] = pieces = new List<(double, double, int)>();
-            return pieces;
-        }
+        private static void Lay(Dictionary<long, Row<(double Lo, double Hi, int Net)>> lines, double at, double lo, double hi, int net) =>
+            Of(lines, Key(at)).Add(lo, hi, (lo, hi, net));
 
         /// <summary>A line's key: its height or column to a thousandth of a cell, finer than any grid a wire runs on.</summary>
         private static long Key(double at) => (long)Math.Round(at * 1000);
 
-        private static int SquareOf(double at) => (int)Math.Floor(at / Square);
+        private static int StripOf(double at) => (int)Math.Floor(at / Across);
 
-        private static long SquareKey(int x, int y) => (long)x << 32 | (uint)y;
-
-        private static List<T> In<T>(Dictionary<long, List<T>> squares, int x, int y)
+        private static Row<T> Of<T>(Dictionary<long, Row<T>> rows, long line)
         {
-            long key = SquareKey(x, y);
-            if (!squares.TryGetValue(key, out List<T> there))
-                squares[key] = there = new List<T>();
+            if (!rows.TryGetValue(line, out Row<T> there))
+                rows[line] = there = new Row<T>();
             return there;
+        }
+
+        private static Strip Of(Dictionary<int, Strip> strips, int strip)
+        {
+            if (!strips.TryGetValue(strip, out Strip there))
+                strips[strip] = there = new Strip();
+            return there;
+        }
+
+        /// <summary>
+        /// What lies on one height or column, kept by the stretch of it, <see cref="Stretch"/> cells long: a thing in every
+        /// stretch it reaches into, so a piece asks only the stretches it runs through. In a drawing of a wide bus thousands of
+        /// wires turn at one column.
+        /// </summary>
+        private sealed class Row<T>
+        {
+            private const double Stretch = 32;
+
+            private readonly Dictionary<int, List<T>> _stretches = new Dictionary<int, List<T>>();
+            private int _first = int.MaxValue, _last = int.MinValue;
+
+            public void Add(double lo, double hi, T thing)
+            {
+                int first = Of(lo), last = Of(hi);
+                for (int i = first; i <= last; i++)
+                {
+                    if (!_stretches.TryGetValue(i, out List<T> there))
+                        _stretches[i] = there = new List<T>();
+                    there.Add(thing);
+                }
+                _first = Math.Min(_first, first);
+                _last = Math.Max(_last, last);
+            }
+
+            /// <summary>The first stretch with anything in it that <paramref name="along"/>, or anything after it, can be in.</summary>
+            public int From(double along) => Math.Max(_first, Of(along));
+
+            /// <summary>The last, that it or anything before it can be in.</summary>
+            public int To(double along) => Math.Min(_last, Of(along));
+
+            /// <summary>What is in a stretch; null for nothing.</summary>
+            public List<T> At(int stretch) => _stretches.TryGetValue(stretch, out List<T> there) ? there : null;
+
+            private static int Of(double along) => (int)Math.Floor(along / Stretch);
+        }
+
+        /// <summary>
+        /// The bodies in one strip of the board <see cref="Across"/> cells across, in order of where each begins along it, and
+        /// how far any up to each one reaches: put in order when first asked, since every part is added before a route is tried.
+        /// </summary>
+        private sealed class Strip
+        {
+            private readonly List<(double From, double To, PartOutline Body)> _bodies = new List<(double, double, PartOutline)>();
+            private readonly List<double> _reach = new List<double>();
+
+            public void Add(double from, double to, PartOutline body)
+            {
+                _bodies.Add((from, to, body));
+                _reach.Clear();
+            }
+
+            /// <summary>Whether the piece from <paramref name="a"/> to <paramref name="b"/>, from <paramref name="lo"/> to <paramref name="hi"/> along the strip, goes through one.</summary>
+            public bool Through(Point a, Point b, double lo, double hi)
+            {
+                Sort();
+                // Back from the last that begins before the piece ends, until none before reaches it.
+                for (int i = Before(hi) - 1; i >= 0 && _reach[i] > lo; i--)
+                    if (WireObstacles.Through(_bodies[i].Body, a, b))
+                        return true;
+                return false;
+            }
+
+            /// <summary>
+            /// <paramref name="stop"/>, or where the first body in the way of a piece at <paramref name="at"/> stops it sooner:
+            /// <paramref name="here"/> and it signed the way the piece runs, as <see cref="WireObstacles.Reach"/> has them.
+            /// </summary>
+            public double Reach(bool across, double at, bool up, double here, double stop)
+            {
+                Sort();
+                if (up)
+                {
+                    for (int i = PastReach(here); i < _bodies.Count && _bodies[i].From + Near < stop; i++)
+                        if (InTheWay(_bodies[i].Body) && here < _bodies[i].To - Near)
+                            stop = _bodies[i].From + Near;
+                }
+                else
+                {
+                    for (int i = Before(-here) - 1; i >= 0 && -_reach[i] + Near < stop; i--)
+                        if (InTheWay(_bodies[i].Body) && here < -_bodies[i].From - Near && -_bodies[i].To + Near < stop)
+                            stop = -_bodies[i].To + Near;
+                }
+                return stop;
+
+                bool InTheWay(PartOutline body) =>
+                    at < (across ? body.Top : body.Right) - Near && at > (across ? body.Bottom : body.Left) + Near;
+            }
+
+            private void Sort()
+            {
+                if (_reach.Count > 0)
+                    return;
+                _bodies.Sort((p, q) => p.From.CompareTo(q.From));
+                double furthest = double.NegativeInfinity;
+                foreach ((double From, double To, PartOutline Body) body in _bodies)
+                    _reach.Add(furthest = Math.Max(furthest, body.To));
+            }
+
+            /// <summary>How many begin before <paramref name="along"/>.</summary>
+            private int Before(double along)
+            {
+                int low = 0, high = _bodies.Count;
+                while (low < high)
+                {
+                    int middle = (low + high) / 2;
+                    if (_bodies[middle].From < along)
+                        low = middle + 1;
+                    else
+                        high = middle;
+                }
+                return low;
+            }
+
+            /// <summary>The first that reaches past <paramref name="along"/>, or has one before it that does.</summary>
+            private int PastReach(double along)
+            {
+                int low = 0, high = _reach.Count;
+                while (low < high)
+                {
+                    int middle = (low + high) / 2;
+                    if (_reach[middle] <= along)
+                        low = middle + 1;
+                    else
+                        high = middle;
+                }
+                return low;
+            }
         }
     }
 }

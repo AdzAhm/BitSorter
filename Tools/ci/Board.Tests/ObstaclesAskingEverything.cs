@@ -5,7 +5,7 @@ namespace BitSorter.Board.Tests
 {
     /// <summary>
     /// <see cref="WireObstacles"/> as it was before Part 15g-7, asking every corner, pin and body for every piece of a route:
-    /// kept here as the answer the index of squares must give (<see cref="WireObstaclesTests"/>). Not to be changed but
+    /// kept here as the answer the index must give (<see cref="WireObstaclesTests"/>). Not to be changed but
     /// with the rules it holds the real one to.
     /// </summary>
     internal sealed class ObstaclesAskingEverything
