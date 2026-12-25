@@ -103,7 +103,7 @@ namespace BitSorter.View
             column.style.flexShrink = 0f;
             scroll.Add(column);
 
-            Label name = ShellTheme.Label("name", AppName, UiType.Title, palette.Accent, TextAnchor.MiddleCenter, bold: true);
+            VisualElement name = BrandView.Heading("name", 52f, palette.Text);
             column.Add(name);
             Label tagline = ShellTheme.Label("tagline", AboutTagline, UiType.Lead, palette.Text, TextAnchor.MiddleCenter);
             tagline.style.marginTop = 4f;

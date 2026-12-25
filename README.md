@@ -1,3 +1,5 @@
+<img src="App/page/icon.svg" width="96" height="96" alt="">
+
 # BitSorter
 
 [![Tests](https://github.com/AdzAhm/BitSorter/actions/workflows/tests.yml/badge.svg)](https://github.com/AdzAhm/BitSorter/actions/workflows/tests.yml)

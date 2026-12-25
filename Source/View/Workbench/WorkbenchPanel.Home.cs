@@ -420,7 +420,7 @@ namespace BitSorter.View
             _home.style.paddingTop = 64f;
             _home.style.display = DisplayStyle.None;
 
-            Label name = ShellTheme.Label("name", AppName, UiType.Display, palette.Accent, TextAnchor.MiddleCenter, bold: true);
+            VisualElement name = BrandView.Heading("name", 76f, palette.Text);
             _home.Add(name);
             Label tagline = ShellTheme.Label("tagline", Tagline, UiType.Lead, palette.TextDim, TextAnchor.MiddleCenter);
             tagline.style.marginTop = 6f;
