@@ -51,4 +51,4 @@ one however slow the frames between its two presses.
   place of the circuit's description in the header; the dock's tabs stand closer and the dock is a little shorter; a fitted circuit
   keeps clear of TIDY and CODE; a hint takes less room; and the keyboard map scrolls. A window of 1080 units is as it was.
 - The browser keeps F5, F11, F12, Ctrl+R, T, W, N and L, and Ctrl with +, - or 0.
-- Nothing is ever reported: the DATA switch in Settings is off and stays off.
+- Nothing is ever reported, and Settings has no switch for it.

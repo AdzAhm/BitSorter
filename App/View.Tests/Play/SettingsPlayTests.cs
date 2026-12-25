@@ -41,7 +41,6 @@ namespace BitSorter.PlayMode.Tests
         public void OneTimeSetup()
         {
             SaveGuard.Redirect();
-            GameAnalytics.SetReporting(false);
         }
 
         [OneTimeTearDown]
@@ -407,7 +406,7 @@ namespace BitSorter.PlayMode.Tests
 
             Rect credits = ScreenRect(OnScreen(SettingsPanel.CreditsButton));
 
-            foreach (string name in new[] { SettingsPanel.CounterButton, SettingsPanel.DataButton, SettingsPanel.ResetButton })
+            foreach (string name in new[] { SettingsPanel.CounterButton, SettingsPanel.ResetButton })
                 Assert.LessOrEqual(credits.yMax, ScreenRect(OnScreen(name)).yMin, $"CREDITS is not below {name}");
         }
 

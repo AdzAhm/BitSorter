@@ -43,7 +43,7 @@ an exercise or a sample -- and with nothing, on the workbench's start page. HOME
 FILE, EXERCISES, HELP and SETTINGS head the workbench, and there is no BACK:
 Escape closes what is on top and nothing more. **An exercise is a document kept
 under its id**, the 4.x level's name for the thirty, and a solve marks that name
-complete -- the name analytics reports it under too.
+complete.
 
 ## Architecture rule (do not break this)
 - Source/SystemVerilog/, Sim/, Board/ and ViewModel/ = the four pure
@@ -983,8 +983,8 @@ stretch that way.
 `Docs/architecture-5.md`: building them in order is not building ahead. Do not
 build ahead of me otherwise.
 
-**Settings is the frame-rate counter, the look, reduced motion and the shortcut keys, the data
-switch, starting over, and the credits** (`SettingsPanel`), reached from the
+**Settings is the frame-rate counter, the look, reduced motion and the shortcut keys,
+starting over, and the credits** (`SettingsPanel`), reached from the
 workbench's SETTINGS; BACK goes back to what it was opened over, and a change of
 look reloads the game and puts Settings back over the same (`OpenAgain`). Until
 Part 16a THE 4.x GAME stood beside CREDITS.
@@ -1008,8 +1008,8 @@ travels its wire, because where it has got to is what the workbench shows. Read
 where it is drawn, so it needs no reload.
 
 **Its sections are two columns, and fit a 1080 screen** (Part 15h): DISPLAY
-and STYLE on the left (AUDIO headed it until Part 16b); PRIVACY, PROGRESS and
-ABOUT on the right. One column ran past the foot, and CREDITS, last, was found
+and STYLE on the left (AUDIO headed it until Part 16b); PROGRESS and
+ABOUT on the right (PRIVACY headed it until 2026-12-25). One column ran past the foot, and CREDITS, last, was found
 only by scrolling (Ahmad, 2026-10-28);
 `EverySetting_FitsA1080Screen_WithNothingToScroll` holds it.
 
@@ -1070,7 +1070,7 @@ question before the screen.
 Ahmad's choice, 2026-10-28; it emptied the whole save). It forgets every solved
 mark, every answer kept under an exercise's id, the bests, the milestones and
 every hint seen (`ProgressStore.ForgetTheExercises`); MY CIRCUIT and every named
-circuit stay, and Settings says which is which. Data and display settings live in
+circuit stay, and Settings says which is which. Display settings live in
 `PlayerPrefs`, a file beside the save and not in it, and stay as they were.
 
 **A forgotten exercise is not a new student.** The workbench does not read the
@@ -1082,8 +1082,8 @@ to keep (the 15g-2 review).
 
 **BitSorter sends no data anywhere.** 5.1 reported two events through Unity Analytics, `levelStarted` and `levelSolved`, each
 with an exercise's id, to learn which exercise people stop at, on by default with a switch to turn it off. That went with
-Unity and nothing took its place (`App/View/NoReports.cs`); the DATA switch is still in Settings, off, and does nothing until
-Ahmad says whether it goes or reporting comes back. The README's "What it collects" section is the canonical statement of
+Unity and nothing took its place; the DATA switch, which did nothing from then on, left Settings with its PRIVACY section
+(Ahmad, 2026-12-25). The README's "What it collects" section is the canonical statement of
 this. **Sending anything, or a new event or parameter, is a change to what players were told is collected, so ask first.** If
 it does come back: never anything about the student's circuit, their bests or their progress file; each event once per
 exercise per session, since counting every open made the hardest exercises look like the ones people quit; and a failure to

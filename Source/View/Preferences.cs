@@ -10,10 +10,10 @@ namespace BitSorter.View
     /// <remarks>
     /// A seam over PlayerPrefs, for exactly the reason <see cref="ProgressStore.Redirected"/> is a
     /// seam over the save file, and arrived at the same way. Play Mode tests load the real scene,
-    /// so they reach the real settings -- and the fixtures that needed reporting off were reading
+    /// so they reach the real settings -- and fixtures that needed one another way were reading
     /// the value, overwriting it, and putting it back in OneTimeTearDown. That makes the player's
     /// own settings depend on a test run finishing cleanly, which is precisely the failure SaveGuard
-    /// exists to remove: an interrupted run left the developer's game capped to a frame rate and its analytics off,
+    /// exists to remove: an interrupted run left the developer's game capped to a frame rate and a switch off,
     /// with nothing on screen to say why.
     ///
     /// Redirecting removes the class instead of handling it. While <see cref="Redirected"/> is set,
@@ -31,9 +31,8 @@ namespace BitSorter.View
         /// Sends every read and write somewhere else. Null in the game.
         /// </summary>
         /// <remarks>
-        /// Must be set before anything reads a setting. <see cref="GameAnalytics"/> applies consent
-        /// from its AfterSceneLoad bootstrap, so a test has to redirect before it loads the scene -- the same requirement the save file's
-        /// redirect has, and for the same reason.
+        /// Must be set before anything reads a setting, so a test has to redirect before it loads the scene -- the same
+        /// requirement the save file's redirect has, and for the same reason.
         /// </remarks>
         public static Dictionary<string, int> Redirected { get; set; }
 
