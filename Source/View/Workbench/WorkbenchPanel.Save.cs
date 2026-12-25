@@ -29,6 +29,15 @@ namespace BitSorter.View
             "This save is from a newer BitSorter: what this one does not know of it is left out as it saves, so the save is " +
             "copied beside itself, as it is, first.";
 
+        /// <summary>What the chip says while the browser refuses to write the save, which the page tries again (BrowserSave.Trouble).</summary>
+        public const string BrowserRefusesTheSave =
+            "The browser could not save, so what you do now is held only in this window. Its storage may be full. " +
+            "FILE, EXPORT keeps a copy.";
+
+        /// <summary>What the chip says in a browser that keeps nothing for this page.</summary>
+        public const string BrowserKeepsNothing =
+            "This browser saves nothing here, so your circuits go when this page closes. FILE, EXPORT keeps a copy.";
+
         /// <summary>The question to reload, as the save is found held: after another window's save, or after a save not read.</summary>
         public const string ReloadQuestion =
             "Another BitSorter window saved since this one opened. Open what it saved? What was changed here since goes.";
@@ -50,9 +59,28 @@ namespace BitSorter.View
         /// <summary>The hold last said: each is said, and the question asked, once, as it is found.</summary>
         private SaveHold _heldSaid;
 
+        /// <summary>What the browser's storage last said was wrong; null for nothing.</summary>
+        private string _browserTrouble;
+
+        /// <summary>The browser's storage found refusing what is saved, said until it no longer does: called every frame.</summary>
+        private void WatchTheBrowser()
+        {
+            int trouble = BrowserSave.Trouble();
+            string words = trouble == 1 ? BrowserRefusesTheSave : trouble == 2 ? BrowserKeepsNothing : null;
+            if (words == _browserTrouble)
+                return;
+            string before = _browserTrouble;
+            _browserTrouble = words;
+            if (words != null || _notice == before)
+                Notice(words);
+            else
+                Redraw();   // the notice has gone since, and the chip alone still says it
+        }
+
         /// <summary>The save found held, said and the question to reload asked: called every frame.</summary>
         private void WatchTheSave()
         {
+            WatchTheBrowser();
             SaveHold held = Held();
             if (held == _heldSaid)
                 return;

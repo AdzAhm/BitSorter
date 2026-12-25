@@ -60,7 +60,7 @@ async function start() {
     code,
     codeText: () => window.BitSorterCode?.getText() ?? '',
     codeTake: (what) => (window.BitSorterCode?.[what]() ? 1 : 0),
-    hearSaves: files.hearSaves, savedElsewhere: files.savedElsewhere, keep: files.keep, tellSave: files.tellSave,
+    hearSaves: files.hearSaves, savedElsewhere: files.savedElsewhere, keep: files.keep, tellSave: files.tellSave, saveTrouble: files.saveTrouble,
     reload: () => location.reload(),
     download: files.download, pickFiles: files.pickFiles, takeFiles: files.takeFiles, filesWait: files.filesWait,
   });
@@ -164,7 +164,11 @@ function listen(app) {
     if (!e.repeat || field) app.KeyPressed(named(e.code), true, modifiers(e));
   }, true);
   addEventListener('keyup', (e) => app.KeyPressed(named(e.code), false, modifiers(e)), true);
-  addEventListener('blur', () => { held = 0; app.Lost(); });
+  const lost = () => { held = 0; app.Lost(); };
+  addEventListener('blur', lost);
+  // Closed or put behind another tab, the page may get no more frames: what waits to be saved is saved now.
+  addEventListener('pagehide', lost);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) lost(); });
 }
 
 canvas.addEventListener('webglcontextlost', () => location.reload());
