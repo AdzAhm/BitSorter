@@ -97,6 +97,26 @@ const tests = {
     await ready(p);
     check('and both are there the next time', await sees(p, 'LAB2') && (await bases()).includes('/idbfs'));
   },
+  // The page's own Content-Security-Policy: a picture, a request and a script from elsewhere, as an opened file might get it to ask for.
+  async 'nothing outside is reached'(p) {
+    const asked = [];
+    await p.context().route('http://elsewhere.test/**', (r) => { asked.push(r.request().url()); return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: '' }); });
+    const refused = await p.evaluate(async () => {
+      const said = [];
+      document.addEventListener('securitypolicyviolation', (e) => said.push(e.effectiveDirective));
+      const e = document.createElement('div');
+      e.style.cssText = 'position:absolute;width:9px;height:9px;background:url(http://elsewhere.test/picture)';
+      document.getElementById('shell').append(e);
+      await fetch('http://elsewhere.test/request').catch(() => {});
+      for (const how of [{ src: 'http://elsewhere.test/script.js' }, { textContent: 'window.ranAnyway = true' }]) document.head.append(Object.assign(document.createElement('script'), how));
+      await new Promise((r) => setTimeout(r, 500));
+      e.remove();
+      return { said: said.sort().join(' '), ran: !!window.ranAnyway };
+    });
+    check('nothing outside is asked for', asked.length === 0, asked.join(' '));
+    check('and the page\'s policy is what refused it', refused.said === 'connect-src img-src script-src-elem script-src-elem' && !refused.ran, JSON.stringify(refused));
+    p.wrong = p.wrong.filter((w) => !/Content Security Policy/.test(w));
+  },
   async 'a circuit is kept'(p) {
     // The card on the start page: the chip in the header says MY CIRCUIT too, and steps to the next sample.
     const card = (await words(p)).find((w) => w.text === 'MY CIRCUIT' && w.y > 200);
