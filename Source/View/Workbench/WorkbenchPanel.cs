@@ -1965,6 +1965,7 @@ namespace BitSorter.View
             _fileMenu.Close();
             _openMenu?.Close();
             _choiceMenu?.Close();
+            _programLoader?.Close();
             _circuitName?.Close();
             _helpMenu?.Close();
             _exerciseCard?.Close();

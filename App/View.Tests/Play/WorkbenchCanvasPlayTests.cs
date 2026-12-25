@@ -4389,6 +4389,93 @@ namespace BitSorter.PlayMode.Tests
             StringAssert.Contains("scpu_alu", workbench.InspectorSays, "then what the drawing says of it");
         }
 
+        // 5 in a0, doubled by a function called with jal and left in memory at 0x100.
+        private const string Doubling = "00500513\n00c000ef\n10a02023\n0000006f\n00a50533\n00008067\n";
+
+        /// <summary>
+        /// A student's own machine code (Ahmad, 2026-12-25): a processor's YOURS card opens the window on the example, LOAD AND RUN
+        /// runs what is put in it and the TRANSCRIPT says what it left; the save keeps it for all three processors.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AStudentsMachineCode_IsLoadedAndRun_AndKeptForEveryProcessor()
+        {
+            yield return TestScene.LoadSimulator();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            workbench.ShowHome();
+            yield return null;
+            yield return Click(WorkbenchPanel.ProcessorItem(SampleIndex("Single-cycle RISC-V"), "YOURS"));
+            yield return null;
+            yield return null;
+            ProgramLoader loader = workbench.ProgramLoader;
+            Assert.IsTrue(loader.IsOpen, "its card opens the window");
+            StringAssert.Contains("00b50633", loader.Text.value, "on the example");
+            Assert.AreEqual("SUM", workbench.Session.Choices.Single().Chosen, "nothing chosen until it is loaded");
+
+            loader.Text.value = Doubling;
+            Assert.AreEqual("6 instructions", loader.Status);
+            yield return Click(ProgramLoader.LoadButton);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(loader.IsOpen, "loaded, and closed");
+            Assert.AreEqual("YOURS", workbench.Session.Choices.Single().Chosen);
+            workbench.Pause();
+            workbench.Session.Finish();
+            yield return null;
+            Assert.IsTrue(workbench.Transcript.Lines.Any(l => l.Text.Contains("100 = 0000000a")), "10 at 0x100, said in the transcript");
+
+            workbench.ShowSample(SampleIndex("Pipelined RISC-V") + 1);
+            yield return null;
+            yield return null;
+            Assert.AreEqual("SUM", workbench.Session.Choices.Single().Chosen, "another processor stays on its own program");
+            workbench.Choose("PROGRAM", "YOURS");
+            yield return null;
+            Assert.IsTrue(loader.IsOpen);
+            StringAssert.StartsWith("00500513  // 000: addi a0, zero, 5\n00c000ef  // 004: jal ra, 010\n", loader.Text.value,
+                "and has the student's program ready, each word with what it says");
+
+            var saved = new ProgressStore(ProgressStore.DefaultPath);
+            saved.Load();
+            StringAssert.StartsWith("00500513  // 000: addi a0, zero, 5\n", saved.OwnProgram, "written to the save, for the next launch");
+            Assert.AreEqual("YOURS", saved.SamplePrograms("Single-cycle RISC-V")["PROGRAM"]);
+        }
+
+        /// <summary>
+        /// What is not machine code is refused with its line and changes nothing; a file picked goes into the window and never to an
+        /// import while it is up; CANCEL leaves the run as it was.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheProgramWindow_RefusesWhatIsNotMachineCode_AndTakesAFile()
+        {
+            yield return TestScene.LoadSimulator();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            workbench.ShowSample(SampleIndex("Multicycle RISC-V") + 1);
+            yield return null;
+            yield return null;
+            workbench.OpenProgramLoader();
+            yield return null;
+            ProgramLoader loader = workbench.ProgramLoader;
+            loader.Text.value = "00500513\naddi a0, a0, 1\n";
+            yield return Click(ProgramLoader.LoadButton);
+            yield return null;
+            Assert.IsTrue(loader.IsOpen, "it stays up");
+            StringAssert.StartsWith("Line 2: ", loader.Status);
+            Assert.AreEqual("SUM", workbench.Session.Choices.Single().Chosen);
+
+            loader.Picked(new[] { new SourceFile("double.hex", Doubling) });
+            yield return null;
+            Assert.AreEqual(Doubling, loader.Text.value, "the file is in the window");
+            Assert.AreEqual("6 instructions", loader.Status);
+            loader.Picked(new[] { new SourceFile("a.out", "\u007fELF\0") });
+            StringAssert.StartsWith("a.out is not text", loader.Status);
+            Assert.AreEqual(Doubling, loader.Text.value, "and what was there stays");
+
+            yield return Click(ProgramLoader.CancelButton);
+            yield return null;
+            Assert.IsFalse(loader.IsOpen);
+            Assert.AreEqual("SUM", workbench.Session.Choices.Single().Chosen);
+            Assert.IsFalse(workbench.Session.Undo(), "nothing to take back");
+        }
+
         private static int SampleIndex(string name)
         {
             for (int i = 0; i < WorkbenchSamples.All.Count; i++)
