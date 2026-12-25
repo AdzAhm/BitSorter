@@ -9,6 +9,8 @@ function ask(kind, run) {
     const t = base.transaction(STORE, kind), r = run(t.objectStore(STORE));
     t.oncomplete = () => yes(r.result);
     t.onerror = t.onabort = () => no(t.error);
+    // Left to commit itself it is dropped if the page goes first, and with it an edit made just before a tab is closed.
+    if (kind === 'readwrite') t.commit?.();
   });
 }
 
@@ -37,12 +39,15 @@ export async function read() {
   }
 }
 
-// Writes go one after another. One the browser refuses -- its storage full, say -- is held here, said by the view (saveTrouble), and
-// tried again every few seconds until it is written or a later write of the same file is.
+// Each write is handed over at once, since the page may be going, and the browser makes them in that order. One it refuses -- its
+// storage full, say -- is held here, said by the view (saveTrouble), and tried again every few seconds until it is written or a later
+// write of the same file is.
 const SAVE = 'progress.json', AGAIN = 5000, refused = new Map();
 let last = Promise.resolve(), waiting = 0;
 export function keep(name, text) {
-  if (base) last = last.then(() => write(name, text));
+  if (!base) return;
+  if (refused.has(name)) refused.set(name, text); // what is tried again is the newest
+  last = Promise.all([last, write(name, text)]);
 }
 async function write(name, text) {
   try {
@@ -57,9 +62,9 @@ async function write(name, text) {
 async function again() {
   // The database itself may be what went, its site's data cleared, so it is opened afresh.
   try { const fresh = await open(); base.close(); base = fresh; } catch { /* the writes say so again */ }
-  for (const [name, text] of [...refused]) {
+  for (const name of [...refused.keys()]) {
     if (name === SAVE && save.elsewhere) refused.delete(name); // another tab's is newer, and never written over
-    else await write(name, text);
+    else if (refused.has(name)) await write(name, refused.get(name));
   }
   tell();
 }
