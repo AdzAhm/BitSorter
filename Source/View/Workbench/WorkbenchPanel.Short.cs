@@ -44,8 +44,8 @@ namespace BitSorter.View
 
         private const float ShortTabGap = 2f, ShortToolsLeft = 630f;
 
-        /// <summary>What a fitted circuit leaves at its window's top in a short window: the strip TIDY and CODE stand in.</summary>
-        private float FitClear => ShellLayout.IsShort(Window) ? 36f : 0f;
+        /// <summary>What a fitted circuit leaves at its window's top: the strip TIDY and CODE stand in.</summary>
+        private const float FitClear = 36f;
 
         /// <summary>
         /// The fit made over the strip as a hint or the tutorial comes up, and as before once it is down -- but never under a
