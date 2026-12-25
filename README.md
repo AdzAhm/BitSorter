@@ -12,30 +12,26 @@ back out again. It runs in a browser and as a download.
 
 https://github.com/user-attachments/assets/6a1562a4-2837-4ba8-ade4-51901979df2e
 
-Version 5.1.0.
+Version 6.0.0.
 
-**New in 5.1:** every circuit has a CODE switch, so a drawing can be edited as code and
-a new circuit written from scratch; code is coloured and folds, on Windows as in the
-browser; a bus's value reads on the waves without zooming in, whole in a tip where the
-pointer is; rows move by dragging their names; the RISC-V processors open on the signals
-that show them working; import from any folder on Windows; QUIT; and a Windows build a
-fifth smaller that spares the graphics card while nothing moves.
-[The release notes](https://github.com/AdzAhm/BitSorter/releases/tag/v5.1.0) have the lot.
+**New in 6.0:** the same simulator, with no Unity in it. A five-stage processor has a
+PIPELINE tab, each instruction a row and each cycle a column; a laptop's window has more
+room for the circuit and larger words; and circuits and progress kept in the browser by 5.1
+are brought over the first time it opens.
 
 ## Where to run it
 
 | Version | Where |
 | --- | --- |
-| **BitSorter 5.1, in a browser** | [GitHub Pages](https://adzahm.github.io/BitSorter/). Nothing to install, no account. |
+| **BitSorter 6.0, in a browser** | [GitHub Pages](https://adzahm.github.io/BitSorter/). Nothing to install, no account. |
 | **BitSorter 5.1, on Windows** | [The latest release](https://github.com/AdzAhm/BitSorter/releases/latest), a zip. Faster than the browser, and for bigger designs. |
 
 **Want to help?** Bug reports, exercise ideas and code are all welcome.
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to open an issue, fork the project
 and send a pull request.
 
-What is in this repository now comes after 5.1: the same simulator with no Unity in it, in a
-browser or as a download. It has not been released yet. 5.1's own source, Unity's project
-included, is the `v5.1.0` tag, and what the two links above run is that version.
+The download is still 5.1, the last version made with Unity; its source is the `v5.1.0` tag.
+6.0's own download can be built from this repository and has not been released yet.
 
 ---
 

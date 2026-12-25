@@ -3397,6 +3397,9 @@ the slower of the two, and it was made more than once an edit.
   cells wide tries thousands of columns and heights, and each was two lists of points. Each try is kept as what makes it
   and what it sorts by; sorted as before -- the same keys from the same tries in the same order, through the same unstable
   sort -- it picks the same route, and its points are made again only for those asked whether they are clear.
+- **And only where it could be clear** (2026-12-24, `WireObstacles.Reach`): a route runs along its two pins' lines to where it
+  turns, so nothing past the first thing in its way on either is tried. The route is the one trying everything found, to the bit
+  (`RouteSearchTests`); a drawing of 4,004 parts routes in 0.8 s where it took 13.7.
 - **Every route is as it was**: a dump of every wire's points and every junction, over every sample, adders of 4, 16 and
   64 bits, every exercise's solution and the oracle's designs -- fifty drawn modules -- is the same to the character before
   and after, and the reference shots to the pixel.

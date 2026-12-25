@@ -507,6 +507,61 @@ namespace BitSorter.EditMode.Tests
             }
         }
 
+        /// <summary>An adder and subtractor of <paramref name="bits"/> bits, a gate at a time, with nothing giving its inputs a value.</summary>
+        private static WorkbenchModel Undriven(int bits)
+        {
+            var ports = new System.Text.StringBuilder("module big(input logic sub, output logic co");
+            var body = new System.Text.StringBuilder("  buf #1 b0(c0, sub);\n");
+            for (int i = 0; i < bits; i++)
+            {
+                ports.Append($", input logic a{i}, b{i}, output logic s{i}");
+                body.Append($"  xor #1 u{i}(n{i}, b{i}, sub);\n  xor #1 v{i}(p{i}, a{i}, n{i});\n  and #1 w{i}(g{i}, a{i}, n{i});\n")
+                    .Append($"  and #1 x{i}(t{i}, p{i}, c{i});\n  or #1 y{i}(c{i + 1}, g{i}, t{i});\n  xor #1 z{i}(s{i}, p{i}, c{i});\n");
+            }
+
+            var code = ports.Append(");\n");
+            for (int i = 0; i < bits; i++)
+                code.Append($"  logic n{i}, p{i}, g{i}, t{i}, c{i};\n");
+            code.Append($"  logic c{bits};\n").Append(body).Append($"  buf #1 b1(co, c{bits});\nendmodule\n");
+            ProjectImport import = ProjectImporter.Import(new[] { new SourceFile("big.sv", code.ToString()) });
+            Assert.IsNotNull(import.Project, string.Join("\n", import.Notes.Select(n => n.ToString())));
+            return new WorkbenchSession(import.Project, () => 0.0).Run.Model;
+        }
+
+        /// <summary>
+        /// A big circuit with nothing driving it is still, and costs what a still one does: every wire of it is drawn, however
+        /// long the net it is on, and once drawn is not drawn again. A net too long for the mesh was left out, and its colour
+        /// with it, so it was taken for changed on every frame: 3 seconds each at 4,000 parts, with the wires missing
+        /// (2026-12-24, on Ahmad's machine).
+        /// </summary>
+        [Test]
+        public void ABigCircuitWithNothingDrivingIt_IsDrawnWhole_AndThenLeftAlone()
+        {
+            var clock = Stopwatch.StartNew();
+            WorkbenchModel big = Undriven(170);
+            double made = clock.Elapsed.TotalMilliseconds;
+            (WorkbenchModel model, WorkbenchLayers layers, GameObject canvas) = Bench(big);
+            try
+            {
+                Show(model, layers, 5, all: true);
+                double first = clock.Elapsed.TotalMilliseconds - made;
+                List<WorkbenchGraphic> wires = layers.All.Where(g => g.Draws == WorkbenchGraphic.Layer.Wires).ToList();
+                Dictionary<WorkbenchGraphic, int> before = wires.ToDictionary(g => g, g => g.Rebuilds);
+                clock.Restart();
+                Show(model, layers, 6);
+                TestContext.WriteLine($"[WorkbenchPerformance] {model.Layout.Parts.Count} parts undriven: made in {made:0} ms, drawn in {first:0}, a still frame {clock.Elapsed.TotalMilliseconds:0.0} ms, "
+                    + $"wires {wires.Sum(g => (long)g.VertexCount)} vertices, the largest chunk {layers.MostVertices}");
+
+                Assert.IsEmpty(wires.Where(g => g.LeftOut).Select(g => g.From), "wires left out of the drawing");
+                Assert.Less(wires.Sum(g => (long)g.VertexCount), 1_000_000, "what the wires are drawn with");
+                Assert.IsEmpty(wires.Where(g => g.Rebuilds != before[g]).Select(g => g.From), "wires drawn again though nothing changed");
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvas);
+            }
+        }
+
         /// <summary>A canvas of its own, and a rect on it to build under.</summary>
         private static GameObject OwnCanvas(out RectTransform under)
         {

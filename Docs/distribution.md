@@ -4,19 +4,18 @@ How to publish BitSorter, and what each place needs from you.
 
 ## Where each version lives
 
-The current version is **5.1.0**, the SystemVerilog simulator. Its one source is
+The current version is **6.0.0**, the SystemVerilog simulator. Its one source is
 `BitSorterVersion` in `App/Carried.props`: the start page's version line and the credits read
 it, and a test holds the README and this file to it.
 
 | Version | Where |
 |---|---|
-| 5.1.0, in a browser | GitHub Pages, <https://adzahm.github.io/BitSorter/>, built with Unity |
-| 5.1.0, on Windows | A zip attached to its GitHub release, built with Unity |
+| 6.0.0, in a browser | GitHub Pages, <https://adzahm.github.io/BitSorter/>, from 2026-12-25 |
+| 5.1.0, on Windows | A zip attached to its GitHub release, built with Unity. 6.0.0 has no released download yet |
 | 4.0.0, the puzzle game | Unity Play, as it was released. It is not republished; its source is the `v4.0.0` tag |
 
-**What this repository builds has not been published.** It is the same simulator without Unity,
-and replaces both 5.1.0 builds when Ahmad says so. How the Unity builds were made, measured and
-published is this file at the `v5.1.0` tag.
+How the Unity builds were made, measured and published is this file at the `v5.1.0` tag. 5.1.0's site
+is kept as the branch `gh-pages-5.1.0`: to put it back, push that branch over `gh-pages`.
 
 | Command | Output |
 |---|---|

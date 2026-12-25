@@ -23,6 +23,7 @@ namespace UnityEngine
         public void Clear() { PointCount = TriangleCount = 0; Textured = false; }
         public void SetVertices(Vector3[] from, int start, int count) { Points = from; PointCount = count; }
         public void SetColors(Color32[] from, int start, int count) => Colours = from;
+        public void SetUVs(int channel, Vector2[] from, int start, int count) { Corners = from; Textured = true; }
         public void SetIndices(int[] from, int start, int count, MeshTopology kind, int part, bool calculateBounds = true) { Triangles = from; TriangleCount = count; }
     }
 

@@ -439,38 +439,112 @@ namespace BitSorter.Board
             Point e = fb == null ? b : Add(b, PartGeometry.Step(fb.Value), Stub);
 
             // Each try is kept as what makes it -- across at a column, or up and down at a height -- and what it is sorted by,
-            // and its points are made again only for the tries asked whether they are clear: a wire across a drawing hundreds
-            // of cells wide has thousands, and a list of points apiece made routing a 1,000-part drawing take half a second
-            // (Part 15g). Sorted as before, by the same keys from the same tries in the same order, it picks the same route.
+            // and its points are made again only for the tries asked whether they are clear (Part 15g). And only the tries that
+            // can be clear are made at all: a route that turns at a column runs to it along its first pin's height and on from
+            // it along its last pin's, so a column past the first thing in the way on either is no route (WireObstacles.Reach).
+            // A wire across a drawing of four thousand parts tried some eight thousand, and nearly half found none clear.
             var raw = new List<Point>(6);
             var tidy = new List<Point>(6);
             var tries = new List<(bool Across, double At, int Corners, double Length, double Off)>();
+            Gather(true, true);
+            Gather(false, true);
 
-            // Across, up or down at a column, and across again.
-            double middle = Snap((s.X + e.X) / 2);
-            for (double m = Snap(Math.Min(s.X, e.X) - SearchReach); m <= Math.Max(s.X, e.X) + SearchReach + 1e-9; m += 0.25)
-                Try(true, m, Math.Abs(m - middle));
+            // The least in order that is clear, and any as good, one either side of the middle: found without sorting them all,
+            // since one worse than a clear one already found need not be asked.
+            var best = new List<(bool Across, double At, int Corners, double Length, double Off)>();
+            foreach ((bool Across, double At, int Corners, double Length, double Off) tried in tries)
+            {
+                int order = best.Count == 0 ? -1 : InOrder(tried, best[0]);
+                if (order > 0)
+                    continue;
+                Made(tried.Across, tried.At);
+                if (!around.Clear(tidy, own))
+                    continue;
+                if (order < 0)
+                    best.Clear();
+                best.Add(tried);
+            }
+            if (best.Count == 0)
+                return route;
 
-            // Up or down, across at a height, and up or down again.
-            middle = Snap((s.Y + e.Y) / 2);
-            for (double m = Snap(Math.Min(s.Y, e.Y) - SearchReach); m <= Math.Max(s.Y, e.Y) + SearchReach + 1e-9; m += 0.25)
-                Try(false, m, Math.Abs(m - middle));
+            // Of several as good, the one that sorting every try puts first, as when every try was made: List.Sort leaves equals
+            // in no order of theirs, but always in the same one, and a circuit is drawn as it always was.
+            if (best.Count > 1)
+            {
+                tries.Clear();
+                Gather(true, false);
+                Gather(false, false);
+                tries.Sort(InOrder);
+                foreach ((bool Across, double At, int Corners, double Length, double Off) tried in tries)
+                    if (best.Contains(tried))
+                    {
+                        best[0] = tried;
+                        break;
+                    }
+            }
+            Made(best[0].Across, best[0].At);
+            return new List<Point>(tidy);
 
-            tries.Sort((p, q) =>
+            // Across, up or down at a column, and across again; or up or down, across at a height, and up or down again -- at
+            // every quarter of a cell, or only those that could be clear.
+            void Gather(bool across, bool only)
+            {
+                double p = across ? s.X : s.Y, q = across ? e.X : e.Y;
+                double middle = Snap((p + q) / 2), from = Snap(Math.Min(p, q) - SearchReach), to = Math.Max(p, q) + SearchReach + 1e-9;
+                if (only)
+                {
+                    double beside = Math.Abs(across ? s.Y - e.Y : s.X - e.X);
+                    if (beside == 0)
+                        from = to = middle; // Every try is the one straight way, whichever column it is said to turn at.
+                    else if (beside > 1e-6)
+                    {
+                        (double low, double high) = Within(across, a, s, fa, from, to);
+                        (double low2, double high2) = Within(across, b, e, fb, from, to);
+                        low = Math.Max(low, low2);
+                        high = Math.Min(high, high2);
+                        if (low > from)
+                            from += Math.Ceiling((low - from) * 4) / 4;
+                        to = Math.Min(to, high);
+                    }
+                }
+                double side = across ? s.Y : s.X, other = across ? e.Y : e.X, least = Math.Min(side, other), most = Math.Max(side, other);
+                for (double m = from; m <= to; m += 0.25)
+                {
+                    // The piece at m, from one end's line to the other's, along another net's wire: no route, and not worth making.
+                    // Not asked on either end's own line, where the route may run on straight and have no such piece.
+                    if (only && most - least > 1e-6 && Math.Abs(m - p) > 1e-6 && Math.Abs(m - q) > 1e-6 && around.RunsAlongAnother(!across, m, least, most, own))
+                        continue;
+                    Try(across, m, Math.Abs(m - middle));
+                }
+            }
+
+            // The columns (or heights) between which a route may turn, by its end at pin, whose stub ends at stub.
+            (double Low, double High) Within(bool across, Point pin, Point stub, Facing? facing, double low, double high)
+            {
+                const double hair = 1e-6;
+                double at = across ? stub.X : stub.Y;
+                // A tap leaves up or down: across it only straight on.
+                if (facing == null && across)
+                    return (at - hair, at + hair);
+                Point step = facing == null ? default : PartGeometry.Step(facing.Value);
+                double along = across ? step.X : step.Y;
+                bool forward = along >= 0, back = along <= 0;
+                // Out of a pin that faces along the piece, the piece starts at the pin and runs that way alone.
+                Point from = along != 0 ? pin : stub;
+                double start = across ? from.X : from.Y;
+                high = forward ? Math.Max(start, around.Reach(from, across, true, Math.Max(start, high), own, a, b)) + hair : start + hair;
+                low = back ? Math.Min(start, around.Reach(from, across, false, Math.Min(start, low), own, a, b)) - hair : start - hair;
+                return (low, high);
+            }
+
+            static int InOrder((bool Across, double At, int Corners, double Length, double Off) p, (bool Across, double At, int Corners, double Length, double Off) q)
             {
                 int byCorners = p.Corners.CompareTo(q.Corners);
                 if (byCorners != 0)
                     return byCorners;
                 int byLength = p.Length.CompareTo(q.Length);
                 return byLength != 0 ? byLength : p.Off.CompareTo(q.Off);
-            });
-            foreach ((bool Across, double At, int Corners, double Length, double Off) tried in tries)
-            {
-                Made(tried.Across, tried.At);
-                if (around.Clear(tidy, own))
-                    return new List<Point>(tidy);
             }
-            return route;
 
             // The try at <paramref name="at"/>, tidied, into tidy.
             void Made(bool across, double at)

@@ -29,3 +29,16 @@ Debt: `CodeEditorView` and `FoldedView` still hold the code editor Unity's deskt
 DATA switch does nothing, and stays until Ahmad says; the README's pictures are 5.1's.
 Found by GitHub's run and fixed: the code's box stayed on the page when its scene was taken down with the code up. Run the interface's
 tests all in one go before a push, as the CI does: split four ways here, no part of them showed it.
+
+## Big designs (2026-12-24)
+A wire's dashes and bars are drawn by the page's shader from where they are along the wire, not as shapes of their own, and a net that
+does not fit a mesh is no longer left out and drawn again every frame. A wire's way is looked for only as far as it can run clear
+(`WireObstacles.Reach`), and takes the same route as before to the last bit: held by `RouteSearchTests` on random boards, and compared
+once on 4,243 drawings. A 4,004-part drawing routes in 0.8 s where it took 13.7 on the same machine.
+Not done: threads (not needed now), keeping routes between edits (an edit of 4,004 parts is 1.1 s, most of it routing), and the faster
+graphics card (the page already asks for it; Windows decides, and a launch flag works only with a browser profile of its own).
+
+## 6.0.0 on the site (2026-12-25)
+Tried before it went up in Firefox 162 and in WebKitGTK 2.52.6, Safari's engine on Linux, beside Chromium: a sample played, the wheel's
+zoom, RUN TO, the code editor, SETTINGS, the pipelined processor, and the page loaded again. Safari itself, a phone and a touch screen
+have not been tried. The Unity site is kept as the branch `gh-pages-5.1.0`.

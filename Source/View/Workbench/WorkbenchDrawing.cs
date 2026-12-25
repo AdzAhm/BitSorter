@@ -133,7 +133,10 @@ namespace BitSorter.View
 
             foreach (Vector2[] wire in overlay.GhostWires)
                 if (wire.Length >= 2)
-                    painter.Dashed(new StageRoute(wire), SelectedWidth, palette.Accent, 5f, 4f);
+                {
+                    var after = new StageRoute(wire);
+                    painter.Dashes(after, 0f, after.Length, SelectedWidth, palette.Accent, 5f, 4f);
+                }
             foreach (Rect2 part in overlay.Ghosts)
                 Outlined(painter, part, palette.Accent, SelectedWidth);
             foreach ((Vector2 from, Vector2 to) in overlay.Guides)
@@ -278,7 +281,8 @@ namespace BitSorter.View
             Vector2 along = to - from;
             float length = along.magnitude;
             Vector2 unit = length > 1e-4f ? along / length : new Vector2(1f, 0f);
-            painter.Dashed(new StageRoute(new[] { from - unit * GuideOverrun, to + unit * GuideOverrun }), GuideWidth, colour, GuideDot, GuideGap);
+            var line = new StageRoute(new[] { from - unit * GuideOverrun, to + unit * GuideOverrun });
+            painter.Dashes(line, 0f, line.Length, GuideWidth, colour, GuideDot, GuideGap);
         }
 
         /// <summary>A handle's square on each of <paramref name="points"/>: ground inside, an accent edge.</summary>
@@ -404,8 +408,14 @@ namespace BitSorter.View
                     painter.Line(at + new Vector2(-5f, 8f), at + new Vector2(5f, -8f), 1.5f, palette.Muted);
                 }
 
+                // What does not fit is left out until something changes, never asked for again on every frame.
                 if (!painter.Fits(mark))
+                {
+                    for (; i < last; i++)
+                        drawn[i - from] = palette.Of(model.NetValue(i));
                     break;
+                }
+
                 drawn[i - from] = colour;
             }
         }
@@ -485,7 +495,7 @@ namespace BitSorter.View
             if (width > 1)
             {
                 if (value.IsAllZ)
-                    DashedStretch(painter, route, from, to, SchematicStyle.BusWidth, colour);
+                    painter.Dashes(route, from, to, SchematicStyle.BusWidth, colour, SchematicStyle.DashOn, SchematicStyle.DashOff);
                 else
                     painter.Stroke(route, from, to, SchematicStyle.BusWidth, colour);
                 return;
@@ -494,7 +504,7 @@ namespace BitSorter.View
             switch (value[0])
             {
                 case Logic4.Z:
-                    DashedStretch(painter, route, from, to, SchematicStyle.HighZWidth, colour);
+                    painter.Dashes(route, from, to, SchematicStyle.HighZWidth, colour, SchematicStyle.DashOn, SchematicStyle.DashOff);
                     break;
 
                 case Logic4.X:
@@ -525,21 +535,7 @@ namespace BitSorter.View
 
             Color bar = palette.Over(colour, 0.77f);
             bar.a *= alpha;
-            float half = band * 0.5f;
-
-            for (float s = from + 3f; s < to; s += 6f)
-            {
-                Vector2 p = route.PointAt(s);
-                Vector2 along = (route.PointAt(Mathf.Min(s + 0.5f, route.Length)) - route.PointAt(Mathf.Max(s - 0.5f, 0f))).normalized;
-                Vector2 across = new Vector2(-along.y, along.x);
-                painter.Line(p - (across + along) * half, p + (across + along) * half, 1.8f, bar);
-            }
-        }
-
-        private static void DashedStretch(VectorPainter painter, StageRoute route, float from, float to, float width, Color colour)
-        {
-            for (float s = from; s < to; s += SchematicStyle.DashOn + SchematicStyle.DashOff)
-                painter.Stroke(route, s, Mathf.Min(s + SchematicStyle.DashOn, to), width, colour, roundCaps: false);
+            painter.Bars(route, from, to, band * 0.5f, 6f, bar);
         }
 
         // -----------------------------------------------------------------
@@ -1026,19 +1022,14 @@ namespace BitSorter.View
         private const int CrossVertices = 2 * (VectorPainter.LineVertices + 2 * VectorPainter.CapVertices);
 
         /// <summary>
-        /// About the most vertices a net's wires take: every wire stroked, hatched as x with a bar every
-        /// six units, dashed as z and lit by the pointer at once, and every junction a disc.
+        /// About the most vertices a net's wires take: every wire stroked, banded and barred as x and lit by the pointer at
+        /// once, and every junction a disc.
         /// </summary>
         public static int NetVertices(NetLayout net)
         {
             int vertices = 64 + VectorPainter.LineVertices;
             foreach (StageRoute branch in net.Branches)
-            {
-                int bars = (int)(branch.Length / 6f) + 1, dashes = (int)(branch.Length / 11f) + 1;
-                vertices += 2 * StrokeVertices(branch.PointCount) + branch.PointCount * 4 + bars * VectorPainter.LineVertices
-                    + (branch.PointCount + 2 * dashes) * 4;
-            }
-
+                vertices += 2 * StrokeVertices(branch.PointCount) + 2 * branch.PointCount * 4;
             return vertices + net.Junctions.Count * VectorPainter.DiscVertices;
         }
 
@@ -1052,8 +1043,7 @@ namespace BitSorter.View
             int vertices = 0;
             foreach (StageRoute branch in net.Branches)
             {
-                int bars = (int)(branch.Length / 6f) + 1;
-                vertices += 2 * (3 * StrokeVertices(branch.PointCount) + bars * VectorPainter.LineVertices
+                vertices += 2 * (3 * StrokeVertices(branch.PointCount) + branch.PointCount * 4
                     + 2 * VectorPainter.DiscVertices + VectorPainter.RingVertices + CrossVertices);
             }
 

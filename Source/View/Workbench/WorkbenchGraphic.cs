@@ -38,16 +38,23 @@ namespace BitSorter.View
         /// <inheritdoc cref="From"/>
         public int Count { get; set; } = int.MaxValue;
 
-        /// <summary>How many vertices it took the last time it drew: what the chunks are cut to keep under uGUI's limit.</summary>
+        /// <summary>How many vertices it took the last time it drew: what the chunks are cut by.</summary>
         public int VertexCount { get; private set; }
 
         /// <summary>How many times it has drawn its mesh: what says a still chunk stayed still.</summary>
         public int Rebuilds { get; private set; }
 
-        /// <summary>The most vertices a UI mesh can hold (uGUI's limit), and so the most a chunk may take.</summary>
-        public const int MeshLimit = 65000;
+        /// <summary>
+        /// The most vertices one mesh is made with. A chunk is cut far smaller (<see cref="WorkbenchLayers"/>); this is for the one net
+        /// or row that is bigger than a chunk, such as a wire thousands of gates read. It was 65,000, Unity's limit, and such a net
+        /// was left out of the drawing.
+        /// </summary>
+        public const int MeshLimit = 4_000_000;
 
         private bool _overflowed;
+
+        /// <summary>Whether it had more to draw than one mesh holds, and left some out.</summary>
+        public bool LeftOut => _overflowed;
 
         /// <summary>The run and the moment it is showing.</summary>
         public WorkbenchModel Model { get; set; }
