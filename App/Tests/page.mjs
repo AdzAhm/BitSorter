@@ -1,0 +1,216 @@
+// The page as a student uses it, in Chromium: node App/Tests/page.mjs [url] [folder for pictures]. Needs App/dist served there.
+// With the download's program in place of the url, each test starts one of its own, its save in a folder made for it.
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const require = createRequire(process.env.PLAYWRIGHT_FROM || '/opt/node22/lib/node_modules/');
+const { chromium } = require('playwright');
+const url = process.argv[2] || 'http://localhost:8102/', pictures = process.argv[3];
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+let failed = 0;
+const program = !/^http/.test(url);
+const begin = (folder) => new Promise((yes) => spawn(url, ['--no-window', '--folder', folder]).stdout.once('data', (d) => yes(String(d).trim())));
+
+async function open(size, scale = 1) {
+  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: scale, acceptDownloads: true });
+  const p = await context.newPage();
+  p.wrong = [];
+  p.folder = program && mkdtempSync(join(tmpdir(), 'bitsorter-'));
+  p.url = program ? await begin(p.folder) : url;
+  p.on('pageerror', (e) => p.wrong.push(String(e)));
+  p.on('console', (m) => { if (m.type() === 'error' && !/favicon|\/link/.test(m.text())) p.wrong.push(m.text().slice(0, 500)); });
+  await ready(p);
+  return p;
+}
+async function ready(p) {
+  await p.goto(p.url);
+  await p.waitForFunction(() => window.bitSorter?.frames > 5 && !document.getElementById('bs-loading'), null, { timeout: 60000 });
+}
+// Every word of the shell on screen, with the middle of where it stands.
+const words = (p) => p.evaluate(() => [...document.querySelectorAll('#shell .x')].filter((x) => x.textContent && x.checkVisibility({ visibilityProperty: true })).map((x) => {
+  const r = x.closest('.t').getBoundingClientRect();
+  return { text: x.textContent, x: r.x + r.width / 2, y: r.y + r.height / 2 };
+}));
+const find = async (p, text) => (await words(p)).find((w) => (text instanceof RegExp ? text.test(w.text) : w.text === text));
+const sees = async (p, text, ms = 5000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(50)) if (await find(p, text)) return true;
+  return false;
+};
+const press = async (p, text, how) => {
+  if (!(await sees(p, text))) throw new Error(`nothing says ${text}`);
+  const w = await find(p, text);
+  await p.mouse.click(w.x, w.y, { delay: 40, ...how });
+  await p.waitForTimeout(200);
+};
+const check = (name, right, more = '') => { if (!right) failed++; console.log(right ? 'ok  ' : 'FAIL', name, right ? '' : more); };
+const picture = (p, name) => pictures && p.screenshot({ path: `${pictures}/${name}.png` });
+async function test(name, run, size = [1667, 1041], scale) {
+  const p = await open(size, scale);
+  try { await run(p); } catch (e) { check(name, false, String(e).slice(0, 300)); await picture(p, 'failed-' + name.replace(/\W+/g, '-')); }
+  check(name + ': nothing went wrong', p.wrong.length === 0, p.wrong[0]);
+  await p.context().close();
+}
+
+// The PIPELINE tab: the program's instructions a row each, a cycle gone to by its column, and the tab gone with the processor.
+async function pipeline(p, name = 'pipeline') {
+  await press(p, 'PIPELINE');
+  check(name + ' shows the program', await sees(p, 'addi s0, zero, 0') && await sees(p, /^57 cycles, /, 15000), JSON.stringify(await find(p, /cycles, /)));
+  const head = await find(p, '8');
+  await p.mouse.click(head.x, head.y + 40, { delay: 40 });
+  check(name + ' goes to a cycle and says what happens in it', await sees(p, /^Cycle 8: blt at 014 goes to 00c/), JSON.stringify(await find(p, /^Cycle/)));
+  await picture(p, name);
+}
+
+const only = process.env.ONLY;
+const tests = {
+  // A save the Unity version made (unity-save.json), in the database it keeps, beside another game's on the same site.
+  async 'a save from the Unity version is brought over'(p) {
+    if (program) return;
+    const bases = () => p.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
+    check('no database of Unity\'s is made where there was none', !(await bases()).includes('/idbfs'));
+    await p.goto(new URL('style.css', p.url).href);
+    await p.evaluate(async (save) => {
+      const over = (r) => new Promise((yes, no) => { r.onsuccess = () => yes(r.result); r.onerror = r.onblocked = no; });
+      await over(indexedDB.deleteDatabase('BitSorter'));
+      const r = indexedDB.open('/idbfs', 21);
+      r.onupgradeneeded = () => r.result.createObjectStore('FILE_DATA');
+      const base = await over(r), t = base.transaction('FILE_DATA', 'readwrite'), put = (name, contents, day) => t.objectStore('FILE_DATA').put({ timestamp: new Date(2026, 11, day), mode: 33206, contents }, name);
+      const text = (x) => new TextEncoder().encode(x);
+      const prefs = [...text('UnityPrf'), 0, 0, 1, 0, 0, 0, 16, 0, 4, ...text('name'), 3, ...text('abc'), 14, ...text('bitsorter.look'), 0xfe, 4, 0, 0, 0];
+      put('/idbfs/aa/progress.json', text(save), 2);
+      put('/idbfs/aa/PlayerPrefs', new Uint8Array(prefs), 2);
+      put('/idbfs/bb/progress.json', text('{"level":3}'), 20);
+      await new Promise((yes) => { t.oncomplete = yes; });
+      base.close();
+    }, readFileSync(new URL('unity-save.json', import.meta.url), 'utf8'));
+    await ready(p);
+    check('its circuit is open', await sees(p, 'LAB2'));
+    await press(p, 'SETTINGS');
+    await picture(p, 'from-unity');
+    const kept = () => p.evaluate(() => new Promise((yes) => { const r = indexedDB.open('BitSorter'); r.onsuccess = () => { const q = r.result.transaction('files').objectStore('files').get('settings.txt'); q.onsuccess = () => { r.result.close(); yes(q.result); }; }; }));
+    check('and its style is on', /^bitsorter\.look=4$/m.test(await kept()), await kept());
+    await ready(p);
+    check('and both are there the next time', await sees(p, 'LAB2') && (await bases()).includes('/idbfs'));
+  },
+  async 'a circuit is kept'(p) {
+    // The card on the start page: the chip in the header says MY CIRCUIT too, and steps to the next sample.
+    const card = (await words(p)).find((w) => w.text === 'MY CIRCUIT' && w.y > 200);
+    await p.mouse.click(card.x, card.y, { delay: 40 });
+    await p.waitForTimeout(400);
+    await press(p, 'NOT');
+    await p.mouse.click(700, 400, { delay: 40 });
+    await p.keyboard.press('Escape');
+    check('a part placed', await sees(p, /^NOT g1/), JSON.stringify((await words(p)).slice(10, 20)));
+    await p.waitForTimeout(1500);
+    await ready(p); // A circuit opened is fitted to its window, so the part now stands in the middle of it.
+    check('it is there after loading the page again', await sees(p, 'QUICK') && !(await find(p, 'SAMPLES')));
+    await p.mouse.click(826, 464, { delay: 40 });
+    check('and can be selected', await sees(p, /^NOT g1/));
+    await p.waitForTimeout(900); // Past the double-click's own time, so the click above is not the first of it.
+    await p.mouse.dblclick(826, 464, { delay: 50 });
+    check('a double-click puts the keyboard in a field', await p.waitForFunction(() => document.activeElement.tagName === 'INPUT', null, { timeout: 8000 }).then(() => true, () => false));
+    await p.keyboard.press('Control+A');
+    await p.keyboard.type('inv1');
+    await picture(p, 'field');
+    await p.keyboard.press('Enter');
+    check('a name typed and entered', await sees(p, /^NOT inv1/));
+    await p.waitForTimeout(300);
+    await p.mouse.click(826, 464, { button: 'right' });
+    check('a right-click opens the menu', await sees(p, /COPY/));
+    await picture(p, 'menu');
+    await p.keyboard.press('Escape');
+    await p.keyboard.press('Control+z');
+    await p.waitForTimeout(300);
+    await p.mouse.click(826, 464, { delay: 40 });
+    check('Ctrl+Z takes the name back', await sees(p, /^NOT g1/));
+  },
+  async 'an exercise'(p) {
+    await press(p, /^START: 1/);
+    await picture(p, 'exercise');
+    check('it opens with GOAL and CHECK', await sees(p, 'CHECK') && await sees(p, 'GOAL'));
+    await p.waitForTimeout(500);
+    if (await find(p, 'START BUILDING')) await press(p, 'START BUILDING'); else await p.keyboard.press('Escape');
+    await press(p, 'CHECK');
+    await p.waitForTimeout(1200);
+    await picture(p, 'exercise-check');
+  },
+  async 'styles, the counter and settings'(p) {
+    await press(p, 'REFERENCE');
+    await p.keyboard.press('Space');
+    await press(p, 'SETTINGS');
+    await press(p, /^FPS COUNTER/);
+    await press(p, 'SCHEMATIC LIGHT');
+    await p.waitForTimeout(1500);
+    check('settings back in the new style', await sees(p, 'SCHEMATIC LIGHT'));
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(900);
+    await picture(p, 'light');
+    const lit = await p.evaluate(() => { const c = document.getElementById('over'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; });
+    check('the frame-rate counter is over it', lit > 20 && lit < 20000, lit);
+  },
+  async 'code and files'(p) {
+    await press(p, 'WRITTEN ADDER');
+    await press(p, 'CODE', {});
+    await p.keyboard.press('e');
+    check('E opens the export menu', await sees(p, /VCD/));
+    const w = await find(p, /VCD/);
+    const [down] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.mouse.click(w.x, w.y, { delay: 40 })]);
+    check('a VCD is saved', /\.vcd$/.test(down.suggestedFilename()), down.suggestedFilename());
+    await p.keyboard.press('e');
+    await sees(p, /PNG/);
+    const png = await find(p, /PNG/);
+    const [shot] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.mouse.click(png.x, png.y, { delay: 40 })]);
+    if (pictures) await shot.saveAs(`${pictures}/waves.png`);
+    check('a PNG is saved', /\.png$/.test(shot.suggestedFilename()));
+    await press(p, 'FILE');
+    await sees(p, "IMPORT A PROJECT'S FILES");
+    const item = await find(p, "IMPORT A PROJECT'S FILES");
+    const [chooser] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), p.mouse.click(item.x, item.y, { delay: 40 })]);
+    await chooser.setFiles([{ name: 'inv.sv', mimeType: 'text/plain', buffer: Buffer.from('module inv(input logic a, output logic y);\n  assign y = ~a;\nendmodule\n') }]);
+    await p.waitForTimeout(1500);
+    await picture(p, 'imported');
+    check('a file is imported', await sees(p, /inv/i));
+  },
+  async 'a processor'(p) {
+    await press(p, 'PIPELINED RISC-V');
+    check('it opens', await sees(p, /^PROGRAM: SUM/, 20000));
+    await press(p, 'DESIGN');
+    await picture(p, 'processor');
+    await pipeline(p);
+  },
+};
+const sizes = { 'laptop-1280': [[1280, 585], 1], 'laptop-1366': [[1366, 657], 1], 'laptop-1536': [[1536, 730], 1.25], 'sharp': [[1440, 790], 2] };
+const jobs = Object.entries(tests).filter(([n]) => !only || n.includes(only)).map(([n, run]) => () => test(n, run));
+if (!only) jobs.push(...Object.entries(sizes).map(([n, [size, scale]]) => () => test(n, async (p) => {
+  await picture(p, n + '-home');
+  await press(p, 'REFERENCE');
+  await p.keyboard.press('Space');
+  await p.waitForTimeout(500);
+  await picture(p, n);
+  check(n + ' shows the workbench', await sees(p, 'QUICK'));
+  for (let i = 0; i < 50 && await find(p, 'SAMPLES'); i++) await p.waitForTimeout(100); // the start page goes a frame after the workbench comes
+  // A laptop's window: words that read, and every one of them, and every button, inside the window.
+  const out = await p.evaluate(() => [...document.querySelectorAll('#shell .x')].filter((x) => x.textContent && x.checkVisibility({ visibilityProperty: true })).map((x) => {
+    const r = x.closest('.t').getBoundingClientRect(), q = x.getBoundingClientRect();
+    return { text: x.textContent, size: parseFloat(getComputedStyle(x).fontSize) * (q.width / x.offsetWidth || 1), left: r.left, right: r.right, bottom: r.bottom };
+  }));
+  const least = out.reduce((a, b) => (b.size < a.size ? b : a)), cut = out.filter((w) => w.left < 0 || w.right > size[0] - 8 || w.bottom > size[1] + 1);
+  check(n + ': the smallest word is 9.5 pixels or more', least.size >= 9.5, JSON.stringify(least));
+  check(n + ': nothing runs out of the window', cut.length === 0, JSON.stringify(cut.slice(0, 3)));
+  await p.keyboard.press('?');
+  await p.waitForTimeout(300);
+  await sees(p, 'KEYS AND GESTURES');
+  const map = await find(p, 'KEYS AND GESTURES');
+  check(n + ': the keyboard map opens in it', map && map.y > 0 && map.y < 80, JSON.stringify(map));
+  await p.keyboard.press('Escape');
+  await press(p, 'HOME');
+  await press(p, 'PIPELINED RISC-V');
+  await pipeline(p, n + '-pipeline');
+}, size, scale)));
+// Three pages at a time: with no graphics card, more starve one another, and a click lands on a frame not yet drawn.
+await Promise.all([0, 1, 2].map(async () => { while (jobs.length) await jobs.shift()(); }));
+await browser.close();
+console.log(failed ? `${failed} failed` : 'all passed');
+process.exit(failed ? 1 : 0);

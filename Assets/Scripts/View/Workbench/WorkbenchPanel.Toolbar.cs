@@ -71,8 +71,7 @@ namespace BitSorter.View
                 _header.style.width = width;
             if (_controls != null)
                 _controls.style.width = width;
-            if (_timeline != null)
-                _timeline.style.width = width;
+            LayToolbar();
         }
 
         private void BuildHeader(SchematicPalette palette)
@@ -90,6 +89,7 @@ namespace BitSorter.View
             left = MenuChip(ExercisesButton, "EXERCISES", left, ShowExercises, palette);
             left = MenuChip(HelpButton, "HELP", left, OpenHelpMenu, palette);
             left = MenuChip(SettingsButton, "SETTINGS", left, OpenSettings, palette);
+            _headerFree = left + 12f;
 
             // SAMPLE, at the header's right, with its key beside it.
             float sampleWidth = 0f;
@@ -105,7 +105,8 @@ namespace BitSorter.View
             // The line describing the sample, past the menus, as far as SAMPLE's key; cut short where it runs longer.
             _description = ShellTheme.Label("description", Says(), UiType.Label, palette.TextDim);
             ShellTheme.Place(_description, left + 12f, 0f, -1f, HeaderHeight);
-            _description.style.right = width + KeyRoom + 16f;
+            _headerEnd = width + KeyRoom + 16f;
+            _description.style.right = _headerEnd;
             ShellTheme.Ellipsis(_description);
             _header.Add(_description);
         }

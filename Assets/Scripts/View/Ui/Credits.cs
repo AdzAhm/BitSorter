@@ -149,8 +149,14 @@ namespace BitSorter.View
             roll.Add(new Line(Kind.Gap));
 
             roll.Add(new Line(Kind.Role, "BUILT WITH"));
+#if BITSORTER_APP
+            // The version without Unity (App/): there is nothing of Unity's in it.
+            roll.Add(new Line(Kind.Name, ".NET"));
+            roll.Add(new Line(Kind.Detail, "what BitSorter runs on, by Microsoft and others (MIT)"));
+#else
             roll.Add(new Line(Kind.Name, "Unity"));
             roll.Add(new Line(Kind.Detail, "with TextMesh Pro and Liberation Sans"));
+#endif
             roll.Add(new Line(Kind.Gap));
             roll.Add(new Line(Kind.Name, "CodeMirror"));
             roll.Add(new Line(Kind.Detail, "the code editor in a browser, by Marijn Haverbeke and others (MIT)"));

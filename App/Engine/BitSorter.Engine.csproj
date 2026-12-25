@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What the view is written against, in place of Unity: the small part of its interface the view uses, our own code
+       throughout. It knows nothing of BitSorter and nothing of the browser, which it reaches through Host. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>UnityEngine</RootNamespace>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NoWarn>$(NoWarn);CS0660;CS0661;CS1591</NoWarn>
+    <IsTrimmable>false</IsTrimmable>
+  </PropertyGroup>
+
+</Project>

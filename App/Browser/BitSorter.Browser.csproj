@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <!-- The view and its engine as WebAssembly, and the calls between them and the page (App/page). Needs the wasm-tools
+       workload. App/build.mjs publishes this and puts the page together round it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <DebugType>none</DebugType>
+    <CompressionEnabled>false</CompressionEnabled>
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <!-- Compiled ahead of time when App/build.mjs asks: several times faster to run, and minutes to make. -->
+    <RunAOTCompilation Condition="'$(Aot)' == 'true'">true</RunAOTCompilation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../View/BitSorter.View.csproj" />
+  </ItemGroup>
+
+  <Import Project="../Carried.props" />
+
+</Project>

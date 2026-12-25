@@ -88,6 +88,21 @@ namespace BitSorter.ViewModel.Tests
         }
 
         [Test]
+        public void InAShortWindow_TheCircuitHasMoreOfTheRoomThanTheDock_UntilItIsDragged()
+        {
+            var laptop = new Vec2(1518f, 730f);
+            Assert.IsTrue(ShellLayout.IsShort(laptop));
+            Assert.IsFalse(ShellLayout.IsShort(Full), "a 16 by 9 window as it always was");
+            Assert.IsFalse(ShellLayout.IsShort(Browser), "and a wide browser tab");
+
+            const float toolbar = 138f;   // one row of controls
+            ShellRegions r = ShellLayout.Of(laptop, toolbar, ShellLayout.DefaultDockFor(laptop, toolbar));
+            Assert.Greater(r.Circuit.height, 1.3f * r.Dock.height);
+            Assert.GreaterOrEqual(r.Waves.height, ShellLayout.MinWaves, "with a few rows of waves left");
+            Assert.AreEqual(300f, ShellLayout.Of(laptop, toolbar, 300f).Dock.height, 1e-3f, "and a height it was dragged to is kept");
+        }
+
+        [Test]
         public void TheDocksHeight_IsTheStudents_WithinWhatTheWindowHasRoomFor()
         {
             Assert.AreEqual(500f, ShellLayout.Of(Full, Toolbar, 500f).Dock.height, 1e-3f, "a height that fits is kept");
@@ -245,6 +260,21 @@ namespace BitSorter.ViewModel.Tests
             view.Resize(new Vec2(200f, 150f));
             Assert.IsTrue(view.IsFitted);
             Assert.Less(view.Zoom, 1f, "a window smaller than the drawing fits it smaller");
+        }
+
+        [Test]
+        public void AFitThatLeavesRoomForTheButtonsOverIt_StandsUnderThem_AndGivesItBackWithTheWindow()
+        {
+            var view = new SchematicView(new Vec2(800f, 400f), new Vec2(16f, 10f), new Vec2(300f, 360f));
+            Assert.AreEqual(1f, view.Zoom);
+
+            view.Resize(new Vec2(800f, 400f), clear: 36f);
+            Assert.IsTrue(view.IsFitted);
+            Assert.GreaterOrEqual(view.Offset.y, 46f - 1e-3f, "under the strip");
+            Assert.LessOrEqual(view.Offset.y + 360f * view.Zoom, 390f + 1e-3f, "and all of it in the window");
+
+            view.Resize(new Vec2(800f, 400f));
+            Assert.AreEqual(new Vec2(250f, 20f), view.Offset, "a tall window's fit is as it was");
         }
 
         [Test]

@@ -46,6 +46,7 @@ module printing;
         $display;
         $display("percent %% done");
         #5 $display("after five, t=%0t", $time);
+        $display("empty", , a,,"places",);
     end
 
     initial begin

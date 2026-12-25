@@ -206,8 +206,7 @@ namespace BitSorter.View
                 _goalButton.style.display = display;
             if (_checkButton != null)
                 _checkButton.style.display = display;
-            if (Chip != null)
-                Chip.style.right = !shown ? ProgramChipRoom() : ExerciseControlsWidth + RowGap;
+            LayToolbar();
         }
 
         /// <summary>The session whose answer was last seen written as code, and how many times (5.1).</summary>

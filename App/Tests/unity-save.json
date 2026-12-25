@@ -1,0 +1,144 @@
+{
+    "stamp": "12b8fea4648b4836805695059413da4c",
+    "completed": [],
+    "hintsSeen": [],
+    "milestones": [],
+    "format": 5,
+    "projects": [
+        {
+            "key": "doc/lab2",
+            "project": {
+                "format": 5,
+                "name": "lab2",
+                "top": "lab2",
+                "bench": "",
+                "modules": [
+                    {
+                        "name": "lab2",
+                        "comment": "",
+                        "source": "",
+                        "templateFile": "",
+                        "template": "",
+                        "templateModule": "",
+                        "nextId": 3,
+                        "parts": [
+                            {
+                                "id": 1,
+                                "name": "g1",
+                                "kind": "gate",
+                                "op": "",
+                                "signed": false,
+                                "direction": "",
+                                "comment": "",
+                                "width": 1,
+                                "gate": "and",
+                                "inputs": 2,
+                                "rise": 1,
+                                "fall": 1,
+                                "value": "",
+                                "hasReset": false,
+                                "resetValue": "",
+                                "initial": "",
+                                "tcq": 0,
+                                "tsetup": 0,
+                                "module": "",
+                                "copies": 0
+                            },
+                            {
+                                "id": 2,
+                                "name": "a",
+                                "kind": "port",
+                                "op": "",
+                                "signed": false,
+                                "direction": "input",
+                                "comment": "",
+                                "width": 1,
+                                "gate": "",
+                                "inputs": 0,
+                                "rise": 0,
+                                "fall": 0,
+                                "value": "",
+                                "hasReset": false,
+                                "resetValue": "",
+                                "initial": "",
+                                "tcq": 0,
+                                "tsetup": 0,
+                                "module": "",
+                                "copies": 0
+                            }
+                        ],
+                        "wires": [],
+                        "placements": [
+                            {
+                                "part": 1,
+                                "x": 7.25,
+                                "y": -3.75,
+                                "turns": 0,
+                                "flipped": false,
+                                "width": 0.0,
+                                "height": 0.0
+                            },
+                            {
+                                "part": 2,
+                                "x": 3.0,
+                                "y": -3.0,
+                                "turns": 0,
+                                "flipped": false,
+                                "width": 0.0,
+                                "height": 0.0
+                            }
+                        ],
+                        "routes": [],
+                        "panX": 0.0,
+                        "panY": 0.0,
+                        "zoom": 1.0,
+                        "arranged": [],
+                        "arrangedFor": ""
+                    }
+                ],
+                "hasStimulus": true,
+                "stimulus": {
+                    "tracks": [
+                        {
+                            "port": "a",
+                            "steps": [
+                                {
+                                    "time": 0,
+                                    "value": "1'b0",
+                                    "late": false
+                                }
+                            ],
+                            "start": ""
+                        }
+                    ],
+                    "clocks": [],
+                    "end": 100,
+                    "checks": []
+                },
+                "timeUnit": "ps",
+                "defaultGateDelay": 1,
+                "hasLibrary": false,
+                "library": {
+                    "name": "",
+                    "cells": [],
+                    "noConstants": false,
+                    "gateBudget": -1,
+                    "counts": []
+                },
+                "exercise": "",
+                "registerStart": "",
+                "files": [],
+                "benchParameters": []
+            }
+        }
+    ],
+    "recent": [
+        "doc/lab2"
+    ],
+    "locked": [],
+    "imported": [],
+    "lastOpen": "doc/lab2",
+    "exerciseBests": [],
+    "samplePrograms": [],
+    "drafts": []
+}

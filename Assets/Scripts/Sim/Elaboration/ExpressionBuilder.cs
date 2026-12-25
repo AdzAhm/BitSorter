@@ -2439,6 +2439,10 @@ namespace BitSorter.Sim
                         IsString = text,
                     });
                 }
+                else
+                {
+                    segments.Add(new PrintSegment { Text = " " });   // an empty argument is one space (IEEE 1800, 21.2.1)
+                }
 
                 i++;
             }

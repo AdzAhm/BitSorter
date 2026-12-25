@@ -59,6 +59,15 @@ namespace BitSorter.ViewModel
         /// <summary>Where the drawing's top-left corner sits when it is fitted at its own size.</summary>
         public Vec2 Home { get; }
 
+        /// <summary>
+        /// How much of the window's top the fit leaves for the buttons over it: none, unless the window is a laptop's, where
+        /// a fitted circuit fills it and TIDY and CODE would stand on its first row.
+        /// </summary>
+        public float Clear { get; private set; }
+
+        /// <summary>The room the window keeps for the drawing.</summary>
+        private Vec2 FitRoom => Window - Home * 2f - new Vec2(0f, Clear);
+
         /// <summary>The drawing's own size, unzoomed.</summary>
         public Vec2 Drawing { get; private set; }
 
@@ -78,7 +87,7 @@ namespace BitSorter.ViewModel
         {
             get
             {
-                Vec2 room = Window - Home * 2f;
+                Vec2 room = FitRoom;
                 if (room.x >= Drawing.x - 1e-3f && room.y >= Drawing.y - 1e-3f)
                     return 1f;
                 return Arith.Max(1e-4f, Arith.Min(room.x / Arith.Max(Drawing.x, 1f), room.y / Arith.Max(Drawing.y, 1f)));
@@ -89,7 +98,7 @@ namespace BitSorter.ViewModel
         /// Where the fit puts the drawing's corner: centred in the room the window keeps for it, at home when it fills
         /// that room -- or when it is <see cref="Blank"/>.
         /// </summary>
-        public Vec2 FitOffset => Blank ? Home : Home + (Window - Home * 2f - Drawing * FitZoom) * 0.5f;
+        public Vec2 FitOffset => Blank ? Home : Home + new Vec2(0f, Clear) + (FitRoom - Drawing * FitZoom) * 0.5f;
 
         /// <summary>Whether it is the fit: the whole circuit, where it belongs.</summary>
         public bool IsFitted => Zoom == FitZoom && Offset == FitOffset;
@@ -140,10 +149,11 @@ namespace BitSorter.ViewModel
         /// The window made <paramref name="window"/> (Part 11b): the zoom and the drawing's corner stay where they were,
         /// as far as the window's middle stays on the drawing -- or, a view that was the fit, is the new window's fit.
         /// </summary>
-        public void Resize(Vec2 window)
+        public void Resize(Vec2 window, float clear = 0f)
         {
             bool fitted = IsFitted;
             Window = window;
+            Clear = clear;
             if (fitted)
                 Fit();
             else

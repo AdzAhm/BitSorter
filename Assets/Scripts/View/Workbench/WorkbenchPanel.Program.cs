@@ -82,8 +82,7 @@ namespace BitSorter.View
                 _programButton.style.display = choice != null ? DisplayStyle.Flex : DisplayStyle.None;
                 if (choice != null)
                     SetText(_programButton, choice.Name + ": " + (choice.Chosen != null ? BenchChoice.Said(choice.Chosen).ToUpperInvariant() : "AS WRITTEN"));
-                if (!ExerciseControlsShown && Chip != null)
-                    Chip.style.right = ProgramChipRoom();
+                LayToolbar();
             }
         }
 

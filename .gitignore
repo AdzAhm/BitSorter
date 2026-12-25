@@ -39,6 +39,10 @@ ExportedObj/
 !/Tools/ci/**/*.csproj
 /Tools/ci/**/bin/
 /Tools/ci/**/obj/
+!/App/**/*.csproj
+/App/**/bin/
+/App/**/obj/
+/App/**/node_modules/
 *.unityproj
 *.sln
 *.slnx
@@ -102,3 +106,5 @@ desktop.ini
 
 # The CodeMirror bundle tooling (Part 12f): installed by build.ps1 from the lock file, never committed.
 Tools/codemirror/node_modules/
+/App/dist/
+/App/dist-native/

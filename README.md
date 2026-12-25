@@ -256,6 +256,10 @@ Once a circuit works, the workbench answers the questions the course asks of it.
   an arrow for each way on, and the next-state table beside it. It says whether the machine
   is Moore or Mealy. Up to six register bits, four inputs besides the clock and reset, and
   sixteen states.
+- **PIPELINE** is there for a five-stage RISC-V, the pipelined sample among them: the
+  textbook's diagram of the run, a row for each instruction and a column for each cycle,
+  with the stage it is in, the cycles it waits, what a branch drops and what is handed on
+  early. Click a cycle to take the run there.
 - **Warnings, as ModelSim's `vlog` gives them.** A signal read that nothing drives, one set
   that nothing reads, two drivers that cannot both let go, a value cut short by a narrower
   target. They never stop a run.

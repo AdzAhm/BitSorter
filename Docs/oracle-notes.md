@@ -330,6 +330,7 @@ compared with Icarus's, as well as every signal. They agree. What the probes pin
 | `%s` of a vector wider than its text | every byte a character, a leading zero byte a space: 40 bits holding `"RUN"` print as `  RUN`; `%0s` drops them, `%8s` pads the text (found in Part L3, which fixed it) |
 | `%5d`, `%-5d`, `%05d`, `%3h`, `%10s` | padded with spaces, left-aligned, with zeros, and so on |
 | an argument with no format, `$display("a", x)` | written as `%d` at its default width; every string argument is a format for the ones after it |
+| an empty argument, `$display("a",,x)` | one space for each, the last place included: `$display("a",)` prints `a` and a space. Under a `%d` Icarus takes it for the character, 32; BitSorter warns that the conversion has no value and prints nothing |
 | `$strobe` and `$monitor` in one step | both at the end of it, the monitor first; `$monitor` only when a value other than `$time` changed |
 | `$readmemh` with no range | from the lowest word up, whichever way the array is declared (the 1364-2005 rule; Icarus warns that 1364-2001 differed) |
 | `@4` in an image | the next word goes to word 4 of the memory, counted as declared |
