@@ -233,14 +233,16 @@ const tests = {
     await p.keyboard.press('Escape');
     check('to FILE', await to('FILE', true), await on());
     await p.keyboard.press('Enter');
-    await p.waitForTimeout(200);
+    await sees(p, 'BACK UP ALL MY WORK');
+    await p.waitForTimeout(100);
     await p.keyboard.press('Tab');
     const item = await on();
     check('in its menu', item !== 'HOME' && item !== 'EXERCISES' && item !== 'FILE', item);
     for (let i = 0; i < 30; i++) await p.keyboard.press('Tab');
     check('and round it, never behind it', !['HOME', 'EXERCISES', 'FILE', ''].includes(await on()), await on());
     await p.keyboard.press('Escape');
-    await p.waitForTimeout(200);
+    for (let i = 0; i < 50 && await find(p, 'BACK UP ALL MY WORK'); i++) await p.waitForTimeout(100);
+    await p.waitForTimeout(100);
     await p.keyboard.press('Tab');
     check('and with it closed, back to FILE', await on() === 'FILE', await on());
     const bare = await p.evaluate(() => [...document.querySelectorAll('.b')].filter((b) => b.getAttribute('role') !== 'button' || !(b.getAttribute('aria-label') || b._line.textContent)).length);
@@ -306,6 +308,7 @@ const tests = {
     await p.mouse.click(700, 400, { delay: 40 });
     await p.keyboard.press('Escape');
     await press(p, 'FILE');
+    await sees(p, 'BACK UP ALL MY WORK');
     await picture(p, 'file-menu');
     const item = await find(p, 'BACK UP ALL MY WORK');
     const [down] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.mouse.click(item.x, item.y, { delay: 40 })]);
@@ -313,6 +316,7 @@ const tests = {
     const text = readFileSync(await down.path());
     const bring = async (buffer) => {
       await press(p, 'FILE');
+      await sees(p, 'BRING BACK A BACKUP');
       const at = await find(p, 'BRING BACK A BACKUP');
       const [chooser] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), p.mouse.click(at.x, at.y, { delay: 40 })]);
       await chooser.setFiles([{ name: 'backup.json', mimeType: 'application/json', buffer }]);
