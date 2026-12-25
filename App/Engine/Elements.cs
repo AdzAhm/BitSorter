@@ -1080,7 +1080,8 @@ namespace UnityEngine.UIElements
         /// <summary>The part of a field its words stand in, which the page makes a real field of.</summary>
         internal sealed class Typed : TextElement
         {
-            internal override char Sort => 'i';
+            internal bool Many;
+            internal override char Sort => Many ? 'm' : 'i';
             internal override void TellWords(Panel to) { }
         }
 
@@ -1104,7 +1105,8 @@ namespace UnityEngine.UIElements
         public ITextSelection textSelection => this;
         public bool hideSoftKeyboard { get; set; }
         public bool isDelayed { get; set; }
-        public bool multiline { get; set; }
+        /// <summary>Whether it takes many lines, which the page needs to know as it makes the field: set as the field is made.</summary>
+        public bool multiline { get => Words.Many; set => Words.Many = value; }
         public int maxLength { get; set; } = -1;
         public bool isReadOnly { get; set; }
         public int cursorIndex => _focus;

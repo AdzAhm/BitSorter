@@ -37,6 +37,7 @@ namespace BitSorter.View
             _programButton.style.display = DisplayStyle.None;
             _controls.Add(_programButton);
             _choiceMenu = ChoiceMenu.Build(_shell, transform, palette, Choose);
+            _programLoader = ProgramLoader.Build(_shell, transform, palette, LoadProgram, FileImport.PickProgram);
         }
 
         /// <summary>Opens the chip's menu under it.</summary>
@@ -51,12 +52,48 @@ namespace BitSorter.View
         {
             if (_session == null || name == null || member == null)
                 return;
+            if (member == WorkbenchProcessors.OwnMember && _session.OwnProgram != null)
+            {
+                OpenProgramLoader();
+                return;
+            }
             BitSorter.Board.EditResult result = _session.Choose(name, member);
             Said(result);
             // The run the choice makes is shown whole when it takes over, its own length: the last program's window would
             // leave the playhead off its end (the 15h-6c shots: ISA's moment 6000 under SUM's 1,350).
             if (result.Done && _session.Replay != null)   // the program running chosen again makes no run
                 _fitWavesOnSwitch = true;
+        }
+
+        private ProgramLoader _programLoader;
+
+        /// <summary>The window a student's own machine code is put in.</summary>
+        public ProgramLoader ProgramLoader => _programLoader;
+
+        /// <summary>Opens it on the program the testbench has: the one last loaded, else the example.</summary>
+        public void OpenProgramLoader()
+        {
+            if (_session?.OwnProgram is string program)
+                _programLoader.Open(program);
+        }
+
+        /// <summary>
+        /// <paramref name="text"/> put in as the student's own program and run, from its first moment and with the TRANSCRIPT up,
+        /// where the testbench says what it left in the registers and the memory; or why not, null once it is in.
+        /// </summary>
+        public string LoadProgram(string text)
+        {
+            if (_session == null)
+                return null;
+            BitSorter.Board.EditResult result = _session.LoadProgram(text);
+            if (!result.Done)
+                return result.Refusal;
+            Said(result);
+            if (_session.Replay != null)
+                _fitWavesOnSwitch = true;
+            OpenDock();
+            ShowDockTab(DockTab.Transcript);
+            return null;
         }
 
         /// <summary>Whether the next run to take over is shown whole: one a program was chosen for.</summary>
@@ -94,7 +131,11 @@ namespace BitSorter.View
         {
             Project built = WorkbenchSamples.Chip[sample].Build();
             ProgressStore store = Store();
-            return store == null ? built : BenchChoices.Applied(built, store.SamplePrograms(WorkbenchSamples.Chip[sample].Name));
+            if (store == null)
+                return built;
+            if (store.OwnProgram.Length > 0)
+                built = WorkbenchProcessors.WithProgram(built, store.OwnProgram);
+            return BenchChoices.Applied(built, store.SamplePrograms(WorkbenchSamples.Chip[sample].Name));
         }
 
         /// <summary>
@@ -107,7 +148,15 @@ namespace BitSorter.View
             if (_sample == 0 || choice?.Chosen == null)
                 return;
             ProgressStore store = Store();
-            if (store != null && store.SetSampleProgram(WorkbenchSamples.Chip[_sample].Name, choice.Name, choice.Chosen))
+            if (store == null)
+                return;
+            bool changed = store.SetSampleProgram(WorkbenchSamples.Chip[_sample].Name, choice.Name, choice.Chosen);
+            if (choice.Chosen == WorkbenchProcessors.OwnMember && _session.OwnProgram is string own && own != store.OwnProgram)
+            {
+                store.OwnProgram = own;
+                changed = true;
+            }
+            if (changed)
                 store.Save();
         }
 

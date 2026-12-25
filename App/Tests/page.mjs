@@ -136,6 +136,25 @@ const tests = {
     await p.waitForTimeout(1200);
     await picture(p, 'exercise-check');
   },
+  // A student's machine code typed into the window, a line that is wrong, a file in its place, and the run.
+  async 'a program of the student\'s own'(p) {
+    await press(p, 'YOURS');
+    check('its window opens on the example', await sees(p, 'YOUR OWN PROGRAM') && await sees(p, '5 instructions'));
+    await p.waitForFunction(() => document.activeElement.selectionEnd > 0); // All of it chosen, a frame after the window.
+    await p.keyboard.type('00500513\naddi a0, a0, 1');
+    check('typed over it, a line that is no machine code is said', await sees(p, /^Line 2: addi/));
+    const chooser = p.waitForEvent('filechooser');
+    await press(p, 'OPEN A FILE...');
+    await (await chooser).setFiles({ name: 'double.hex', mimeType: 'text/plain', buffer: Buffer.from('00500513\n00c000ef\n10a02023\n0000006f\n00a50533\n00008067\n') });
+    check('a file takes its place', await sees(p, '6 instructions'));
+    await picture(p, 'own-program');
+    await press(p, 'LOAD AND RUN');
+    check('and runs', await sees(p, 'PROGRAM: YOURS') && await sees(p, /100 = 0000000a/, 15000));
+    await picture(p, 'own-program-run');
+    await p.waitForTimeout(1500);
+    await ready(p);
+    check('it is there after loading the page again', await sees(p, 'PROGRAM: YOURS') && await sees(p, 'TRANSCRIPT'));
+  },
   // Words a design prints, with the characters that part one change of the page from the next: only ever words.
   async 'a design cannot change the page by what it prints'(p) {
     const asked = [];

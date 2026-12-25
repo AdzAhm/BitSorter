@@ -147,7 +147,9 @@ registers, or run round a state machine's loop, is said to have no one latency
 
 **Out of scope:** assembly programming and memory addressing -- software,
 not hardware. Don't reach for them even when an Exercise looks like it could
-stretch that way.
+stretch that way. **A student's own machine code is in scope** (Ahmad, 2026-12-25):
+the processor samples run words an assembler elsewhere made, and there is no
+assembler here.
 
 ## Core decisions
 
@@ -567,7 +569,7 @@ stretch that way.
   either up is `PageShowing`. **The start page gives the three RISC-V processors a section
   of their own** (Part 15h-6c, Ahmad, 2026-11-02): RISC-V PROCESSORS under EXERCISES, a card each
   with its name, a line on what it shows, and SUM, FIBONACCI and ISA, each opening it on that
-  program; they are not rows of SAMPLES, though the S chip still steps through them. Each opens
+  program, and YOURS; they are not rows of SAMPLES, though the S chip still steps through them. Each opens
   its waves on the rows that show it working after clk and rst, the only ports of its top
   (`WorkbenchSamples.StartingRows`, 5.1). **A
   testbench with a parameter of an enum type has a PROGRAM chip** (Part 15h-6c) at the controls'
@@ -583,7 +585,11 @@ stretch that way.
   ModelSim by an export as the member's value, by the testbench's path, `-G/tb/PROGRAM=1` (a bare
   `-GPROGRAM` sets every parameter of the name, a processor's image name among them; its name ModelSim reads as
   characters, and runs another program without a word), or said in a comment where only the
-  code works the value out. **An exercise open puts GOAL and CHECK at the
+  code works the value out. **YOURS is the student's own machine code** (Ahmad, 2026-12-25): the enum's
+  last member, whose image, `rv_own.hex`, `ProgramLoader` fills -- typed, pasted or from a file, read by `MachineCode`
+  (every word all its digits, objdump's listing too) and shown back as instructions, with what these processors do not run
+  as written said beside it. It ends by jumping to itself, `0000006f`, added if there is none, or at 10,000 cycles, and
+  the testbench prints the registers and memory it left. One program for all three processors, in the save as `ownProgram`. **An exercise open puts GOAL and CHECK at the
   controls' row's right end** in its place, the chip beside them made room for: GOAL its brief,
   the hint behind SHOW THE HINT, and CHECK the grade, every failed check a
   TRANSCRIPT line at its moment. An answer is written as code through the CODE switch every circuit

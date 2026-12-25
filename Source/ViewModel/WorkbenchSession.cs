@@ -1967,6 +1967,46 @@ namespace BitSorter.ViewModel
             return Edited(Editor.SetBenchParameter(name, member));
         }
 
+        /// <summary>
+        /// The student's own program as the testbench has it (<see cref="WorkbenchProcessors.OwnFile"/>), or null for a testbench
+        /// that takes none: one with no YOURS to choose, or no such file.
+        /// </summary>
+        public string OwnProgram
+        {
+            get
+            {
+                foreach (BenchChoice choice in Choices)
+                    foreach (string member in choice.Members)
+                        if (member == WorkbenchProcessors.OwnMember)
+                            foreach (ProjectFile file in Project.Files)
+                                if (file.Name == WorkbenchProcessors.OwnFile)
+                                    return file.Text;
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// <paramref name="text"/> put in as the student's own program and run, one undo step (<see cref="MachineCode"/>); refused,
+        /// in its own words, when it is not machine code. Not refused while the circuit is locked, as <see cref="Choose"/> is not.
+        /// </summary>
+        public EditResult LoadProgram(string text)
+        {
+            if (OwnProgram == null)
+                return EditResult.Refused("This testbench takes no program of your own.");
+            MachineCode code = MachineCode.Read(text);
+            if (code.Error != null)
+                return EditResult.Refused(code.Error);
+            foreach (BenchChoice choice in Choices)
+                foreach (string member in choice.Members)
+                    if (member == WorkbenchProcessors.OwnMember)
+                    {
+                        Project was = Project;
+                        EditResult result = Editor.SetBenchParameter(choice.Name, member, new ProjectFile { Name = WorkbenchProcessors.OwnFile, Text = code.Image });
+                        return result.Done && ReferenceEquals(Project, was) ? result : Edited(result);   // the program running: no step
+                    }
+            return EditResult.Refused("This testbench takes no program of your own.");
+        }
+
         /// <summary>The document counted in <paramref name="unit"/> (<see cref="BoardEditor.SetSettings"/>), and replayed: nothing is rescaled, everything is relabelled.</summary>
         public EditResult SetUnit(string unit) =>
             unit == Unit ? EditResult.Ok() : Replayed(Editor.SetSettings(Project.Settings with { TimeUnit = unit }), 0);

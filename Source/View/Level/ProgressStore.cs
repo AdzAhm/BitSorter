@@ -99,6 +99,12 @@ namespace BitSorter.View
         public SampleProgramRecord[] samplePrograms;
 
         /// <summary>
+        /// The student's own machine code, as last loaded (Ahmad, 2026-12-25): one for all three processor samples, so a program
+        /// put on one is there to run on the others. A new key, absent -- the example they come with -- in every older file.
+        /// </summary>
+        public string ownProgram;
+
+        /// <summary>
         /// The code typed into each written module and not applied -- text with an error, which never applies, or text typed
         /// in the moment before -- under the key of the document it was typed into (Ahmad, 2026-11-03: kept as a draft, shown
         /// back in the editor marked not applied, never lost on opening another circuit or a sample, or quitting). A new key,
@@ -346,6 +352,7 @@ namespace BitSorter.View
             _imported.Clear();
             _lastOpen = "";
             _samplePrograms.Clear();
+            OwnProgram = "";
             _drafts.Clear();
             _exerciseBests.Clear();
             LoadedFormat = 0;
@@ -452,6 +459,7 @@ namespace BitSorter.View
                     foreach (SampleProgramRecord chosen in file.samplePrograms)
                         if (chosen != null)
                             SetSampleProgram(chosen.sample, chosen.parameter, chosen.member);
+                OwnProgram = file.ownProgram ?? "";
                 if (file.drafts != null)
                     foreach (DraftRecord draft in file.drafts)
                         if (draft != null && !string.IsNullOrEmpty(draft.key) && !string.IsNullOrEmpty(draft.module) && draft.text != null)
@@ -561,6 +569,7 @@ namespace BitSorter.View
                     lastOpen = _lastOpen,
                     exerciseBests = ExerciseBestRecords(),
                     samplePrograms = _samplePrograms.ToArray(),
+                    ownProgram = OwnProgram,
                     drafts = _drafts.ToArray(),
                 };
 
@@ -655,6 +664,7 @@ namespace BitSorter.View
             _imported.Clear();
             _lastOpen = "";
             _samplePrograms.Clear();
+            OwnProgram = "";
             _drafts.Clear();
             _exerciseBests.Clear();
             Save();
@@ -848,6 +858,9 @@ namespace BitSorter.View
                     return i;
             return -1;
         }
+
+        /// <summary>The student's own machine code, as last loaded on a processor sample; empty for none. Not written until <see cref="Save"/>.</summary>
+        public string OwnProgram { get; set; } = "";
 
         /// <summary>The programs last chosen on <paramref name="sample"/>, by parameter; empty for none.</summary>
         public IReadOnlyDictionary<string, string> SamplePrograms(string sample)

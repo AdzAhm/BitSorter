@@ -5,6 +5,9 @@ const LOGO = { 'logo mark': ['#bs-b', '0 0 128 128'], 'logo name': ['#bs-wm', '0
 const SVG = 'http://www.w3.org/2000/svg';
 const END = '\u001e', BAR = '\u001f';
 
+/** A field to type in: one line, or many. */
+export const isField = (e) => !!e && (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA');
+
 export class Shell {
   constructor(root, heap, typed) {
     this.root = root;
@@ -39,10 +42,10 @@ export class Shell {
       e._words.append(e._line);
       e.append(e._words);
       e._first = 1;
-    } else if (sort === 'i') {
+    } else if (sort === 'i' || sort === 'm') {
       e.classList.add('i');
-      const f = (e._field = document.createElement('input'));
-      f.type = 'text';
+      const f = (e._field = document.createElement(sort === 'm' ? 'textarea' : 'input'));
+      if (sort === 'i') f.type = 'text';
       f.spellcheck = false;
       f.autocomplete = 'off';
       f.setAttribute('autocapitalize', 'off');
@@ -71,7 +74,7 @@ export class Shell {
   }
 
   chosen(f) {
-    if (f && f._id && f.tagName === 'INPUT') this.tell(f, false);
+    if (isField(f) && f._id) this.tell(f, false);
   }
 
   shell(changes) {
@@ -139,7 +142,7 @@ export class Shell {
     const now = document.activeElement, field = this.focused && this.byId.get(this.focused)?._field;
     if (field) {
       if (now !== field) field.focus({ preventScroll: true });
-    } else if (now && now.tagName === 'INPUT' && now._id) now.blur();
+    } else if (isField(now) && now._id) now.blur();
   }
 
   measure(ids, places, count) {

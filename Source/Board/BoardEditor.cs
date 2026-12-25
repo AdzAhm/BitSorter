@@ -1009,16 +1009,20 @@ namespace BitSorter.Board
         /// <summary>
         /// The testbench's own parameter <paramref name="name"/> given <paramref name="value"/> for every run of the project
         /// (Part 15h-6c): a processor's PROGRAM, FIBONACCI. One step; null gives it back what its declaration gives it, and the
-        /// value it already has is no step at all.
+        /// value it already has is no step at all. With <paramref name="file"/>, a memory image that goes with the value -- a
+        /// student's own program -- put in place of the project's file of its name, in the same step.
         /// </summary>
-        public EditResult SetBenchParameter(string name, string value)
+        public EditResult SetBenchParameter(string name, string value, ProjectFile file = null)
         {
             if (string.IsNullOrWhiteSpace(name))
                 return EditResult.Refused("A parameter needs a name.");
             ProjectSettings settings = Project.Settings ?? new ProjectSettings();
             IReadOnlyDictionary<string, string> was = settings.BenchParameters;
             string current = was != null && was.TryGetValue(name, out string given) ? given : null;
-            if (current == value)
+            IReadOnlyList<ProjectFile> files = file == null ? Project.Files : Replaced(Project.Files, file);
+            if (files == null)
+                return EditResult.Refused("The project has no file called " + file.Name + ".");
+            if (current == value && ReferenceEquals(files, Project.Files))
                 return EditResult.Ok();
             var values = was != null ? new Dictionary<string, string>(was.Count + 1, StringComparer.Ordinal) : new Dictionary<string, string>(StringComparer.Ordinal);
             if (was != null)
@@ -1028,7 +1032,7 @@ namespace BitSorter.Board
                 values.Remove(name);
             else
                 values[name] = value;
-            Project next = Project with { Settings = settings with { BenchParameters = values.Count == 0 ? null : values } };
+            Project next = Project with { Files = files, Settings = settings with { BenchParameters = values.Count == 0 ? null : values } };
 
             // What does not elaborate with it is refused in the code's own words, before it is a step (the review: the run
             // made with it threw); and a written testbench's run is shown to where it stops, each program at its own time.
@@ -1045,6 +1049,22 @@ namespace BitSorter.Board
             if (next.Bench != null && next.Stimulus != null)
                 next = next with { Stimulus = next.Stimulus with { End = ProjectImporter.RunEnd(next, elaboration, out _) } };
             return Commit(next);
+        }
+
+        /// <summary><paramref name="files"/> with <paramref name="file"/> in place of the one of its name; the same list if it is there already, null if none has the name.</summary>
+        private static IReadOnlyList<ProjectFile> Replaced(IReadOnlyList<ProjectFile> files, ProjectFile file)
+        {
+            for (int i = 0; i < files.Count; i++)
+            {
+                if (files[i].Name != file.Name)
+                    continue;
+                if (files[i].Text == file.Text)
+                    return files;
+                var made = new List<ProjectFile>(files);
+                made[i] = file;
+                return made;
+            }
+            return null;
         }
 
         /// <summary>

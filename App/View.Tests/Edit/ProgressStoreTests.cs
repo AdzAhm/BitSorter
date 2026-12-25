@@ -69,6 +69,21 @@ namespace BitSorter.EditMode.Tests
         // -----------------------------------------------------------------
 
         [Test]
+        public void TheStudentsOwnProgram_IsKept_AndClearedWithTheRest()
+        {
+            var store = new ProgressStore(_path);
+            store.Load();
+            Assert.AreEqual("", store.OwnProgram);
+            store.OwnProgram = "00500513  // 5\n0000006f\n";
+            store.Save();
+            var again = new ProgressStore(_path);
+            again.Load();
+            Assert.AreEqual("00500513  // 5\n0000006f\n", again.OwnProgram);
+            again.Clear();
+            Assert.AreEqual("", again.OwnProgram);
+        }
+
+        [Test]
         public void CompletionSurvivesARestart()
         {
             var first = new ProgressStore(_path);

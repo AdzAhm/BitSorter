@@ -4238,6 +4238,23 @@ testbench with a parameter of an enum type; and 2026-11-02, the processors a sec
   Mode, a processor opened from the start page on Fibonacci and its chip's menu running ISA; shot 74, the chooser open;
   shots 68 to 72 on ISA, whose run reaches the moments they show.
 
+**A student's own machine code** (Ahmad, 2026-12-25: "Should students be able to load their own machine code into the
+processor?" -- yes). `rv_program_t` has a fourth member, YOURS, which runs `rv_own.hex` from a memory of zeros
+(`rv_zero.hex`) and registers of zeros but sp, the memory's end (`rv_regs.hex`), and is checked against nothing.
+- **It ends by jumping to itself**, `0000006f`, as a bare program does: the testbench sees the jump as each processor
+  makes it -- the next pc equal to this one's; in the multicycle, not in fetch; in the pipelined, in execute, a second time
+  round, when what was ahead of it has been written back -- and prints the registers and words of memory that are not 0.
+  One that never ends is stopped at 10,000 cycles, which a browser takes some seconds over, a frame's worth at a time.
+- **`MachineCode` (view-model) reads the text**: 8 hex digits a word or 32 binary, `_`, `0x`, comments of `//`, `#` and `;`,
+  and objdump's lines. `$readmemh` fills a short word with zeros and says nothing, so a word with a digit lost is refused
+  here, with its line; so is assembly, which there is no assembler for. A word these processors do not run as written -- a
+  byte load is a word's, a multiplication an addition -- is said, not refused. The image keeps the student's comments.
+- **`WorkbenchSession.LoadProgram` is one undo step**: the image and PROGRAM together (`BoardEditor.SetBenchParameter`'s file).
+- **`ProgramLoader`** is the window: the text on the left, each word as an instruction on the right. YOURS, on a card or the
+  chip, opens it. The page has a second kind of field for it, of many lines (`TextField.multiline`, a textarea).
+- **The registers' names are a parameter of each testbench**, not a function in `rv32i.svh`: a project includes that file in
+  every module, and `ControllerReader` reads no module with a function, so STATES lost two of the three control units.
+
 **As built in Part 15h-5: the drawing of code and its code linked** (Ahmad's choice, 2026-11-01, in place of the
 DRAWING dock tab first planned: the circuit window already shows the drawing while the dock's CODE tab shows the code,
 so what was missing was the link between them).
