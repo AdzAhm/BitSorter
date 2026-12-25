@@ -34,7 +34,7 @@ cpSync(join(app, 'page', native < 0 ? 'wasm.js' : 'native.js'), join(dist, 'core
 for (const name of ['index.html', 'main.js', 'draw.js', 'shell.js', 'keys.js', 'files.js', 'unity.js', 'codemirror.js', 'style.css', 'favicon.ico', 'fonts']) cpSync(join(app, 'page', name), join(dist, name), { recursive: true });
 // The page's Content-Security-Policy: the scripts written in it run by their hashes, and the download's page may open its program's socket.
 const page = readFileSync(join(dist, 'index.html'), 'utf8').replaceAll('\r\n', '\n');   // a browser hashes them with its own line ends
-const hashes = [...page.matchAll(/<script>([^]*?)<\/script>/g)].map(([, script]) => `'sha256-${createHash('sha256').update(script).digest('base64')}'`);
+const hashes = page.split('<script>').slice(1).map((from) => `'sha256-${createHash('sha256').update(from.slice(0, from.indexOf('</script>'))).digest('base64')}'`);
 const policy = /'scripts';(.*connect-src 'self')/;
 if (!hashes.length || !policy.test(page)) throw new Error('index.html has no script, or no place in its policy for their hashes');
 writeFileSync(join(dist, 'index.html'), page.replace(policy, (_, rest) => hashes.join(' ') + ';' + rest + (native < 0 ? '' : ' ws://127.0.0.1:*')));
