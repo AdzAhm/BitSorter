@@ -134,11 +134,29 @@ namespace BitSorter.View
         /// <summary>The frames left until what this launch opened counts as opened; 0 once it has, or with nothing opened.</summary>
         private int _launchWatch;
 
+        /// <summary>The mark taken off as the focus went (<see cref="UnmarkTheLaunch"/>), to put back if a frame follows; or 0.</summary>
+        private int _unmarked;
+
         /// <summary>The launch's mark taken off once what it opened has stayed up: called every frame.</summary>
         private void WatchTheLaunch()
         {
             if (_launchWatch > 0 && --_launchWatch == 0)
                 Preferences.SetInt(OpeningKey, 0);
+            else if (_unmarked != 0)
+                Preferences.SetInt(OpeningKey, _unmarked);
+            _unmarked = 0;
+        }
+
+        /// <summary>
+        /// The mark off as the focus goes, which is all a browser's page hears as its tab closes: on a slow computer a tab closed
+        /// before <see cref="SurvivedFrames"/> frames read as a stop (2026-12-25). A page that goes on is marked again on its next frame.
+        /// </summary>
+        private void UnmarkTheLaunch()
+        {
+            if (_launchWatch == 0 || _unmarked != 0)
+                return;
+            _unmarked = Preferences.GetInt(OpeningKey, 0);
+            Preferences.SetInt(OpeningKey, 0);
         }
 
         private void OnApplicationQuit()
@@ -190,8 +208,6 @@ namespace BitSorter.View
                 // the last launch, over the reference circuit, since a recovery that built it first stopped too, every launch
                 // (save-6); and then the reference is what opens next, rather than the start page over MY CIRCUIT, until it is
                 // opened on purpose. Only that stop puts the reference under the page (the save-6 fix's review: every one did).
-                // A page closed within SurvivedFrames of a launch onto the start page reads as such a stop too -- in a browser
-                // nothing runs as a tab closes to take the mark off -- and costs the reference opening once in its place.
                 Preferences.SetInt(OpeningKey, 0);
                 bool myCircuit = stopped == OpeningMyCircuit;
                 _documentKey = WorkbenchSamples.MyCircuitKey;
