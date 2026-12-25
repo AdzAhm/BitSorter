@@ -185,9 +185,8 @@ namespace BitSorter.View
         /// second after an edit. **With it, the code typed into its written modules and not applied** (Ahmad, 2026-11-03:
         /// kept as a draft, <see cref="WorkbenchSession.Drafts"/>), which the next session opened on it is given back, so
         /// opening another circuit or a sample, and quitting the desktop build -- each of which keeps the circuit open at once --
-        /// never lose it; typing alone is written <see cref="DraftDelay"/> after it changed. **A browser runs nothing as its tab
-        /// closes** (no OnApplicationQuit), so there what was typed in the last <see cref="DraftDelay"/> seconds before -- an edit
-        /// in the last half second -- is lost unless the page lost the focus first. The samples are never written.
+        /// never lose it; typing alone is written <see cref="DraftDelay"/> after it changed. In a browser the page says the focus is lost
+        /// as its tab closes or goes behind another (App/page/main.js), which keeps it at once. The samples are never written.
         /// </summary>
         private void KeepMyCircuit(bool now)
         {
@@ -258,7 +257,7 @@ namespace BitSorter.View
         /// Code typed inside the editor's pause applied, so the keep that follows writes it (Part 16d's sweep): as BitSorter
         /// closes, or as a desktop build is put behind another window (<see cref="CodeDocument.AppliedAsTheFocusGoes"/>), where
         /// no frame may come to end the pause. Code that cannot apply is kept as its module's draft (Ahmad's decision,
-        /// 2026-11-03), so nothing is said; a sample keeps nothing. A browser runs nothing as its tab closes.
+        /// 2026-11-03), so nothing is said; a sample keeps nothing. A browser hears the focus go as its tab closes.
         /// </summary>
         private void KeepTheTypedCode() => LeaveTheTypedCode();
 

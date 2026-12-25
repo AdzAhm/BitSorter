@@ -64,6 +64,9 @@ async function pipeline(p, name = 'pipeline') {
 }
 
 const only = process.env.ONLY;
+// The view answers a key a frame or two after it: counted in frames, since a machine with no graphics card draws a few a second.
+const answered = async (p) => p.waitForFunction((n) => window.bitSorter.frames > n + 3, await p.evaluate(() => window.bitSorter.frames));
+
 const tests = {
   // A save the Unity version made (unity-save.json), in the database it keeps, beside another game's on the same site.
   async 'a save from the Unity version is brought over'(p) {
@@ -164,33 +167,88 @@ const tests = {
     check('Enter opens it', await sees(p, 'NOTHING SELECTED') && await p.waitForFunction(() => ![...document.querySelectorAll('.x')].some((x) => x.textContent === 'SAMPLES' && x.checkVisibility())).then(() => true, () => false));
     check('to PAUSE', await to('PAUSE'), await on());
     await p.keyboard.press('Space');
-    await p.waitForTimeout(300);
+    await answered(p);
     check('Space presses it, and does not play as well', await on() === 'PLAY', await on());
     check('to a field', await to('run to'), await on());
-    await p.waitForTimeout(100);
+    await answered(p);
     await p.keyboard.type('5');
     await p.keyboard.press('Tab');
-    await p.waitForTimeout(200);
+    await answered(p);
     check('and out of it, the keyboard the button\'s', await p.evaluate(() => document.activeElement.classList.contains('b')), await on());
     await p.keyboard.press('e');
     check('and the workbench has its keys back', await sees(p, /VCD/));
     await p.keyboard.press('Escape');
     check('to FILE', await to('FILE', true), await on());
     await p.keyboard.press('Enter');
-    await p.waitForTimeout(200);
+    await answered(p);
     await p.keyboard.press('Tab');
     const item = await on();
     check('in its menu', item !== 'HOME' && item !== 'EXERCISES' && item !== 'FILE', item);
     for (let i = 0; i < 30; i++) await p.keyboard.press('Tab');
     check('and round it, never behind it', !['HOME', 'EXERCISES', 'FILE', ''].includes(await on()), await on());
     await p.keyboard.press('Escape');
-    await p.waitForTimeout(200);
+    await answered(p);
     await p.keyboard.press('Tab');
     check('and with it closed, back to FILE', await on() === 'FILE', await on());
     const bare = await p.evaluate(() => [...document.querySelectorAll('.b')].filter((b) => b.getAttribute('role') !== 'button' || !(b.getAttribute('aria-label') || b._line.textContent)).length);
     check('every button is one to a screen reader, and has a name', bare === 0, bare);
     await p.evaluate(() => [...document.querySelectorAll('.b')].find((b) => b._line.textContent === 'EXERCISES').click());
     check('a screen reader\'s press opens a page', await sees(p, /^Pick an exercise/));
+  },
+  // A browser that will not write says so while there is still something to export, and a write that works later ends it.
+  async 'a save the browser refuses is said'(p) {
+    if (program) return;
+    const card = (await words(p)).find((w) => w.text === 'MY CIRCUIT' && w.y > 200);
+    await p.mouse.click(card.x, card.y, { delay: 40 });
+    await p.waitForTimeout(400);
+    check('nothing is said while saving works', !(await find(p, /could not save/i)));
+    await p.evaluate(() => {
+      window.told = 0;
+      const put = IDBObjectStore.prototype.put, tell = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (...a) { window.told++; return tell.apply(this, a); };
+      IDBObjectStore.prototype.put = function () { throw new DOMException('full', 'QuotaExceededError'); };
+      window.allowSaves = () => { IDBObjectStore.prototype.put = put; };
+    });
+    await press(p, 'NOT');
+    await p.mouse.click(700, 400, { delay: 40 });
+    await p.keyboard.press('Escape');
+    check('a save refused is said', await sees(p, /could not save/i, 4000), JSON.stringify((await words(p)).map((w) => w.text).slice(0, 25)));
+    await picture(p, 'save-refused');
+    check('and no other tab is told of it', await p.evaluate(() => window.told) === 0);
+    await p.evaluate(() => window.allowSaves());
+    let still = true;
+    for (const end = Date.now() + 9000; still && Date.now() < end; await p.waitForTimeout(100)) still = !!(await find(p, /could not save/i));
+    check('it is tried again, and no longer said once written', !still);
+    check('and the other tabs are told then', await p.evaluate(() => window.told) === 1);
+    await ready(p);
+    await p.mouse.click(826, 464, { delay: 40 });
+    check('the part is there after loading the page again', await sees(p, /^NOT g1/));
+  },
+  async 'a browser that keeps nothing is said'(p) {
+    if (program) return;
+    await p.addInitScript(() => { IDBFactory.prototype.open = () => { throw new DOMException('denied', 'SecurityError'); }; });
+    await ready(p);
+    const card = (await words(p)).find((w) => w.text === 'MY CIRCUIT' && w.y > 200);
+    await p.mouse.click(card.x, card.y, { delay: 40 });
+    check('it is said as a circuit is opened', await sees(p, /saves nothing here/i), JSON.stringify((await words(p)).map((w) => w.text).slice(0, 25)));
+    await picture(p, 'no-storage');
+  },
+  // Closed inside the half second an edit waits to be written: the page writes it as it goes.
+  async 'an edit is kept as the page is closed'(p) {
+    if (program) return;
+    const card = (await words(p)).find((w) => w.text === 'MY CIRCUIT' && w.y > 200);
+    await p.mouse.click(card.x, card.y, { delay: 40 });
+    await p.waitForTimeout(1500);
+    const w = await find(p, 'NOT');
+    await p.mouse.click(w.x, w.y, { delay: 40 });
+    await p.waitForTimeout(200);
+    await p.mouse.click(700, 400, { delay: 40 });
+    await p.waitForFunction((n) => window.bitSorter.frames > n + 1, await p.evaluate(() => window.bitSorter.frames));
+    const next = await p.context().newPage();
+    await p.close({ runBeforeUnload: true });
+    await ready(Object.assign(next, { url: p.url }));
+    await next.mouse.click(826, 464, { delay: 40 });
+    check('the part placed as it closed is there', await sees(next, /^NOT g1/), JSON.stringify((await words(next)).map((x) => x.text).slice(0, 12)));
   },
   async 'an exercise'(p) {
     await press(p, /^START: 1/);
@@ -203,6 +261,46 @@ const tests = {
     const verdict = await p.evaluate(() => { const x = [...document.querySelectorAll('#shell .x')].find((e) => /^CHECK: .* failed/.test(e.textContent) && e.checkVisibility()); return x && getComputedStyle(x).fontFamily; });
     check('a failed CHECK is said in bold', /bs2/.test(verdict), verdict);
     await picture(p, 'exercise-check');
+  },
+  // A student's machine code typed into the window, a line that is wrong, a file in its place, and the run.
+  async 'a program of the student\'s own'(p) {
+    await press(p, 'YOURS');
+    check('its window opens on the example', await sees(p, 'YOUR OWN PROGRAM') && await sees(p, '5 instructions'));
+    await p.waitForFunction(() => document.activeElement.selectionEnd > 0); // All of it chosen, a frame after the window.
+    await p.keyboard.type('00500513\naddi a0, a0, 1');
+    check('typed over it, a line that is no machine code is said', await sees(p, /^Line 2: addi/));
+    const round = [];
+    for (let i = 0; i < 8; i++) {
+      await p.keyboard.press('Tab');
+      await answered(p);
+      round.push(await p.evaluate(() => { const e = document.activeElement; return e.tagName === 'TEXTAREA' ? 'the code' : e._line?.textContent; }));
+    }
+    check('Tab goes out of the code, round the window and into it again', round.includes('OPEN A FILE...') && round.includes('LOAD AND RUN') && round.indexOf('the code') > 0, round.join());
+    const chooser = p.waitForEvent('filechooser');
+    await press(p, 'OPEN A FILE...');
+    await (await chooser).setFiles({ name: 'double.hex', mimeType: 'text/plain', buffer: Buffer.from('00500513\n00c000ef\n10a02023\n0000006f\n00a50533\n00008067\n') });
+    check('a file takes its place', await sees(p, '6 instructions'));
+    await picture(p, 'own-program');
+    await press(p, 'LOAD AND RUN');
+    check('and runs', await sees(p, 'PROGRAM: YOURS') && await sees(p, /100 = 0000000a/, 15000));
+    await picture(p, 'own-program-run');
+    await p.waitForTimeout(1500);
+    await ready(p);
+    check('it is there after loading the page again', await sees(p, 'PROGRAM: YOURS') && await sees(p, 'TRANSCRIPT'));
+  },
+  // Words a design prints, with the characters that part one change of the page from the next: only ever words.
+  async 'a design cannot change the page by what it prints'(p) {
+    const asked = [];
+    p.on('request', (r) => asked.push(r.url()));
+    const says = '%cN900001%ct%cplanted%cS900001%cposition:fixed;left:200px;top:200px;width:600px;height:80px;background:url(planted.png)%cT900001%cPLANTED%cR900001%c';
+    const codes = [...says.matchAll(/%c/g)].map((_, i) => ([0, 3, 5, 7, 8].includes(i) ? 30 : 31)).join(', ');
+    const chooser = p.waitForEvent('filechooser');
+    await press(p, 'IMPORT A PROJECT');
+    await (await chooser).setFiles({ name: 't.sv', mimeType: 'text/plain', buffer: Buffer.from(`module t; initial begin $display("${says}", ${codes}); #1 $finish; end endmodule\n`) });
+    check('it opens', await sees(p, /^imported t/, 15000));
+    await press(p, 'TRANSCRIPT');
+    check('its line is in the transcript', await sees(p, /N900001/, 15000));
+    check('and nothing of its own is on the page', !(await find(p, 'PLANTED')) && !(await p.$('[data-name=planted]')) && !asked.some((u) => u.includes('planted')));
   },
   async 'styles, the counter and settings'(p) {
     await press(p, 'REFERENCE');

@@ -136,13 +136,14 @@ namespace BitSorter.Ci.Oracle
             CollectionAssert.Contains(lines, "left: vx=0 ab=0 eq=1 word=1 wordi=1 mixed=0 cast=1 inv=0 waited=0 pr=1", string.Join("\n", lines));
         }
 
-        /// <summary>The images every processor's program needs: all three programs', each with what it should leave, and the data.</summary>
+        /// <summary>The images every processor's program needs: all three programs', each with what it should leave, the data, and a student's own with what it starts from.</summary>
         private const string Programs =
             "processor/rv_sum.hex,processor/rv_sum_expected.hex,processor/rv_fib.hex,processor/rv_fib_expected.hex," +
-            "processor/rv_isa.hex,processor/rv_isa_expected.hex,processor/rv_data.hex";
+            "processor/rv_isa.hex,processor/rv_isa_expected.hex,processor/rv_data.hex," +
+            "processor/rv_own.hex,processor/rv_zero.hex,processor/rv_regs.hex";
 
         /// <summary>
-        /// Each processor running each of its three programs (Part 15h-6c), its testbench's PROGRAM given as a simulator's
+        /// Each processor running each of its programs (Part 15h-6c), a student's own among them, its testbench's PROGRAM given as a simulator's
         /// command line gives it -- here by <see cref="Elaborator.Elaborate(SyntaxTree, string, IReadOnlyDictionary{string, Expression}, GateLevelRules)"/>,
         /// Icarus's by -P with the member's value -- and held to Icarus on every signal and every printed line, its own PASS
         /// among them.
@@ -150,12 +151,15 @@ namespace BitSorter.Ci.Oracle
         [TestCase("processor/scpu.sv", "scpu_tb", "SUM", 0)]
         [TestCase("processor/scpu.sv", "scpu_tb", "FIBONACCI", 1)]
         [TestCase("processor/scpu.sv", "scpu_tb", "ISA", 2)]
+        [TestCase("processor/scpu.sv", "scpu_tb", "YOURS", 3)]
         [TestCase("processor/mcpu.sv", "mcpu_demo_tb", "SUM", 0)]
         [TestCase("processor/mcpu.sv", "mcpu_demo_tb", "FIBONACCI", 1)]
         [TestCase("processor/mcpu.sv", "mcpu_demo_tb", "ISA", 2)]
+        [TestCase("processor/mcpu.sv", "mcpu_demo_tb", "YOURS", 3)]
         [TestCase("processor/pcpu.sv", "pcpu_tb", "SUM", 0)]
         [TestCase("processor/pcpu.sv", "pcpu_tb", "FIBONACCI", 1)]
         [TestCase("processor/pcpu.sv", "pcpu_tb", "ISA", 2)]
+        [TestCase("processor/pcpu.sv", "pcpu_tb", "YOURS", 3)]
         public void EachProcessor_RunsEachProgram_AsIcarusDoes(string file, string top, string program, int value)
         {
             var name = new NameExpression();
@@ -167,12 +171,15 @@ namespace BitSorter.Ci.Oracle
         [TestCase("processor/scpu.sv", "scpu_tb", "SUM", 0)]
         [TestCase("processor/scpu.sv", "scpu_tb", "FIBONACCI", 1)]
         [TestCase("processor/scpu.sv", "scpu_tb", "ISA", 2)]
+        [TestCase("processor/scpu.sv", "scpu_tb", "YOURS", 3)]
         [TestCase("processor/mcpu.sv", "mcpu_demo_tb", "SUM", 0)]
         [TestCase("processor/mcpu.sv", "mcpu_demo_tb", "FIBONACCI", 1)]
         [TestCase("processor/mcpu.sv", "mcpu_demo_tb", "ISA", 2)]
+        [TestCase("processor/mcpu.sv", "mcpu_demo_tb", "YOURS", 3)]
         [TestCase("processor/pcpu.sv", "pcpu_tb", "SUM", 0)]
         [TestCase("processor/pcpu.sv", "pcpu_tb", "FIBONACCI", 1)]
         [TestCase("processor/pcpu.sv", "pcpu_tb", "ISA", 2)]
+        [TestCase("processor/pcpu.sv", "pcpu_tb", "YOURS", 3)]
         public void EachProcessor_RunsEachProgram_AsModelSimDoes(string file, string top, string program, int value)
         {
             var name = new NameExpression();
@@ -267,9 +274,11 @@ namespace BitSorter.Ci.Oracle
                 .Select(m => m.Text)
                 .ToArray();
 
-            // A processor's testbench checks its own results: agreeing on a FAIL or a TIMEOUT is no pass (the review of #121).
+            // A processor's testbench checks its own results, but a student's program's: agreeing on a FAIL or a TIMEOUT is no pass (the review of #121).
             if (file.StartsWith("processor/", StringComparison.Ordinal))
-                CollectionAssert.Contains(bitSorterLines, "PASS: every result as expected", string.Join("\n", bitSorterLines));
+                CollectionAssert.Contains(bitSorterLines, program?.Theirs.EndsWith("PROGRAM=3", StringComparison.Ordinal) == true
+                    ? "  100 = 0000000d  13"   // the student's own checks nothing: what the example leaves
+                    : "PASS: every result as expected", string.Join("\n", bitSorterLines));
 
             var misprinted = new List<string>();
             for (int i = 0; i < Math.Max(icarusLines.Length, bitSorterLines.Length); i++)

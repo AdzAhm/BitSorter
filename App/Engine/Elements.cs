@@ -229,7 +229,7 @@ namespace UnityEngine.UIElements
         {
             Out.Append(what).Append(id);
             if (rest != null)
-                Out.Append('\u001f').Append(rest);
+                Out.Append('\u001f').Append(rest.Replace('\u001e', '\ufffd'));   // a file's own words may have one, which would end this change and begin another
             Out.Append('\u001e');
             _laid = false;
             _pickedFrame = -1;
@@ -1081,7 +1081,8 @@ namespace UnityEngine.UIElements
         /// <summary>The part of a field its words stand in, which the page makes a real field of.</summary>
         internal sealed class Typed : TextElement
         {
-            internal override char Sort => 'i';
+            internal bool Many;
+            internal override char Sort => Many ? 'm' : 'i';
             internal override void TellWords(Panel to) { }
         }
 
@@ -1105,7 +1106,8 @@ namespace UnityEngine.UIElements
         public ITextSelection textSelection => this;
         public bool hideSoftKeyboard { get; set; }
         public bool isDelayed { get; set; }
-        public bool multiline { get; set; }
+        /// <summary>Whether it takes many lines, which the page needs to know as it makes the field: set as the field is made.</summary>
+        public bool multiline { get => Words.Many; set => Words.Many = value; }
         public int maxLength { get; set; } = -1;
         public bool isReadOnly { get; set; }
         public int cursorIndex => _focus;

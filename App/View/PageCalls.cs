@@ -21,6 +21,7 @@ namespace BitSorter.View
         public virtual void SaveRead(string stamp, string path) { }
         public virtual int SaveWrittenElsewhere() => 0;
         public virtual void SaveWritten(string stamp, string path) { }
+        public virtual int SaveTrouble() => 0;
         public virtual void SaveReload() { }
         public virtual void Download(string name, byte[] bytes, string mime) { }
         public virtual void PickFiles(int folder, int maxFiles, int maxFileSize, int maxTotalSize) { }
@@ -49,6 +50,7 @@ namespace BitSorter.View
         internal static void BitSorterSaveRead(string stamp, string path) => Page.SaveRead(stamp, path);
         internal static int BitSorterSaveWrittenElsewhere() => Page.SaveWrittenElsewhere();
         internal static void BitSorterSaveWritten(string stamp, string path) => Page.SaveWritten(stamp, path);
+        internal static int BitSorterSaveTrouble() => Page.SaveTrouble();
         internal static void BitSorterSaveReload() => Page.SaveReload();
         internal static void BitSorterDownload(string name, byte[] bytes, int length, string mime) => Page.Download(name, bytes, mime);
         internal static void BitSorterPickFiles(int folder, int maxFiles, int maxFileSize, int maxTotalSize) => Page.PickFiles(folder, maxFiles, maxFileSize, maxTotalSize);

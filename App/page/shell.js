@@ -1,7 +1,13 @@
 // The page's copy of the shell: each frame the view says what changed, a line a change, and asks where things came out.
+// The logo, which is the page's own drawing (index.html, by App/logo/make.mjs): what the view calls these shows it. Never on a
+// sheet of its own, as a line is drawn: Chromium left the strip round the header's undrawn over the start page in a picture of it.
+const LOGO = { 'logo mark': ['#bs-b', '0 0 128 128'], 'logo name': ['#bs-wm', '0 0 4078 732'] };
+const SVG = 'http://www.w3.org/2000/svg';
 const END = '\u001e', BAR = '\u001f';
 
 const called = (name) => (name || 'button').replace(/^Workbench /, '');
+/** A field to type in: one line, or many. */
+export const isField = (e) => !!e && (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA');
 
 export class Shell {
   constructor(root, heap, typed) {
@@ -47,10 +53,10 @@ export class Shell {
         e.tabIndex = -1; // Tab goes round them by keys.js
         this.call(e);
       }
-    } else if (sort === 'i') {
+    } else if (sort === 'i' || sort === 'm') {
       e.classList.add('i');
-      const f = (e._field = document.createElement('input'));
-      f.type = 'text';
+      const f = (e._field = document.createElement(sort === 'm' ? 'textarea' : 'input'));
+      if (sort === 'i') f.type = 'text';
       f.spellcheck = false;
       f.autocomplete = 'off';
       f.setAttribute('autocapitalize', 'off');
@@ -62,6 +68,15 @@ export class Shell {
       e.append(f);
       e._first = 1;
     } else if (sort === 's') e.classList.add('s');
+    if (LOGO[name]) {
+      const s = document.createElementNS(SVG, 'svg'), use = document.createElementNS(SVG, 'use');
+      use.setAttribute('href', LOGO[name][0]);
+      s.setAttribute('viewBox', LOGO[name][1]);
+      s.style.cssText = 'display:block;width:100%;height:100%;fill:currentColor';
+      s.append(use);
+      e.append(s);
+      e._first = 1;
+    }
     this.byId.set(id, e);
     return e;
   }
@@ -78,7 +93,7 @@ export class Shell {
   }
 
   chosen(f) {
-    if (f && f._id && f.tagName === 'INPUT') this.tell(f, false);
+    if (isField(f) && f._id) this.tell(f, false);
   }
 
   shell(changes) {
@@ -153,7 +168,7 @@ export class Shell {
     const now = document.activeElement, field = this.focused && this.byId.get(this.focused)?._field;
     if (field) {
       if (now !== field) field.focus({ preventScroll: true });
-    } else if (now && now.tagName === 'INPUT' && now._id) now.blur();
+    } else if (isField(now) && now._id) now.blur();
   }
 
   measure(ids, places, count) {

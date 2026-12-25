@@ -95,12 +95,15 @@ namespace BitSorter.View
         {
             _header = Strip("header", TitleTop, HeaderHeight);
 
-            Label title = ShellTheme.Label("title", AppName, UiType.Heading, palette.Text, TextAnchor.MiddleLeft, bold: true);
-            ShellTheme.Place(title, 0f, 0f, 240f, HeaderHeight);
+            VisualElement mark = BrandView.Mark(MarkSize), title = BrandView.Letters(TitleHeight, palette.Text);
+            ShellTheme.Place(mark, 0f, 0.5f * (HeaderHeight - MarkSize), MarkSize, MarkSize);
+            _header.Add(mark);
+            float titleLeft = MarkSize + 10f;
+            ShellTheme.Place(title, titleLeft, 0.5f * (HeaderHeight - TitleHeight), BrandView.LettersWidth(TitleHeight), TitleHeight);
             _header.Add(title);
 
             // The app's menus after its name (Part 15a).
-            float left = UiTheme.TextWidth(AppName, UiType.Heading) * 1.08f + 18f;
+            float left = titleLeft + BrandView.LettersWidth(TitleHeight) + 18f;
             left = MenuChip(HomeButton, "HOME", left, ShowHome, palette);
             left = MenuChip(FileButton, "FILE", left, OpenFileMenu, palette);
             left = MenuChip(ExercisesButton, "EXERCISES", left, ShowExercises, palette);
@@ -154,8 +157,8 @@ namespace BitSorter.View
         /// <summary>How tall the header's row is: the title, its line and SAMPLE.</summary>
         private const float HeaderHeight = 40f;
 
-        /// <summary>What the header calls the app.</summary>
-        public const string AppName = "BITSORTER";
+        /// <summary>The logo in the header: the b's side, and how tall the name's letters are.</summary>
+        private const float MarkSize = 36f, TitleHeight = 21f;
 
         /// <summary>One of the app's menus in the header, at <paramref name="left"/>, as wide as its word; where the next goes.</summary>
         private float MenuChip(string name, string caption, float left, System.Action chosen, SchematicPalette palette)

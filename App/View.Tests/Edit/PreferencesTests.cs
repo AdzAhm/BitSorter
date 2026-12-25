@@ -9,10 +9,10 @@ namespace BitSorter.EditMode.Tests
     /// <see cref="Preferences"/>: the seam that keeps a test run out of the machine's own settings.
     /// </summary>
     /// <remarks>
-    /// The reporting flag and the display settings live in PlayerPrefs rather than in the save file,
+    /// The display settings live in PlayerPrefs rather than in the save file,
     /// because they describe this machine and should not travel with a copied save. That put them
     /// outside <see cref="ProgressStore.Redirected"/>'s protection, so the Play Mode fixtures that
-    /// needed reporting off read the real value, overwrote it, and put it back in OneTimeTearDown --
+    /// needed the Unity version's reporting off read the real value, overwrote it, and put it back in OneTimeTearDown --
     /// which is the failure SaveGuard exists to prevent, applied to a different store. An
     /// interrupted run left the developer's game with analytics off and nothing to say why.
     ///
@@ -57,7 +57,7 @@ namespace BitSorter.EditMode.Tests
         public void ARedirectedRead_FallsBackWithoutConsultingPlayerPrefs()
         {
             // The fallback is what makes a redirected run look like a fresh machine, which is what
-            // a test wants: GameAnalytics.Reporting defaults on, the frame-rate counter off.
+            // a test wants: the frame-rate counter off.
             Assert.AreEqual(7, Preferences.GetInt(ScratchKey, 7), "an unset key gives the fallback");
 
             Assert.IsFalse(PlayerPrefs.HasKey(ScratchKey), "reading must not create the key either");
@@ -106,12 +106,11 @@ namespace BitSorter.EditMode.Tests
         /// A setting the game actually keeps, read through the seam.
         /// </summary>
         /// <remarks>
-        /// Nothing is reported anywhere, and the frame-rate counter is off until asked for.
+        /// The frame-rate counter is off until asked for.
         /// </remarks>
         [Test]
         public void TheGamesOwnSettings_HaveTheirDocumentedDefaults()
         {
-            Assert.IsFalse(GameAnalytics.Reporting, "nothing is reported");
             Assert.IsFalse(FrameRate.ShowsCounter, "the frame-rate counter is off until the player asks for it");
         }
 

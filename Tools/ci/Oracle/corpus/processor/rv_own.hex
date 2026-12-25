@@ -1,0 +1,6 @@
+// An example: 6 + 7, stored at 100
+00600513  // 000: addi a0, zero, 6
+00700593  // 004: addi a1, zero, 7
+00b50633  // 008: add a2, a0, a1
+10c02023  // 00c: sw a2, 256(zero)
+0000006f  // 010: jal zero, 010

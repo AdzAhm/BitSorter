@@ -19,7 +19,7 @@ namespace BitSorter.View
         [SerializeField] private Font _mono;
 
         private static ShellFonts _current;
-        private static FontAsset _regularAsset, _boldAsset;
+        private static FontAsset _regularAsset, _boldAsset, _monoAsset;
 
         private void OnEnable() => _current = this;
 
@@ -34,6 +34,10 @@ namespace BitSorter.View
 
         /// <summary>The bold face, for a title.</summary>
         public static StyleFontDefinition Bold => Definition(true);
+
+        /// <summary>The code's face for words in the shell -- machine code, its digits in columns; the regular face in a scene without it.</summary>
+        public static StyleFontDefinition Code => Mono == null ? Regular : new StyleFontDefinition(FontDefinition.FromSDFFont(_monoAsset != null && _monoAsset.sourceFontFile == Mono
+            ? _monoAsset : _monoAsset = Kept(Mono) ?? Made(Mono)));
 
         /// <summary>The code's monospaced face, IBM Plex Mono; null in a scene without this component.</summary>
         public static Font Mono => _current == null ? null : _current._mono;

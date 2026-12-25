@@ -59,7 +59,6 @@ namespace BitSorter.EditMode.Tests
             // Settings, whose words are constants rather than literals inside its builder.
             lines.Add(new Line("SettingsPanel.DisplayText", SettingsPanel.DisplayText));
             lines.Add(new Line("SettingsPanel.StyleText", SettingsPanel.StyleText));
-            lines.Add(new Line("SettingsPanel.PrivacyText", SettingsPanel.PrivacyText));
             lines.Add(new Line("SettingsPanel.ProgressText", SettingsPanel.ProgressText));
             lines.Add(new Line("SettingsPanel.Question", SettingsPanel.Question));
             lines.Add(new Line("SettingsPanel.Done", SettingsPanel.Done));
@@ -80,6 +79,8 @@ namespace BitSorter.EditMode.Tests
             // What the workbench says of the save itself (Ahmad's decisions, 2026-11-03).
             lines.Add(new Line("WorkbenchPanel.SavedElsewhere", WorkbenchPanel.SavedElsewhere));
             lines.Add(new Line("WorkbenchPanel.SaveNotRead", WorkbenchPanel.SaveNotRead));
+            lines.Add(new Line("WorkbenchPanel.BrowserRefusesTheSave", WorkbenchPanel.BrowserRefusesTheSave));
+            lines.Add(new Line("WorkbenchPanel.BrowserKeepsNothing", WorkbenchPanel.BrowserKeepsNothing));
             lines.Add(new Line("WorkbenchPanel.SaveFromANewerBitSorter", WorkbenchPanel.SaveFromANewerBitSorter));
             lines.Add(new Line("WorkbenchPanel.ReloadQuestion", WorkbenchPanel.ReloadQuestion));
             lines.Add(new Line("WorkbenchPanel.ReadAgainQuestion", WorkbenchPanel.ReadAgainQuestion));

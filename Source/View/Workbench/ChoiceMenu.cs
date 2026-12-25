@@ -21,6 +21,9 @@ namespace BitSorter.View
         private const float ItemWidth = 280f;
         private const string Running = "  (RUNNING)";
 
+        /// <summary>What a student's own program is offered as: it asks for the program.</summary>
+        private const string Yours = "YOURS...";
+
         private readonly ShellButton[] _slots = new ShellButton[Slots];
         private readonly string[] _members = new string[Slots];
         private Action<string, string> _choose;
@@ -50,7 +53,7 @@ namespace BitSorter.View
                 bool shown = choice != null && i < choice.Members.Count;
                 _members[i] = shown ? choice.Members[i] : null;
                 if (shown)
-                    _slots[i].text = BenchChoice.Said(choice.Members[i]).ToUpperInvariant() + (choice.Members[i] == choice.Chosen ? Running : "");
+                    _slots[i].text = (choice.Members[i] == BitSorter.ViewModel.WorkbenchProcessors.OwnMember ? Yours : BenchChoice.Said(choice.Members[i]).ToUpperInvariant()) + (choice.Members[i] == choice.Chosen ? Running : "");
                 Offer(_slots[i], shown);
             }
             Show(screenPoint);
