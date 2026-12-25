@@ -1371,6 +1371,7 @@ namespace BitSorter.View
             {
                 _drawnZoom = _viewState.Zoom;
                 _layers.RefreshSchematic();
+                SizeBlockNames();
                 if (_overlay != null)
                     _overlay.SetVerticesDirty();
             }
@@ -2058,6 +2059,7 @@ namespace BitSorter.View
             TopLeft(_rings, Vector2.zero, layout.Size.ToUnity());
             _layers.BuildParts(_schematic, layout.Size.ToUnity());
             BuildSchematicLabels(palette);
+            SizeBlockNames();
             BuildOverlay(layout);
             BuildMinimap();
 
@@ -2150,10 +2152,13 @@ namespace BitSorter.View
         private void BuildSchematicLabels(SchematicPalette palette)
         {
             SchematicLayout layout = _model.Layout;
+            _blockNames.Clear();
 
             foreach (PartLayout part in layout.Parts)
             {
                 Rect bounds = StageBounds(part);
+                // A block's small words go together, so that one name can stand for them all from afar (WorkbenchPanel.BlockNames.cs).
+                RectTransform words = part.Symbol == PartSymbol.Block ? BlockWords(part, palette) : _schematic;
 
                 if (part.Symbol == PartSymbol.Constant)
                 {
@@ -2178,7 +2183,7 @@ namespace BitSorter.View
 
                 // A gate's kind inside its body, as the reference writes it; other names over the part.
                 if (PartLayout.NamedInside(part.Symbol))
-                    StageLabel(_schematic, part.Name, part.ToStage(0.05, 0).ToUnity(), UiType.Micro, palette.TextDim,
+                    StageLabel(words, part.Name, part.ToStage(0.05, 0).ToUnity(), UiType.Micro, palette.TextDim,
                         TextAlignmentOptions.Center, part.Cell);
                 else if (PartLayout.NameAbove(part.Symbol))
                 {
@@ -2192,13 +2197,13 @@ namespace BitSorter.View
                     if (part.Part is BitSorter.Board.BlockPart { Copies: > 1 })
                         over.y -= (float)WorkbenchDrawing.ArrayBehind * part.Cell;
                     if (wiredAbove && !wiredBelow)
-                        StageLabel(_schematic, part.Name, new Vector2(bounds.center.x, bounds.yMax + 9f), UiType.Micro, palette.TextDim,
+                        StageLabel(words, part.Name, new Vector2(bounds.center.x, bounds.yMax + 9f), UiType.Micro, palette.TextDim,
                             TextAlignmentOptions.Center, Mathf.Max(80f, bounds.width + 40f));
                     else if (wiredAbove)
-                        StageLabel(_schematic, part.Name, new Vector2(bounds.xMin - 6f - 160f, bounds.center.y), UiType.Micro, palette.TextDim,
+                        StageLabel(words, part.Name, new Vector2(bounds.xMin - 6f - 160f, bounds.center.y), UiType.Micro, palette.TextDim,
                             TextAlignmentOptions.MidlineRight, 160f);
                     else
-                        StageLabel(_schematic, part.Name, new Vector2(over.x, over.y - 9f), UiType.Micro, palette.TextDim,
+                        StageLabel(words, part.Name, new Vector2(over.x, over.y - 9f), UiType.Micro, palette.TextDim,
                             TextAlignmentOptions.Center, Mathf.Max(80f, bounds.width + 40f));
                 }
 
@@ -2209,7 +2214,7 @@ namespace BitSorter.View
                     const float delayWidth = 160f;
                     Vector2 at = part.ToStage(0.55, 0.3).ToUnity();
                     bool leftward = (part.ToStage(1, 0) - part.ToStage(0, 0)).x < -0.5f * part.Cell;
-                    StageLabel(_schematic, part.Delay, leftward ? at - new Vector2(delayWidth, 0f) : at, UiType.Micro, palette.Muted,
+                    StageLabel(words, part.Delay, leftward ? at - new Vector2(delayWidth, 0f) : at, UiType.Micro, palette.Muted,
                         leftward ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft, delayWidth);
                 }
 
@@ -2242,7 +2247,7 @@ namespace BitSorter.View
                         {
                             bool top = outward.y < 0f;   // the stage runs y-down
                             Vector2 middle = edge - outward.normalized * (0.1f * part.Cell + pinWidth / 2f);
-                            TextMeshProUGUI along = StageLabel(_schematic, pin.Pin, middle, UiType.Micro, palette.TextDim, TextAlignmentOptions.Center, pinWidth);
+                            TextMeshProUGUI along = StageLabel(words, pin.Pin, middle, UiType.Micro, palette.TextDim, TextAlignmentOptions.Center, pinWidth);
                             along.alignment = top ? TextAlignmentOptions.MidlineRight : TextAlignmentOptions.MidlineLeft;
                             along.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 90f);
                             along.overflowMode = TextOverflowModes.Ellipsis;
@@ -2250,7 +2255,7 @@ namespace BitSorter.View
                         }
 
                         bool onLeft = at.x < part.ToStage(0, pin.At.Y).ToUnity().x;
-                        TextMeshProUGUI name = StageLabel(_schematic, pin.Pin, onLeft ? at : at - new Vector2(pinWidth, 0f), UiType.Micro,
+                        TextMeshProUGUI name = StageLabel(words, pin.Pin, onLeft ? at : at - new Vector2(pinWidth, 0f), UiType.Micro,
                             palette.TextDim, onLeft ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.MidlineRight, pinWidth);
                         name.overflowMode = TextOverflowModes.Ellipsis;
                     }

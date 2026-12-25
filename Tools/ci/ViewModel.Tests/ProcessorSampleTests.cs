@@ -84,6 +84,7 @@ namespace BitSorter.ViewModel.Tests
         /// </summary>
         [TestCase("Single-cycle RISC-V", "scpu_tb.dut.datapath", "scpu_datapath")]
         [TestCase("Multicycle RISC-V", "mcpu_demo_tb.dut.datapath", "mcpu_datapath")]
+        [TestCase("Pipelined RISC-V", "pcpu_tb.dut", "pcpu")]
         public void ADatapath_IsDrawnWhereItWasLaidOut(string name, string scope, string module)
         {
             Project project = WorkbenchSamples.All.Single(s => s.Name == name).Build();
@@ -101,6 +102,32 @@ namespace BitSorter.ViewModel.Tests
                 Assert.AreEqual(laid.Value, drawn[laid.Key], laid.Key);
             }
             Assert.AreEqual(drawn.Count, datapath.Arrangement.Count, "every part laid out by hand");
+        }
+
+        /// <summary>
+        /// The pipelined processor's stages stand in a row, so what is fed back -- write-back to decode, a branch's target to
+        /// fetch -- has every stage between in its way: each wire goes round them, and none runs along another net's.
+        /// </summary>
+        [Test]
+        public void ThePipeline_FeedsBackRoundItsStages_NotThroughThem()
+        {
+            Project project = WorkbenchProcessors.Pipelined();
+            CompiledProject compiled = BoardCompiler.Compile(project);
+            Elaboration elaboration = Elaborator.Elaborate(compiled.Tree, compiled.Top);
+            RtlDrawing drawing = RtlDrawing.Of(project, RtlExtractor.Of(elaboration.Design, "pcpu_tb.dut"), "pcpu", arranged: project.Find("pcpu"));
+            Module module = drawing.Module;
+            var wires = WireGeometry.Wires(drawing.Project, module);
+            var nets = WireGeometry.WireNets(module);
+            WireObstacles around = WireGeometry.Obstacles(drawing.Project, module, wires, nets);
+            var parts = new WireObstacles();
+            foreach (Part part in module.Parts)
+                parts.AddPart(PartGeometry.Placed(drawing.Project, part, module.Layout.PlacementOf(part.Id)));
+            foreach (Wire wire in module.Wires)
+            {
+                string named = $"{wire.NetName}, wire {wire.Id}: {string.Join(" ", wires[wire.Id])}";
+                Assert.IsTrue(parts.Clear(wires[wire.Id], null), named + " runs through a part");
+                Assert.IsFalse(around.RunsAlongAnother(wires[wire.Id], new[] { nets[wire.Id] }), named + " runs along another net's wire");
+            }
         }
 
         /// <summary>

@@ -199,6 +199,24 @@ namespace BitSorter.ViewModel
                     ["sig:wb"] = new Placement(65.0, -8.0),
                     ["port:wb_src"] = new Placement(65.75, -12.0),
                 },
+                // The five stages and the registers between them in a row, each stage at the height that runs its wires straight
+                // out of the one before; what is fed back goes round them (RtlDrawing's lanes). Wide enough for their names.
+                ["pcpu"] = new Dictionary<string, Placement>
+                {
+                    ["port:clk"] = new Placement(0.0, 3.0),
+                    ["port:rst"] = new Placement(0.0, 1.75),
+                    ["inst:fetch"] = new Placement(new Point(5.5, 0.0), width: 5),
+                    ["cell:ConstantPart:0"] = new Placement(9.5, -2.5),
+                    ["cell:ConstantPart:1"] = new Placement(9.25, -3.75),
+                    ["inst:imem"] = new Placement(new Point(13.25, 0.25), width: 5),
+                    ["inst:if_id"] = new Placement(new Point(20.5, 1.5), width: 5),
+                    ["inst:decode"] = new Placement(new Point(28.0, 0.25), width: 5),
+                    ["inst:id_ex"] = new Placement(new Point(36.0, 0.75), width: 5),
+                    ["inst:execute"] = new Placement(new Point(44.0, -1.25), width: 5),
+                    ["inst:ex_mem"] = new Placement(new Point(51.5, 4.25), width: 5),
+                    ["inst:dmem"] = new Placement(new Point(59.0, 3.75), width: 5),
+                    ["inst:mem_wb"] = new Placement(new Point(66.5, 0.0), width: 5),
+                },
             };
 
         private const string Scpu = @"// scpu: an original single-cycle processor -- each instruction fetched, decoded, executed, given its memory access and
