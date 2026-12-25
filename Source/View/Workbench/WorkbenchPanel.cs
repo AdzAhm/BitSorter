@@ -1651,7 +1651,9 @@ namespace BitSorter.View
                 Redraw();
             }
 
-            if (_playback.Playing)
+            // Held under the program window, whose buttons a slow computer's frames would leave waiting: a browser opens a file
+            // picker only soon after the click that asks for it.
+            if (_playback.Playing && !_programLoader.IsOpen)
             {
                 _playback.Frame(UnityEngine.Time.deltaTime);
                 Redraw();
