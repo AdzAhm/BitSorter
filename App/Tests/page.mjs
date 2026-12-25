@@ -34,15 +34,34 @@ const words = (p) => p.evaluate(() => [...document.querySelectorAll('#shell .x')
   return { text: x.textContent, x: r.x + r.width / 2, y: r.y + r.height / 2 };
 }));
 const find = async (p, text) => (await words(p)).find((w) => (text instanceof RegExp ? text.test(w.text) : w.text === text));
-const sees = async (p, text, ms = 5000) => {
+const sees = async (p, text, ms = 10000) => {
   for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(50)) if (await find(p, text)) return true;
   return false;
 };
-const press = async (p, text, how) => {
+// The view answers a key or a press a frame or two after it: counted in frames, since a computer short of time draws a few a second.
+// A page loaded again meanwhile has no mark, and is not waited for.
+const answered = async (p, frames = 3) => {
+  await p.evaluate(() => { window.bitSorter.mark = window.bitSorter.frames; });
+  await p.waitForFunction((n) => { const s = window.bitSorter; return s && (s.mark === undefined || s.frames > s.mark + n); }, frames);
+};
+// Where a word is, once it has stood for a frame: a menu's is on screen a frame before a press on it counts.
+const place = async (p, text) => {
   if (!(await sees(p, text))) throw new Error(`nothing says ${text}`);
+  await answered(p, 1);
   const w = await find(p, text);
+  if (!w) throw new Error(`${text} went`);
+  return w;
+};
+const press = async (p, text, how) => {
+  const w = await place(p, text);
   await p.mouse.click(w.x, w.y, { delay: 40, ...how });
   await p.waitForTimeout(200);
+  await answered(p);
+};
+// Typed once there is a field to type into, as a student does.
+const typeIn = async (p, text) => {
+  await p.waitForFunction(() => /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName), null, { timeout: 15000 });
+  await p.keyboard.type(text);
 };
 const check = (name, right, more = '') => { if (!right) failed++; console.log(right ? 'ok  ' : 'FAIL', name, right ? '' : more); };
 const picture = (p, name) => pictures && p.screenshot({ path: `${pictures}/${name}.png` });
@@ -64,8 +83,6 @@ async function pipeline(p, name = 'pipeline') {
 }
 
 const only = process.env.ONLY;
-// The view answers a key a frame or two after it: counted in frames, since a machine with no graphics card draws a few a second.
-const answered = async (p) => p.waitForFunction((n) => window.bitSorter.frames > n + 3, await p.evaluate(() => window.bitSorter.frames));
 
 const tests = {
   // A save the Unity version made (unity-save.json), in the database it keeps, beside another game's on the same site.
@@ -152,7 +169,7 @@ const tests = {
   // The header's name of what is open lists the samples; it stepped to the next, away from the circuit whose name was clicked.
   async 'the name of what is open'(p) {
     await press(p, 'NEW CIRCUIT');
-    await p.keyboard.type('mine');
+    await typeIn(p, 'mine');
     await p.keyboard.press('Enter');
     check('a new circuit says how to begin', await sees(p, /^Nothing here yet/));
     await picture(p, 'new-circuit');
@@ -168,7 +185,7 @@ const tests = {
     await press(p, 'REFERENCE');
     await p.keyboard.press('Space');
     const seen = async (text) => { const w = await find(p, text); await p.mouse.move(w.x, w.y); await p.waitForTimeout(200); return p.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y).closest('.t') || document.body).backgroundImage, [w.x, w.y]); };
-    await sees(p, 'PLAY');
+    await place(p, 'PLAY');
     check('shows it', /gradient/.test(await seen('PLAY')));
     check('and a word that is no button does not', !/gradient/.test(await seen('RUN TO')));
     await picture(p, 'hover');
@@ -199,9 +216,11 @@ const tests = {
     await p.keyboard.press('e');
     check('and the workbench has its keys back', await sees(p, /VCD/));
     await p.keyboard.press('Escape');
+    await answered(p);
     check('to FILE', await to('FILE', true), await on());
     await p.keyboard.press('Enter');
     await sees(p, /^EXPORT PROJECT/);
+    await answered(p);
     await p.keyboard.press('Tab');
     const item = await on();
     check('in its menu', item !== 'HOME' && item !== 'EXERCISES' && item !== 'FILE', item);
@@ -209,6 +228,7 @@ const tests = {
     check('and round it, never behind it', !['HOME', 'EXERCISES', 'FILE', ''].includes(await on()), await on());
     await p.keyboard.press('Escape');
     for (const end = Date.now() + 5000; Date.now() < end && await find(p, /^EXPORT PROJECT/); await p.waitForTimeout(50));
+    await answered(p);
     await p.keyboard.press('Tab');
     check('and with it closed, back to FILE', await on() === 'FILE', await on());
     const bare = await p.evaluate(() => [...document.querySelectorAll('.b')].filter((b) => b.getAttribute('role') !== 'button' || !(b.getAttribute('aria-label') || b._line.textContent)).length);
@@ -297,7 +317,7 @@ const tests = {
     check('it opens with GOAL and CHECK', await sees(p, 'CHECK') && await sees(p, 'GOAL'));
     await p.waitForTimeout(500);
     await press(p, 'CHECK'); // with the brief still up: one press checks
-    await p.waitForTimeout(1200);
+    await sees(p, /^CHECK: .* failed/, 15000);
     const verdict = await p.evaluate(() => { const x = [...document.querySelectorAll('#shell .x')].find((e) => /^CHECK: .* failed/.test(e.textContent) && e.checkVisibility()); return x && getComputedStyle(x).fontFamily; });
     check('a failed CHECK is said in bold', /bs2/.test(verdict), verdict);
     await picture(p, 'exercise-check');
@@ -383,23 +403,21 @@ const tests = {
   // Everything in one file, brought back after it is gone from here.
   async 'a backup'(p) {
     await press(p, 'NEW CIRCUIT');
-    await p.keyboard.type('mine');
+    await typeIn(p, 'mine');
     await press(p, 'CREATE');
     await press(p, 'NOT');
     await p.mouse.click(700, 400, { delay: 40 });
     await p.keyboard.press('Escape');
     await press(p, 'FILE');
-    await sees(p, 'BACK UP ALL MY WORK');
+    const item = await place(p, 'BACK UP ALL MY WORK');
     await picture(p, 'file-menu');
-    const item = await find(p, 'BACK UP ALL MY WORK');
-    const [down] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.mouse.click(item.x, item.y, { delay: 40 })]);
+    const [down] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.mouse.click(item.x, item.y, { delay: 40 })]);
     check('everything is saved as one file', /^BitSorter backup .*\.json$/.test(down.suggestedFilename()), down.suggestedFilename());
     const text = readFileSync(await down.path());
     const bring = async (buffer) => {
       await press(p, 'FILE');
-      await sees(p, 'BRING BACK A BACKUP');
-      const at = await find(p, 'BRING BACK A BACKUP');
-      const [chooser] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), p.mouse.click(at.x, at.y, { delay: 40 })]);
+      const at = await place(p, 'BRING BACK A BACKUP');
+      const [chooser] = await Promise.all([p.waitForEvent('filechooser', { timeout: 15000 }), p.mouse.click(at.x, at.y, { delay: 40 })]);
       await chooser.setFiles([{ name: 'backup.json', mimeType: 'application/json', buffer }]);
       await p.waitForTimeout(500);
     };
@@ -425,19 +443,17 @@ const tests = {
     await press(p, 'CODE', {});
     await p.keyboard.press('e');
     check('E opens the export menu', await sees(p, /VCD/));
-    const w = await find(p, /VCD/);
-    const [down] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.mouse.click(w.x, w.y, { delay: 40 })]);
+    const w = await place(p, /VCD/);
+    const [down] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.mouse.click(w.x, w.y, { delay: 40 })]);
     check('a VCD is saved', /\.vcd$/.test(down.suggestedFilename()), down.suggestedFilename());
     await p.keyboard.press('e');
-    await sees(p, /PNG/);
-    const png = await find(p, /PNG/);
-    const [shot] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.mouse.click(png.x, png.y, { delay: 40 })]);
+    const png = await place(p, /PNG/);
+    const [shot] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.mouse.click(png.x, png.y, { delay: 40 })]);
     if (pictures) await shot.saveAs(`${pictures}/waves.png`);
     check('a PNG is saved', /\.png$/.test(shot.suggestedFilename()));
     await press(p, 'FILE');
-    await sees(p, "IMPORT A PROJECT'S FILES");
-    const item = await find(p, "IMPORT A PROJECT'S FILES");
-    const [chooser] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), p.mouse.click(item.x, item.y, { delay: 40 })]);
+    const item = await place(p, "IMPORT A PROJECT'S FILES");
+    const [chooser] = await Promise.all([p.waitForEvent('filechooser', { timeout: 15000 }), p.mouse.click(item.x, item.y, { delay: 40 })]);
     await chooser.setFiles([{ name: 'inv.sv', mimeType: 'text/plain', buffer: Buffer.from('module inv(input logic a, output logic y);\n  assign y = ~a;\nendmodule\n') }]);
     await p.waitForTimeout(1500);
     await picture(p, 'imported');
