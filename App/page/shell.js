@@ -1,11 +1,16 @@
 // The page's copy of the shell: each frame the view says what changed, a line a change, and asks where things came out.
 const END = '\u001e', BAR = '\u001f';
 
+const called = (name) => (name || 'button').replace(/^Workbench /, '');
+
 export class Shell {
   constructor(root, heap, typed) {
     this.root = root;
+    root.setAttribute('role', 'application'); // its keys are BitSorter's, not a screen reader's
+    root.setAttribute('aria-label', 'BitSorter');
     this.heap = heap;
     this.typed = typed;
+    this.unnamed = [];
     this.byId = new Map();
     this.focused = 0;
     this.unit = 1;     // a unit of the interface in the page's pixels
@@ -26,7 +31,8 @@ export class Shell {
     e._id = id;
     e._first = 0;       // the page's own children before the shell's
     if (name) e.dataset.name = name;
-    if (sort === 't') {
+    if (name === 'key') e.setAttribute('aria-hidden', 'true'); // a cap beside a button is not part of what it is called
+    if (sort === 't' || sort === 'b') {
       e.classList.add('t');
       e._words = document.createElement('div');
       e._words.className = 'w';
@@ -35,6 +41,12 @@ export class Shell {
       e._words.append(e._line);
       e.append(e._words);
       e._first = 1;
+      if (sort === 'b') {
+        e.classList.add('b');
+        e.setAttribute('role', 'button');
+        e.tabIndex = -1; // Tab goes round them by keys.js
+        this.call(e);
+      }
     } else if (sort === 'i') {
       e.classList.add('i');
       const f = (e._field = document.createElement('input'));
@@ -43,6 +55,8 @@ export class Shell {
       f.autocomplete = 'off';
       f.setAttribute('autocapitalize', 'off');
       f._id = id;
+      this.unnamed.push(f);
+      f.tabIndex = -1;
       f.addEventListener('input', () => this.tell(f, true));
       f.addEventListener('select', () => this.chosen(f));
       e.append(f);
@@ -50,6 +64,12 @@ export class Shell {
     } else if (sort === 's') e.classList.add('s');
     this.byId.set(id, e);
     return e;
+  }
+
+  // A button is called by its words; one with none, or a sign alone, by its name: "slower" for -, "fold parts" for an arrow.
+  call(e) {
+    if (/[\p{L}\p{N}]/u.test(e._line.textContent)) e.removeAttribute('aria-label');
+    else e.setAttribute('aria-label', called(e.dataset.name));
   }
 
   tell(f, changed) {
@@ -97,7 +117,11 @@ export class Shell {
         }
         case 'X': if (e) { e.remove(); this.byId.delete(id); } break;
         case 'S': if (e) e.style.cssText = rest; break;
-        case 'T': if (e) e._line.textContent = rest; break;
+        case 'T':
+          if (!e) break;
+          e._line.textContent = rest;
+          if (e.classList.contains('b')) this.call(e);
+          break;
         case 'V': if (e && e._field.value !== rest) e._field.value = rest; break;
         case 'G': if (e) e._field.style.setProperty('--chosen', rest); break;
         case 'C': {
@@ -119,6 +143,9 @@ export class Shell {
         this.pending = 0;
       }
     }
+    // A field is a part of what has its name, known once both are in their places.
+    for (const f of this.unnamed) f.setAttribute('aria-label', called(f.closest('[data-name]')?.dataset.name));
+    this.unnamed = [];
     if (lost) this.focus();
   }
 
