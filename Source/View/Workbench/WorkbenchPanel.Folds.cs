@@ -7,8 +7,8 @@ namespace BitSorter.View
 {
     /// <summary>
     /// The panels folded away (Part 16d; Ahmad, 2026-11-08: "so we can have a larger view of the map"): PARTS, the side
-    /// panel and the dock each fold by the arrow on the edge that faces the circuit, H folds all three while any is open and
-    /// opens them once all are, and the folds are kept between launches (<see cref="FoldsKey"/>). Where each panel and its
+    /// panel and the dock each fold by the arrow on the edge that faces the circuit, H folds the side panels, then the
+    /// dock, then opens them all, and the folds are kept between launches (<see cref="FoldsKey"/>). Where each panel and its
     /// arrow is, folded or not, is <see cref="ShellLayout"/>'s rule; this builds the arrows and keeps the folds.
     /// </summary>
     /// <remarks>
@@ -17,7 +17,8 @@ namespace BitSorter.View
     /// off with it and back on as it opens, every one as it was. The waves keep their width, so a fold never builds the stage
     /// again; the circuit's window is made another size, and a circuit fitted to it fitted again, as a drag on the splitter
     /// does. **Nothing the student needs folds away unasked**: the toolbar and its controls -- an exercise's GOAL and CHECK --
-    /// never fold, the guided tutorial opens every panel as it starts (its first step lights the NOT in PARTS), and a CHECK
+    /// never fold, the guided tutorial opens PARTS and the dock as it starts (its first step lights the NOT in PARTS), the
+    /// selection's fields come up in a card over the circuit while the side panel is folded (<see cref="PlaceInspector"/>), and a CHECK
     /// that fails or a comparison with ModelSim, which say why in the TRANSCRIPT, open the dock to it.
     /// </remarks>
     public sealed partial class WorkbenchPanel
@@ -29,6 +30,9 @@ namespace BitSorter.View
         public const string PartsFoldName = "Workbench fold parts", SideFoldName = "Workbench fold side", DockFoldName = "Workbench fold dock";
 
         private ShellFolds _folds, _laidFolds;
+
+        /// <summary>Whether the student has folded or opened a panel, ever: until then the folds are the window's own (<see cref="ShellFolds.DefaultFor"/>).</summary>
+        private bool _foldsChosen;
         private ShellButton _partsFold, _sideFold, _dockFold;
         private Chevron _partsChevron, _sideChevron, _dockChevron;
 
@@ -38,7 +42,9 @@ namespace BitSorter.View
         /// <summary>The three arrows, built after the panels so they stand over their edges, and under the pages built after them.</summary>
         private void BuildFolds(SchematicPalette palette)
         {
-            _folds = ShellFolds.FromBits(Preferences.GetInt(FoldsKey, -1));
+            int kept = Preferences.GetInt(FoldsKey, -1);
+            _foldsChosen = kept >= 0;
+            _folds = ShellFolds.FromBits(kept);
             _partsFold = PanelArrow(PartsFoldName, ShellFold.Parts, palette, out _partsChevron);
             _sideFold = PanelArrow(SideFoldName, ShellFold.Side, palette, out _sideChevron);
             _dockFold = PanelArrow(DockFoldName, ShellFold.Dock, palette, out _dockChevron);
@@ -64,11 +70,11 @@ namespace BitSorter.View
         /// <summary>Folds <paramref name="panel"/> if it is open, and opens it if it is folded: its arrow's click.</summary>
         public void Fold(ShellFold panel) => SetFolds(_folds.Toggled(panel));
 
-        /// <summary>H: every panel folded while any is open, and every one opened once all are folded.</summary>
-        public void TogglePanels() => SetFolds(_folds.AllToggled());
+        /// <summary>H: the side panels folded, then the dock too, then every one opened (<see cref="ShellFolds.Next"/>).</summary>
+        public void TogglePanels() => SetFolds(_folds.Next());
 
-        /// <summary>Every panel open, as the guided tutorial starts.</summary>
-        public void OpenPanels() => SetFolds(default);
+        /// <summary>PARTS and the dock open, which the guided tutorial's steps need; the side panel as it is.</summary>
+        public void OpenPanels() => SetFolds(new ShellFolds(false, _folds.Side, false));
 
         /// <summary>The dock open, its other folds as they are: for what the TRANSCRIPT says that the student asked for.</summary>
         private void OpenDock()
@@ -82,6 +88,7 @@ namespace BitSorter.View
             if (folds == _folds)
                 return;
             _folds = folds;
+            _foldsChosen = true;
             Preferences.SetInt(FoldsKey, folds.Bits);
             Fit();
             if (_wavesClip != null)
@@ -95,7 +102,6 @@ namespace BitSorter.View
             if (_partsFold == null)
                 return;
             Shown(_partsPanel, !_folds.Parts);
-            Shown(_sidePanel, !_folds.Side);
             Shown(_dockPanel, !_folds.Dock);
             Shown(_splitter, !_folds.Dock);
 

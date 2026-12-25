@@ -1694,10 +1694,8 @@ namespace BitSorter.PlayMode.Tests
             StringAssert.StartsWith("AND ", workbench.Inspection.Title);
             Assert.AreEqual("2 ps", workbench.InspectorTyped()["rise"]);
             Assert.IsTrue(UiText.Typing, "the bar's first field has the keyboard");
-            UnityEngine.UIElements.Label quickSays = ShellPanel.Find<UnityEngine.UIElements.Label>(WorkbenchPanel.QuickSaysName);
-            Assert.IsNotNull(quickSays, "the quick panel says what its fields mean");
-            StringAssert.Contains("Tpdlh", quickSays.text, "rise, a change to 1");
-            StringAssert.Contains("Tpdhl", quickSays.text, "and fall, a change to 0");
+            StringAssert.Contains("Tpdlh", workbench.InspectorSays, "it says what its fields mean: rise, a change to 1");
+            StringAssert.Contains("Tpdhl", workbench.InspectorSays, "and fall, a change to 0");
 
             Assert.IsTrue(workbench.InspectorType("rise", "5"));
             yield return EnterIn(WorkbenchPanel.InspectorFieldName("rise"));
@@ -1733,33 +1731,27 @@ namespace BitSorter.PlayMode.Tests
             yield return null;
         }
 
-        /// <summary>
-        /// The side panel's quick fields (Part 11b-2): a gate selected has its rise and fall there, a rise typed and Enter
-        /// make it on its own, and the bar reads it; with nothing selected, and with two parts, the bar says so.
-        /// </summary>
+        /// <summary>The inspector follows the selection: a gate's fields with one selected, and with nothing, or two parts, it says so.</summary>
         [UnityTest]
-        public IEnumerator AQuickField_MakesItsOwnChange_AndTheBarSaysWhatIsSelected()
+        public IEnumerator TheInspector_SaysWhatIsSelected_AndAFieldTypedIsMade()
         {
             yield return TestScene.Load();
             yield return OpenTheReference();
             WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            string rise = WorkbenchPanel.InspectorFieldName("rise");
             Assert.AreEqual("NOTHING SELECTED", workbench.InspectorTitle);
-            Assert.IsNull(ShellPanel.Find<UnityEngine.UIElements.TextField>(WorkbenchPanel.QuickFieldName("rise")), "no quick fields for nothing");
+            Assert.IsNull(ShellPanel.Find<UnityEngine.UIElements.TextField>(rise), "no fields for nothing");
 
             GatePart and = Top(workbench).Parts.OfType<GatePart>().Single(g => g.Kind == BitSorter.Sim.GateKind.And && g.Fall == 3);
             yield return ClickAt(workbench, MiddleOf(workbench, and.Id));
-            Assert.IsTrue(workbench.Editor.Selection.HasPart(and.Id), "sanity: the click selects the AND");
-            StringAssert.StartsWith("AND ", workbench.InspectorTitle, "the bar follows the selection");
-            UnityEngine.UIElements.TextField rise = ShellPanel.Find<UnityEngine.UIElements.TextField>(WorkbenchPanel.QuickFieldName("rise"));
-            Assert.IsNotNull(rise, "a gate's rise is at hand");
-            Assert.IsNotNull(ShellPanel.Find<UnityEngine.UIElements.TextField>(WorkbenchPanel.QuickFieldName("fall")), "and its fall");
-            Assert.IsNull(ShellPanel.Find<UnityEngine.UIElements.TextField>(WorkbenchPanel.QuickFieldName("width")), "and nothing else");
-            Assert.AreEqual("2 ps", rise.value);
+            StringAssert.StartsWith("AND ", workbench.InspectorTitle, "it follows the selection");
+            Assert.IsFalse(workbench.InspectorCardUp, "in the side panel, which is open");
+            Assert.AreEqual("2 ps", workbench.InspectorTyped()["rise"]);
 
-            rise.value = "4";
-            yield return EnterIn(WorkbenchPanel.QuickFieldName("rise"));
-            Assert.AreEqual(4, ((GatePart)Top(workbench).FindPart(and.Id)).Rise, "Enter in a quick field makes it");
-            Assert.AreEqual("4 ps", workbench.InspectorTyped()["rise"], "and the bar reads it");
+            Assert.IsTrue(workbench.InspectorType("rise", "4"));
+            yield return EnterIn(rise);
+            Assert.AreEqual(4, ((GatePart)Top(workbench).FindPart(and.Id)).Rise, "Enter makes it");
+            Assert.AreEqual("4 ps", workbench.InspectorTyped()["rise"], "and it is read again");
 
             GatePart other = Top(workbench).Parts.OfType<GatePart>().Single(g => g.Kind == BitSorter.Sim.GateKind.And && g.Id != and.Id);
             Press(_keyboard.leftShiftKey);
@@ -1768,6 +1760,46 @@ namespace BitSorter.PlayMode.Tests
             yield return null;
             Assert.AreEqual("2 PARTS SELECTED", workbench.InspectorTitle, "two parts are said, not inspected");
             Assert.IsNull(workbench.Inspection);
+        }
+
+        /// <summary>
+        /// With the side panel folded, what is selected comes up in a card over the circuit (2026-12-25): the circuit's window
+        /// and the drawing stay where they were, the card never stands on the part it is of, so a double-click still lands on
+        /// it, a press on the card is not the circuit's, and it goes with the selection.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator WithTheSidePanelFolded_TheInspectorIsACard_ThatMovesNothing_AndNeverCoversItsPart()
+        {
+            yield return TestScene.Load();
+            yield return OpenTheReference();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            workbench.Fold(ShellFold.Side);
+            for (int frame = 0; frame < 10; frame++)
+                yield return null;
+            Assert.IsFalse(workbench.InspectorCardUp, "nothing selected, no card");
+            ShellRegions before = workbench.Regions;
+
+            foreach (Part part in Top(workbench).Parts.ToList())
+            {
+                Vector2 at = workbench.ScreenPointOf(MiddleOf(workbench, part.Id));
+                string hint = workbench.LessonText;
+                yield return ClickAt(workbench, MiddleOf(workbench, part.Id));
+                yield return null;
+                Assert.IsTrue(workbench.InspectorCardUp, $"{part.Name} selected: its card is up");
+                Assert.AreEqual(before, workbench.Regions, "the circuit's window as it was");
+                if (hint != workbench.LessonText)   // a first-time hint came up along the foot, and the circuit was fitted over it
+                    at = workbench.ScreenPointOf(MiddleOf(workbench, part.Id));
+                Assert.AreEqual(at, workbench.ScreenPointOf(MiddleOf(workbench, part.Id)), $"and the drawing, {part.Name} selected");
+                Assert.IsFalse(ShellPanel.OverControlAt(at), $"the card is not on {part.Name}");
+            }
+
+            Vector2 title = ShellPanel.ScreenPointOf(ShellPanel.Find<UnityEngine.UIElements.VisualElement>("inspector scroll"));
+            Assert.IsTrue(ShellPanel.OverControlAt(title), "a press on the card is the card's");
+
+            workbench.Editor.Selection.Clear();
+            yield return null;
+            yield return null;
+            Assert.IsFalse(workbench.InspectorCardUp, "it goes with the selection");
         }
 
         /// <summary>
@@ -2760,7 +2792,9 @@ namespace BitSorter.PlayMode.Tests
 
             RegisterPart register = Top(workbench).Parts.OfType<RegisterPart>().Single();
             yield return DoubleClick(workbench.ScreenPointOf(MiddleOf(workbench, register.Id)));
-            Assert.IsNull(workbench.ApplyQuick("tcq", "2"));
+            Assert.IsTrue(workbench.InspectorType("tcq", "2"));
+            workbench.InspectorApply();
+            Assert.IsNull(workbench.InspectorRefusal);
             yield return UntilReplayed(workbench);
             yield return null;
             Assert.AreEqual(2, ((RegisterPart)Top(workbench).FindPart(register.Id)).Tcq);

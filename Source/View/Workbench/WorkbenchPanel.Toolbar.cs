@@ -67,12 +67,29 @@ namespace BitSorter.View
         private void FitToolbar(float window)
         {
             float width = Mathf.Max(0f, window - 2f * UiTheme.Margin);
+
+            // A window too narrow for the menus and the whole of the open circuit's name gives the name what they leave.
+            float chip = Mathf.Clamp(width - _headerFree - KeyRoom, SampleLeast, _chipTextWidth + 40f);
+            if (_sampleButton != null)
+            {
+                _sampleButton.style.width = chip;
+                if (chip < _chipTextWidth + 40f)
+                    ShellTheme.Ellipsis(_sampleButton);   // which clips its key off it too: only where it is needed
+                else
+                    _sampleButton.style.overflow = Overflow.Visible;
+            }
+            _headerEnd = chip + KeyRoom + 16f;
+            if (_description != null)
+                _description.style.right = _headerEnd;
             if (_header != null)
                 _header.style.width = width;
             if (_controls != null)
                 _controls.style.width = width;
             LayToolbar();
         }
+
+        /// <summary>The least the open circuit's name is given in the header.</summary>
+        private const float SampleLeast = 120f;
 
         private void BuildHeader(SchematicPalette palette)
         {
@@ -129,7 +146,7 @@ namespace BitSorter.View
             if (_description == null)
                 return;
             float room = Window.x - 2f * UiTheme.Margin - _headerFree - _headerEnd;
-            string fitted = string.Join("\n", UiTheme.Lines(_descriptionSays, room, UiType.Caption, most: 2));
+            string fitted = room < 120f ? "" : string.Join("\n", UiTheme.Lines(_descriptionSays, room, UiType.Caption, most: 2));
             if (_description.text != fitted)
                 _description.text = fitted;
         }

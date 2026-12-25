@@ -529,6 +529,10 @@ namespace BitSorter.View
             if (Root == null)
                 return;
 
+            // A laptop's window opens with the side panel folded, for the circuit's sake, until the student folds or opens a panel.
+            if (!_foldsChosen)
+                _folds = ShellFolds.DefaultFor(Window);
+
             Vector2 window = Root.rect.size;
             float dock = _dockHeight >= 0f ? _dockHeight : ShellLayout.DefaultDockFor(Window, StageTop);
             int frame = UnityEngine.Time.frameCount;
@@ -576,11 +580,8 @@ namespace BitSorter.View
         /// <summary>The shell's panels where the regions say, and the toolbar across the window.</summary>
         private void PlaceShell()
         {
-            Place(_inspectorBar, _regions.Inspector);
-            LayoutInspectorBar();
             Place(_partsPanel, _regions.Parts);
             Place(_circuitPanel, _regions.Circuit);
-            Place(_sidePanel, _regions.Side);
             Place(_splitter, _regions.Splitter);
             Place(_dockPanel, _regions.Dock);
             Place(_status, _regions.Status);
@@ -593,7 +594,10 @@ namespace BitSorter.View
             PlaceStates();
             PlacePipeline();
             PlaceFolds();
+            PickCardSide();
+            PlaceInspector();
             FitToolbar(Window.x);
+            FitHome();
             LayDockTabs();
         }
 

@@ -7,7 +7,6 @@ namespace BitSorter.ViewModel
     /// <remarks>
     /// **The docked layout** (Part 11b), in the window's own units, y down from its top-left corner, under the
     /// toolbar:
-    /// - the **inspector** bar, the window's whole width: the selection's every field (11b-2);
     /// - the **parts** panel down the left and the **side** panel down the right, each a fixed width;
     /// - the **circuit's** window between them, taking what they leave;
     /// - the **splitter** under all three, which a drag moves;
@@ -20,14 +19,15 @@ namespace BitSorter.ViewModel
     /// **The dock's height is the student's**, dragged on the splitter, and is held between the least that shows a
     /// row or two of waves and the most that leaves the circuit <see cref="MinCircuit"/> (<see cref="ClampDock"/>);
     /// where a window is too short for both, the dock keeps its least and the circuit gives way. Until it is dragged it
-    /// is half the room under the inspector -- less in a short window (<see cref="IsShort"/>) -- and no taller than the reference circuit's waves (<see cref="DefaultDockFor"/>).
+    /// is half the room under the toolbar -- less in a short window (<see cref="IsShort"/>) -- and no taller than the reference circuit's waves (<see cref="DefaultDockFor"/>).
     ///
     /// **Each of the three panels folds away** (Ahmad, 2026-11-08: "so we can have a larger view of the map"): PARTS down
     /// the left, the side panel down the right and the dock along the bottom each have an arrow on the edge that faces the
     /// circuit (<see cref="ShellRegions.PartsFold"/> and the others), and folded each is a strip <see cref="Folded"/> wide
     /// at the window's edge holding only its arrow, the circuit's window taking the room (<see cref="ShellFolds"/>). The
-    /// dock's arrow stands on the splitter beside its grip, the grip keeping the splitter's middle. The inspector bar, the
-    /// toolbar and its controls -- an exercise's GOAL and CHECK among them -- never fold.
+    /// dock's arrow stands on the splitter beside its grip, the grip keeping the splitter's middle. The toolbar and its
+    /// controls -- an exercise's GOAL and CHECK among them -- never fold. **A short window opens with the side panel folded**
+    /// (<see cref="ShellFolds.DefaultFor"/>), what is selected shown in a card over the circuit instead (Ahmad, 2026-12-25).
     /// </remarks>
     public static class ShellLayout
     {
@@ -45,9 +45,6 @@ namespace BitSorter.ViewModel
 
         /// <summary>How tall the status line along the bottom is: one line, the gestures where the pointer is (Part 11d).</summary>
         public const float StatusHeight = 32f;
-
-        /// <summary>How tall the inspector bar is: a title and a line over it, beside a row of labelled fields.</summary>
-        public const float InspectorHeight = 64f;
 
         /// <summary>The least the circuit's window and the waves are given while the window has the room.</summary>
         public const float MinCircuit = 160f, MinWaves = 72f;
@@ -77,8 +74,8 @@ namespace BitSorter.ViewModel
         /// <summary>How much of the room the dock has before the student has dragged it: half, and less in a short window.</summary>
         private static float DockShare(Vec2 window) => IsShort(window) ? 0.42f : 0.5f;
 
-        /// <summary>The room under the inspector for the circuit and the dock, in <paramref name="window"/> under a toolbar <paramref name="top"/> tall.</summary>
-        private static float Room(Vec2 window, float top) => window.y - top - InspectorHeight - Gap - StatusHeight - SplitterHeight;
+        /// <summary>The room under the toolbar for the circuit and the dock, in <paramref name="window"/> under a toolbar <paramref name="top"/> tall.</summary>
+        private static float Room(Vec2 window, float top) => window.y - top - StatusHeight - SplitterHeight;
 
         /// <summary>The dock's height before the student has dragged it: half the room, less in a short window, and no more than <see cref="DefaultDock"/>.</summary>
         public static float DefaultDockFor(Vec2 window, float top) => ClampDock(Arith.Min(DefaultDock, DockShare(window) * Room(window, top)), window, top);
@@ -103,8 +100,6 @@ namespace BitSorter.ViewModel
         {
             dock = folds.Dock ? Folded : ClampDock(dock, window, top);
             float left = Margin, right = Arith.Max(left, window.x - Margin), width = right - left;
-            var inspector = new Rect2(left, top, width, InspectorHeight);
-            top += InspectorHeight + Gap;
 
             float statusTop = Arith.Max(top, window.y - StatusHeight);
             float dockTop = Arith.Max(top, statusTop - dock);
@@ -130,7 +125,6 @@ namespace BitSorter.ViewModel
             float dockArrowY = folds.Dock ? dockRect.center.y : splitter.center.y;
 
             return new ShellRegions(
-                inspector: inspector,
                 parts: parts,
                 circuit: new Rect2(circuitLeft, top, circuitWidth, body),
                 side: side,
@@ -156,7 +150,7 @@ namespace BitSorter.ViewModel
         /// <summary>PARTS, with DESIGN in it, down the left.</summary>
         Parts,
 
-        /// <summary>The side panel down the right: the selection's quick fields and the minimap.</summary>
+        /// <summary>The side panel down the right: the selection's fields and the minimap.</summary>
         Side,
 
         /// <summary>The dock along the bottom: its tabs, the waves and the legend.</summary>
@@ -165,7 +159,7 @@ namespace BitSorter.ViewModel
 
     /// <summary>
     /// Which of the three panels are folded away (<see cref="ShellLayout"/>): a click on one's arrow folds or opens it, and H
-    /// folds all three while any is open, else opens them (<see cref="AllToggled"/>). Kept between launches as one number,
+    /// folds the side panels, then the dock, then opens them all (<see cref="Next"/>). Kept between launches as one number,
     /// a bit a panel (<see cref="Bits"/>); none folded is the default, and what a machine that never folded one reads.
     /// </summary>
     public readonly struct ShellFolds : System.IEquatable<ShellFolds>
@@ -191,8 +185,11 @@ namespace BitSorter.ViewModel
         public ShellFolds Toggled(ShellFold panel) => new ShellFolds(
             panel == ShellFold.Parts ? !Parts : Parts, panel == ShellFold.Side ? !Side : Side, panel == ShellFold.Dock ? !Dock : Dock);
 
-        /// <summary>H: every one folded while any is open, and every one opened once all are folded.</summary>
-        public ShellFolds AllToggled() => All ? default : new ShellFolds(true, true, true);
+        /// <summary>H: the side panels folded while either is open, the waves kept; then the dock too; then every one opened.</summary>
+        public ShellFolds Next() => All ? default : new ShellFolds(true, true, Parts && Side);
+
+        /// <summary>The folds of a <paramref name="window"/> nobody has folded anything in: none, but the side panel in a short one, a laptop's.</summary>
+        public static ShellFolds DefaultFor(Vec2 window) => new ShellFolds(false, ShellLayout.IsShort(window), false);
 
         /// <summary>The folds as one number: 1 PARTS, 2 the side panel, 4 the dock.</summary>
         public int Bits => (Parts ? 1 : 0) | (Side ? 2 : 0) | (Dock ? 4 : 0);
@@ -210,14 +207,13 @@ namespace BitSorter.ViewModel
     /// <summary>Where each of the workbench's docked panels is (<see cref="ShellLayout.Of"/>), in the window's units, y down.</summary>
     public readonly struct ShellRegions : System.IEquatable<ShellRegions>
     {
-        public ShellRegions(Rect2 inspector, Rect2 parts, Rect2 circuit, Rect2 side, Rect2 splitter, Rect2 dock, Rect2 dockHeader,
+        public ShellRegions(Rect2 parts, Rect2 circuit, Rect2 side, Rect2 splitter, Rect2 dock, Rect2 dockHeader,
             Rect2 waves, Rect2 legend, Rect2 status, Rect2 partsFold, Rect2 sideFold, Rect2 dockFold, ShellFolds folds)
         {
             PartsFold = partsFold;
             SideFold = sideFold;
             DockFold = dockFold;
             Folds = folds;
-            Inspector = inspector;
             Parts = parts;
             Circuit = circuit;
             Side = side;
@@ -229,8 +225,6 @@ namespace BitSorter.ViewModel
             Status = status;
         }
 
-        /// <summary>The inspector bar, under the toolbar.</summary>
-        public Rect2 Inspector { get; }
         public Rect2 Parts { get; }
         public Rect2 Circuit { get; }
         public Rect2 Side { get; }
@@ -259,7 +253,7 @@ namespace BitSorter.ViewModel
         public Rect2 FoldOf(ShellFold panel) => panel == ShellFold.Parts ? PartsFold : panel == ShellFold.Side ? SideFold : DockFold;
 
         public bool Equals(ShellRegions other) =>
-            Inspector.Equals(other.Inspector) && Parts.Equals(other.Parts) && Circuit.Equals(other.Circuit) && Side.Equals(other.Side) && Splitter.Equals(other.Splitter) &&
+            Parts.Equals(other.Parts) && Circuit.Equals(other.Circuit) && Side.Equals(other.Side) && Splitter.Equals(other.Splitter) &&
             Dock.Equals(other.Dock) && DockHeader.Equals(other.DockHeader) && Waves.Equals(other.Waves) && Legend.Equals(other.Legend) &&
             Status.Equals(other.Status) && PartsFold.Equals(other.PartsFold) && SideFold.Equals(other.SideFold) &&
             DockFold.Equals(other.DockFold) && Folds.Equals(other.Folds);

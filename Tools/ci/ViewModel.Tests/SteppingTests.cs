@@ -179,7 +179,7 @@ namespace BitSorter.ViewModel.Tests
 
             Inspection inspection = Inspector.Of(editor.Project, top.Name, new CanvasTarget(CanvasTargetKind.Part, part: placed));
             Assert.AreEqual("1", inspection.Fields.Single(f => f.Key == "copies").Text);
-            CollectionAssert.Contains(inspection.Quick.Select(f => f.Key).ToList(), "copies", "at hand in the quick panel");
+            CollectionAssert.Contains(inspection.Fields.Select(f => f.Key).ToList(), "copies", "in the inspector");
 
             Assert.IsTrue(Inspector.Apply(editor, top.Name, inspection, new Dictionary<string, string> { ["copies"] = "4" }).Done);
             Assert.AreEqual(4, ((BlockPart)editor.Project.TopModule.FindPart(placed)).Copies);

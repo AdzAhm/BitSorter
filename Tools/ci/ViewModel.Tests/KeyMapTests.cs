@@ -97,7 +97,7 @@ namespace BitSorter.ViewModel.Tests
             StringAssert.Contains("click to show it", KeyMap.StatusFor(PointerArea.Unfold));
             foreach (PointerArea area in new[] { PointerArea.Fold, PointerArea.Unfold })
             {
-                StringAssert.Contains("H hides or shows them all", KeyMap.StatusFor(area));
+                StringAssert.Contains("H hides the side ones, then the lower one, then shows them all", KeyMap.StatusFor(area));
                 StringAssert.Contains("?", KeyMap.StatusFor(area));
             }
         }

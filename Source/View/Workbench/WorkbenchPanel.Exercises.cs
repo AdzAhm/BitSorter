@@ -514,7 +514,7 @@ namespace BitSorter.View
             if (_startContinue != null)
             {
                 _startContinue.text = next == null ? "EVERY ONE SOLVED"
-                    : UiTheme.Shortened((solved == 0 ? "START: " : "NEXT: ") + ExerciseHeading(next), HomeColumnWidth - 40f, UiType.Body);
+                    : UiTheme.Shortened((solved == 0 ? "START: " : "NEXT: ") + ExerciseHeading(next), _homeLook.Width - 40f, _homeLook.Item);
                 _startContinue.SetEnabled(next != null);
                 // One thing to do next, out of a page of buttons alike: the tutorial until an exercise is solved, then the next.
                 ShellTheme.MarkPrimary(_startTutorial, solved == 0, palette);
@@ -536,7 +536,7 @@ namespace BitSorter.View
             VisualElement column = Column(columns, "EXERCISES", palette, first: false);
             _startContinue = Item(column, StartContinueItem, "", ContinueExercises, palette);
             Item(column, StartExercisesItem, "ALL EXERCISES", ShowExercises, palette);
-            _startProgress = ShellTheme.Label("progress", "", UiType.Label, palette.Muted);
+            _startProgress = ShellTheme.Label("progress", "", _homeLook.Big ? UiType.Heading : UiType.Label, palette.Muted);
             column.Add(_startProgress);
             return column;
         }

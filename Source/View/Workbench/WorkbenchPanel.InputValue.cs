@@ -16,9 +16,10 @@ namespace BitSorter.View
         public const string InputZeroName = "Workbench input to 0", InputOneName = "Workbench input to 1",
             InputValueName = "Workbench input value", InputWhenName = "Workbench input when";
 
-        private const float InputControlHeight = QuickLabelHeight + QuickFieldHeight;
+        private const float InputControlHeight = FieldLabelHeight + FieldHeight;
 
         private InputSetting _setting;
+        private VisualElement _settingControl;
         private Label _settingWhen;
         private ShellButton _settingZero, _settingOne;
         private TextField _settingValue;
@@ -39,22 +40,22 @@ namespace BitSorter.View
             var control = new VisualElement { name = "input value", pickingMode = PickingMode.Ignore };
             _settingWhen = ShellTheme.Label(InputWhenName, "", UiType.Micro, palette.TextDim);
             ShellTheme.Ellipsis(_settingWhen);
-            ShellTheme.Place(_settingWhen, 0f, 0f, width, QuickLabelHeight);
+            ShellTheme.Place(_settingWhen, 0f, 0f, width, FieldLabelHeight);
             control.Add(_settingWhen);
             if (_setting.Width == 1)
             {
-                float each = (width - QuickGap) * 0.5f;
+                float each = (width - FieldGap) * 0.5f;
                 _settingZero = ShellTheme.Button(InputZeroName, "0", palette, () => SetSelectedInput("0"), UiType.Caption);
                 _settingOne = ShellTheme.Button(InputOneName, "1", palette, () => SetSelectedInput("1"), UiType.Caption);
-                ShellTheme.Place(_settingZero, 0f, QuickLabelHeight, each, QuickFieldHeight);
-                ShellTheme.Place(_settingOne, each + QuickGap, QuickLabelHeight, each, QuickFieldHeight);
+                ShellTheme.Place(_settingZero, 0f, FieldLabelHeight, each, FieldHeight);
+                ShellTheme.Place(_settingOne, each + FieldGap, FieldLabelHeight, each, FieldHeight);
                 control.Add(_settingZero);
                 control.Add(_settingOne);
             }
             else
             {
                 _settingValue = ShellTheme.Field(InputValueName, "a value, as 4'b0101 or 5", palette, SetSelectedInput, type: UiType.Caption);
-                ShellTheme.Place(_settingValue, 0f, QuickLabelHeight, width, QuickFieldHeight);
+                ShellTheme.Place(_settingValue, 0f, FieldLabelHeight, width, FieldHeight);
                 control.Add(_settingValue);
             }
 

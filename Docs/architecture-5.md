@@ -1792,6 +1792,10 @@ re-hosted in them, 11b-3 the popups moved into the shell.
   stage's scale test is `ShellLayoutTests` now). Reference shots 1 to 26 identical; 27 to 37 the new layout, each
   looked at.
 
+**Since 2026-12-25 the inspector is the side panel's alone** -- no bar, no quick fields -- and a card over the circuit while
+that panel is folded, as a laptop's window opens; H folds the side panels, then the dock, then opens them all
+(`ShellFolds.Next`). What follows is how it was first built.
+
 **As built in Part 11b-2**: the inspector, docked (`WorkbenchPanel.Inspector.cs`). The popover of Part 10c is gone.
 
 - **Two places, always there, as Ahmad chose**: the **bar** under the toolbar holds all of it -- the title, the line
@@ -4808,7 +4812,7 @@ have a larger view of the map"; his answers: an arrow on each panel and one key 
 
 - **The rule is `ShellLayout`'s, Unity-free.** `ShellFolds` holds which of PARTS, the side panel and the dock are folded:
   an arrow folds or opens its own (`Toggled`), and H (`WorkbenchCommand.TogglePanels`, under VIEW in the keyboard map)
-  folds all three while any is open and opens them once all are (`AllToggled`). `ShellLayout.Of(window, top, dock,
+  folds all three while any is open and opens them once all are (`AllToggled`; since 2026-12-25 `Next`, the side panels first). `ShellLayout.Of(window, top, dock,
   folds)` makes a folded side panel a strip 24 wide at the window's edge and the folded dock a strip 24 tall over the
   status line, its header, waves and legend of no height, and the circuit's window takes the room; without folds it is
   the open layout, unchanged. `ShellRegions` gives each arrow's place: in the gap on the edge facing the circuit, the

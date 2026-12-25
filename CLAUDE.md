@@ -349,13 +349,12 @@ stretch that way.
   (`Screen.UnitScale`): Unity's canvas makes a 16 by 9 window 1080 units tall at any size. **PARTS, the side panel and the
   dock each fold away** (Part 16d; Ahmad, 2026-11-08, "a larger view of the map"):
   an arrow on the edge facing the circuit folds its panel to a strip at the window's
-  edge holding the arrow, H folds all three while any is open and opens them once
-  all are, and the folds are kept between launches (`ShellFolds`, `FoldsKey`); a
+  edge holding the arrow, H folds the two at the sides, then the dock, then opens them all (2026-12-25; it folded all three at once, the waves among them), and the folds are kept between launches (`ShellFolds`, `FoldsKey`); a
   folded panel's drawings -- the waves, the legend, the listing, the minimap -- are
   switched off with it, the circuit's window takes the room, and the guided tutorial,
   a failed CHECK and a comparison with ModelSim open what they need. Its panels are docked
-  (`ShellLayout`, a view-model rule): the toolbar, the inspector's bar, PARTS
-  and DESIGN, the circuit's window, the side panel's quick fields and minimap,
+  (`ShellLayout`, a view-model rule): the toolbar, PARTS
+  and DESIGN, the circuit's window, the side panel's inspector and minimap,
   the splitter, the dock with WAVES, INPUTS (Part 15g, `InputTable`: what the
   testbench gives the inputs as a vector table to type in -- a column per input,
   a bus one column in its own radix, BIN, HEX or DEC; a row per moment something
@@ -560,7 +559,8 @@ stretch that way.
   everything under the header, and while it is up the workbench reads no keys and
   no pointer of its own -- but ? and S, the sample chip's key, which shows the next
   sample and leaves the page (Part 15g: it did nothing there); so is EXERCISES' page (`WorkbenchPanel.Exercises.cs`), and
-  either up is `PageShowing`. **The start page gives the three RISC-V processors a section
+  either up is `PageShowing`. **In a window too narrow for its four columns it has two, and on a phone
+  held upright one, with large words, each scrolled** (`HomeLook`, 2026-12-25), and says the workbench needs a wider screen. **The start page gives the three RISC-V processors a section
   of their own** (Part 15h-6c, Ahmad, 2026-11-02): RISC-V PROCESSORS under EXERCISES, a card each
   with its name, a line on what it shows, and SUM, FIBONACCI and ISA, each opening it on that
   program; they are not rows of SAMPLES, though the S key still steps through them -- a click on the chip itself, which
@@ -764,13 +764,15 @@ stretch that way.
   (`WireObstacles`) -- every route as it was, held to the character on fifty
   drawings. In a browser, a drawing slow to draw again says once a run that the
   desktop version is faster (`DesktopHint`). **A double-click on a part or a wire, or Enter
-  with one selected, puts the keyboard in its inspector** (Part 10c), docked since
-  11b-2: the bar under the toolbar holds every field and the side panel the quick
-  ones with the part's line under them (a gate's rise is Tpdlh, its fall Tpdhl),
-  both following the selection, and a focused field takes Escape as RUN TO
+  with one selected, puts the keyboard in its inspector** (Part 10c): the side panel,
+  every field two to a row and the part's line under them (a gate's rise is Tpdlh, its fall Tpdhl), following the selection.
+  **With the side panel folded, as a laptop's window opens, it is a card over the circuit** (2026-12-25; Ahmad asked for more
+  room for the circuit), up only while one thing is selected and nothing is dragged, on the side of the window away from
+  what was clicked, so the circuit's window and the drawing never move with the selection. A bar under the toolbar held the
+  fields until then, 64 units of every window that mostly said NOTHING SELECTED. A focused field takes Escape as RUN TO
   does; a double-click is two plain clicks, never a click that placed a
   part and then a press to drag it. **A double-click on a block steps inside it**
-  (Part 12a), as STEP INSIDE in its quick panel and a double-click on an instance
+  (Part 12a), as STEP INSIDE in its inspector and a double-click on an instance
   in DESIGN do: the canvas draws and edits the block's module with that
   instance's values, while the run and the waves' rows stay the whole design's,
   and an edit inside is the module's, so every instance of it changes. A crumb of
