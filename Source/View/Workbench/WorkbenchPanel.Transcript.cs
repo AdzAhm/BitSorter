@@ -202,6 +202,11 @@ namespace BitSorter.View
         // The transcript
         // -----------------------------------------------------------------
 
+        /// <summary>The search field, made narrower where the dock has less room for it (<see cref="LayDockTabs"/>).</summary>
+        private TextField _transcriptSearch;
+        private float _transcriptSearchLeft;
+        private const float TranscriptSearchWidth = 300f;
+
         private void BuildTranscriptTools(SchematicPalette palette)
         {
             float x = ToolsLeft;
@@ -225,7 +230,9 @@ namespace BitSorter.View
             }
 
             TextField search = ShellTheme.Field(TranscriptSearchName, "search the transcript", palette, null, submitOnLeave: false, type: UiType.Caption);
-            ShellTheme.Place(search, x + 10f, 5f, 300f, 34f);
+            _transcriptSearch = search;
+            _transcriptSearchLeft = x + 10f;
+            ShellTheme.Place(search, _transcriptSearchLeft, 5f, TranscriptSearchWidth, 34f);
             search.RegisterValueChangedCallback(e =>
             {
                 _transcript.Search = e.newValue;

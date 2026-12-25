@@ -10,7 +10,7 @@ namespace BitSorter.View
     /// The workbench in a short window, a laptop's (<see cref="ShellLayout.IsShort"/>): the same controls, closer together, so
     /// words can be a size that reads and the circuit still has more room. The timeline goes beside the run's buttons, in one
     /// row; what the run is doing takes the place of the line describing the circuit, in the header; and the dock's tabs stand
-    /// closer, so each one's tools fit beside them.
+    /// closer, so each one's tools fit beside them -- as they do in a tall window too narrow for the tools beside wide tabs.
     /// </summary>
     public sealed partial class WorkbenchPanel
     {
@@ -20,8 +20,27 @@ namespace BitSorter.View
         /// <summary>Where the header is free past its menus, and how much of its right end SAMPLE takes.</summary>
         private float _headerFree, _headerEnd;
 
-        /// <summary>How far left the dock's tools stand of where they do in a tall window with no PIPELINE tab.</summary>
-        private float ToolsShift => (ShellLayout.IsShort(Window) ? ToolsLeft - ShortToolsLeft : 0f) - PipelineRoom;
+        /// <summary>How far left the dock's tools stand of where they do in a wide window with no PIPELINE tab.</summary>
+        private float ToolsShift => (NarrowTabs ? ToolsLeft - ShortToolsLeft : 0f) - PipelineRoom;
+
+        /// <summary>
+        /// Whether the dock's tabs stand close together: in a short window, and in any whose dock is too narrow for the waves'
+        /// buttons beside tabs at their full width -- one nearer square, 1440 by 900, where EXPORT ran off the window's edge.
+        /// </summary>
+        private bool NarrowTabs => ShellLayout.IsShort(Window)
+            || ToolsLeft + (HasPipeline ? PipelineTabWidth + 4f : 0f) + WaveButtonsWidth(1f, 12f, keys: true) + ToolsEnd > _regions.DockHeader.width;
+
+        /// <summary>What the dock's tools leave at its right end.</summary>
+        private const float ToolsEnd = 14f;
+
+        /// <summary>How wide the waves' buttons are together, each <paramref name="share"/> of its width and <paramref name="gap"/> from the next.</summary>
+        private float WaveButtonsWidth(float share, float gap, bool keys)
+        {
+            float wide = -gap;
+            foreach ((ShellButton _, float width) in _waveButtons)
+                wide += Mathf.Round(width * share) + gap + (keys ? KeyRoom : 0f);
+            return wide;
+        }
 
         private const float ShortTabGap = 2f, ShortToolsLeft = 630f;
 
@@ -43,7 +62,8 @@ namespace BitSorter.View
             ApplyView();
         }
 
-        private bool? _tabsShort;
+        /// <summary>What the dock was last laid out for: its width, and whether it had a PIPELINE tab.</summary>
+        private (float Width, bool Short, bool Pipeline)? _tabsLaid;
 
         /// <summary>The waves' buttons in their order, each with its width.</summary>
         private readonly List<(ShellButton Button, float Width)> _waveButtons = new List<(ShellButton, float)>();
@@ -106,15 +126,16 @@ namespace BitSorter.View
             _lesson.style.bottom = isShort ? 6f : 12f;
         }
 
-        /// <summary>The dock's tabs and their tools where the window's height has them, moved only when that changes.</summary>
+        /// <summary>The dock's tabs and their tools where the window has room for them, moved only when that changes.</summary>
         private void LayDockTabs()
         {
-            bool isShort = ShellLayout.IsShort(Window);
-            if (_tabsShort == isShort || _statesTabButton == null)
+            var room = (_regions.DockHeader.width, ShellLayout.IsShort(Window), HasPipeline);
+            if (_statesTabButton == null || _tabsLaid == room)
                 return;
-            _tabsShort = isShort;
+            _tabsLaid = room;
             FitLesson();
 
+            bool narrowTabs = NarrowTabs;
             float next = 8f;
             foreach ((ShellButton tab, float at, float wide, float narrow) in new[]
                      {
@@ -124,24 +145,53 @@ namespace BitSorter.View
                          (_statesTabButton, StatesTabLeft, StatesTabWidth, 74f), (_pipelineTabButton, ToolsLeft - 8f, PipelineTabWidth, PipelineTabNarrow),
                      })
             {
-                ShellTheme.Place(tab, isShort ? next : at, 6f, isShort ? narrow : wide, TabHeight);
+                ShellTheme.Place(tab, narrowTabs ? next : at, 6f, narrowTabs ? narrow : wide, TabHeight);
                 next += narrow + ShortTabGap;
             }
 
             foreach (VisualElement tools in new[] { _wavesTools, _inputsTools, _transcriptTools, _codeTools, _timingTools, _logicTools, _statesTools, _pipelineTools })
                 tools.style.left = -ToolsShift;
 
-            // With a PIPELINE tab too, a laptop's window has the waves' buttons closer, or EXPORT is off its end.
-            bool close = isShort && HasPipeline;
-            float x = ToolsLeft + KeyRoom;
+            float end = _regions.DockHeader.width + ToolsShift - ToolsEnd;   // in the tools' own places
+            LayWaveButtons(end - ToolsLeft);
+            LayInputTools(end);
+            _transcriptSearch.style.width = Mathf.Clamp(end - _transcriptSearchLeft, 0f, TranscriptSearchWidth);
+            ShowDockTab(_dockTab);
+        }
+
+        /// <summary>
+        /// The waves' buttons in <paramref name="room"/>: at their own widths where they fit; else closer; else closer and with
+        /// no keys beside them, which still work and are in the keyboard map. A button off the window's edge is no button at all.
+        /// </summary>
+        private void LayWaveButtons(float room)
+        {
+            float share = 1f, gap = 12f;
+            bool keys = true;
+            if (WaveButtonsWidth(share, gap, keys) > room)
+                (share, gap) = (0.86f, 4f);
+            if (WaveButtonsWidth(share, gap, keys) > room)
+                (keys, gap) = (false, 8f);
+
+            float x = ToolsLeft;
             foreach ((ShellButton button, float width) in _waveButtons)
             {
-                float wide = close ? Mathf.Round(width * 0.86f) : width;
+                x += keys ? KeyRoom : 0f;
                 button.style.left = x;
-                button.style.width = wide;
-                x += wide + (close ? 4f : 12f) + KeyRoom;
+                button.style.width = Mathf.Round(width * share);
+                button.Query(className: ShellTheme.KeyCapClass).ForEach(cap => Show(cap, keys));
+                x += Mathf.Round(width * share) + gap;
             }
-            ShowDockTab(_dockTab);
+        }
+
+        /// <summary>INPUTS' tools as they were made, or all of them closer where the last would run past <paramref name="end"/>.</summary>
+        private void LayInputTools(float end)
+        {
+            float share = Mathf.Clamp((end - ToolsLeft) / (_inputsSaysLeft - 12f - ToolsLeft), 0.8f, 1f);
+            foreach ((VisualElement tool, float left, float width) in _inputToolPlaces)
+            {
+                tool.style.left = ToolsLeft + (left - ToolsLeft) * share;
+                tool.style.width = width * share;
+            }
         }
     }
 }
