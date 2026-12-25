@@ -11,7 +11,8 @@ it, and a test holds the README and this file to it.
 | Version | Where |
 |---|---|
 | 6.0.0, in a browser | GitHub Pages, <https://adzahm.github.io/BitSorter/>, from 2026-12-25 |
-| 5.1.0, on Windows | A zip attached to its GitHub release, built with Unity. 6.0.0 has no released download yet |
+| 6.0.0, on Windows | A zip attached to its GitHub release, holding `BitSorter.exe` alone |
+| 5.1.0, the last made with Unity | A zip attached to its GitHub release |
 | 4.0.0, the puzzle game | Unity Play, as it was released. It is not republished; its source is the `v4.0.0` tag |
 
 How the Unity builds were made, measured and published is this file at the `v5.1.0` tag. 5.1.0's site
@@ -65,9 +66,9 @@ A release is three things: **a tag** naming one commit for ever, **notes**, and 
 files**. The tag is the part that gets skipped.
 
 ```powershell
-git tag -a v5.2.0 -m "BitSorter 5.2.0: ..."
-git push origin v5.2.0
-gh release create v5.2.0 <zip> --verify-tag --latest --notes-file <notes>
+git tag -a v6.0.0 -m "BitSorter 6.0.0: ..."
+git push origin v6.0.0
+gh release create v6.0.0 <zip> --verify-tag --latest --notes-file <notes>
 ```
 
 `-a` stores an author and a date. `git push` on its own does not push tags. `--verify-tag`

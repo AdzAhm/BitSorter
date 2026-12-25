@@ -24,14 +24,14 @@ are brought over the first time it opens.
 | Version | Where |
 | --- | --- |
 | **BitSorter 6.0, in a browser** | [GitHub Pages](https://adzahm.github.io/BitSorter/). Nothing to install, no account. |
-| **BitSorter 5.1, on Windows** | [The latest release](https://github.com/AdzAhm/BitSorter/releases/latest), a zip. Faster than the browser, and for bigger designs. |
+| **BitSorter 6.0, on Windows** | [The latest release](https://github.com/AdzAhm/BitSorter/releases/latest), one program in a zip. Faster than the browser, and for bigger designs. |
 
 **Want to help?** Bug reports, exercise ideas and code are all welcome.
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to open an issue, fork the project
 and send a pull request.
 
-The download is still 5.1, the last version made with Unity; its source is the `v5.1.0` tag.
-6.0's own download can be built from this repository and has not been released yet.
+5.1 was the last version made with Unity; its source is the `v5.1.0` tag. The Windows download
+starts a save of its own and does not read 5.1's.
 
 ---
 
@@ -395,7 +395,7 @@ built last time.
 Nothing. BitSorter sends no data anywhere: no usage, no progress, no circuits, no account.
 The DATA switch in SETTINGS is off and stays off.
 
-BitSorter 5.1, the version released with Unity, does report which exercises are opened and
+BitSorter 5.1, the last version made with Unity, does report which exercises are opened and
 solved, through Unity Analytics; what it sends is listed in
 [its own README](https://github.com/AdzAhm/BitSorter/blob/v5.1.0/README.md#what-it-collects).
 
