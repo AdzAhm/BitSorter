@@ -27,7 +27,8 @@ branch made from `main` for it.
 **After 5.1 BitSorter left Unity** (Ahmad, 2026-12-24: "the same but without unity at all", and then "Strip out / remove
 unity/ things that are not needed from the project"; `.10x/adrs/001-*` and `004-*`, `App/README.md`). Unity's project -- scenes,
 settings, packages, editor code, the browser template, the tests only the editor could run -- is in the `v5.1.0` tag and not
-here. Where a paragraph below tells a fault met in Unity, it is history kept for its lesson.
+here. Where a paragraph below tells a fault met in Unity, it is history kept for its lesson. **It is 6.0.0** (his choice of number,
+2026-12-25), on GitHub Pages; its download is not released, and the README's link still gives 5.1.0's.
  BitSorter was re-founded as a SystemVerilog simulator for the course, with the
 thirty levels kept as side *Exercises* (the brief's decisions, 2026-10-11).
 **`Docs/architecture-5.md` is the architecture, the data model and the parts --
