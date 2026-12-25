@@ -557,6 +557,33 @@ namespace BitSorter.ViewModel.Tests
             Assert.Less(took, 1200, "in milliseconds");
         }
 
+        /// <summary>
+        /// A 400-bit adder written over its buses, two thousand gates, routed as it opens (2026-12-25): each bus runs the height of
+        /// the drawing, and a route asked whether it was clear walked every square of the board under it, nearly all empty --
+        /// 7.6 s of the open, and four times the gates sixteen times as long.
+        /// </summary>
+        [Test]
+        public void ABigDrawingOverBuses_IsRoutedInMoments()
+        {
+            const int bits = 400;
+            var s = new StringBuilder($"module add(input logic [{bits - 1}:0] a, b, input logic cin, output logic [{bits - 1}:0] s, output logic cout);\n");
+            s.Append($"    logic [{bits}:0] c; assign cout = c[{bits}]; buf b0(c[0], cin);\n");
+            for (int i = 0; i < bits; i++)
+                s.Append($"    logic p{i}, g{i}, h{i}; xor x{i}(p{i}, a[{i}], b[{i}]); xor y{i}(s[{i}], p{i}, c[{i}]); and m{i}(g{i}, a[{i}], b[{i}]); " +
+                    $"and k{i}(h{i}, p{i}, c[{i}]); or o{i}(c[{i + 1}], g{i}, h{i});\n");
+            s.Append("endmodule\n");
+            ProjectImport import = ProjectImporter.Import(new[] { new SourceFile("add.sv", s.ToString()) });
+            Assert.IsTrue(import.Succeeded, string.Join("\n", import.Notes));
+            var session = new WorkbenchSession(import.Project, () => 0.0);
+            Project project = session.DrawnProject;
+            Module module = session.DrawnModule;
+            Assert.Greater(module.Parts.Count, 5 * bits, "sanity: its gates drawn");
+
+            double took = Fastest(() => WireGeometry.Wires(project, module));
+            TestContext.WriteLine($"{module.Parts.Count} parts and {module.Wires.Count} wires routed: {took:F0} ms");
+            Assert.Less(took, 2500, "in milliseconds");
+        }
+
         /// <summary>The fastest of three runs: what the work costs, without whatever else the machine was doing in one of them.</summary>
         private static double Fastest(System.Action work)
         {

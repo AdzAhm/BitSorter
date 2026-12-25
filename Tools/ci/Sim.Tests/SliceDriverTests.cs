@@ -122,5 +122,33 @@ namespace BitSorter.Sim.Tests
             SignalId bus = b.Variable("bus", 2), y = b.Net("y");
             Assert.Throws<ArgumentException>(() => b.Gate(GateKind.Not, "n", y, 0, Delay.Zero, b.Read(bus)));
         }
+
+        /// <summary>
+        /// A carry that ripples down a wide bus, a gate to each bit of it: every change made the bus again once for each gate,
+        /// all its bits copied each time, and a 4,000-gate adder took fifteen seconds to run once as it was imported (2026-12-25).
+        /// </summary>
+        [TestCase(SignalKind.Net)]
+        [TestCase(SignalKind.Variable)]
+        public void AWideBus_AGateToEachBit_IsPutTogetherOnceAChange(SignalKind kind)
+        {
+            const int width = 512;
+            var b = new NetlistBuilder();
+            SignalId a = b.Variable("a"), y = kind == SignalKind.Net ? b.Net("y", width) : b.Variable("y", width);
+            b.AssignSlice(y, 0, 1, b.Read(a), Delay.Of(1));
+            for (int i = 1; i < width; i++)
+                b.AssignSlice(y, i, 1, Expr.Slice(b.Read(y), i - 1, 1), Delay.Of(1));
+            Design design = b.Build();
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            var sim = new Simulator(design, new Stimulus().Set(0, a, Logic4.One));
+            sim.RunTo(width / 2);
+            Assert.AreEqual(new string('x', width / 2) + new string('1', width / 2), At(sim, y), "the 1 half way along it");
+            sim.RunTo(width);
+            long made = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            Assert.AreEqual(new string('1', width), At(sim, y));
+            TestContext.WriteLine($"{made / 1024.0 / 1024.0:F1} MB");
+            Assert.Less(made, 8L << 20, "what the run makes");
+        }
     }
 }
