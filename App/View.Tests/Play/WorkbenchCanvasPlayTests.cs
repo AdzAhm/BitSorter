@@ -2131,6 +2131,40 @@ namespace BitSorter.PlayMode.Tests
         }
 
         /// <summary>
+        /// A first-time hint stands along the foot of the circuit's window, and the whole circuit is seen over it: the first
+        /// thing a new student saw was a full adder with its last output under the strip. GOT IT, and it is back where it was.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AHint_NeverStandsOnAFittedCircuit()
+        {
+            yield return TestScene.Load();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            workbench.ShowSample(SampleNamed("Full adder"));
+            workbench.SetDockHeight(5000f);   // the circuit's window as low as it goes, as a smaller screen has it
+            yield return null;
+            Assert.IsTrue(workbench.IsFitted, "sanity: opened fitted");
+            Vector2[] Middles() => Top(workbench).Parts.Select(p => workbench.ScreenPointOf(MiddleOf(workbench, p.Id))).ToArray();
+            Vector2[] before = Middles();
+
+            for (int frame = 0; frame < 900 && workbench.HintShown == null; frame++)
+                yield return null;
+            Assert.IsNotNull(workbench.HintShown, "sanity: a hint came up");
+            yield return null;
+            yield return null;
+            UnityEngine.UIElements.VisualElement strip = ShellPanel.Find<UnityEngine.UIElements.VisualElement>(WorkbenchPanel.LessonName);
+            float top = ShellPanel.ScreenPointOf(strip).y + 0.5f * strip.worldBound.height;
+            Assert.Less(before.Min(m => m.y), top, "sanity: the lowest part was where the strip came up");
+            Assert.Greater(Middles().Min(m => m.y), top + 10f, "every part over the strip");
+            Assert.IsTrue(workbench.IsFitted, "and it is the fit still, with no FIT to press");
+
+            yield return Click(WorkbenchPanel.LessonButtonName);
+            yield return null;
+            Vector2[] after = Middles();
+            for (int i = 0; i < before.Length; i++)
+                Assert.Less((after[i] - before[i]).magnitude, 0.01f, "back where it was once the strip is down");
+        }
+
+        /// <summary>
         /// The code's box is the page's, laid over the drawings and the shell, and outlives the scene: a scene taken down with
         /// its code up takes the box down too. Left up, it lay over the next scene and took its clicks, which GitHub's run of
         /// every test in turn found at a controller's diagram.
