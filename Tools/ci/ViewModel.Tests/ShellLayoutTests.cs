@@ -16,7 +16,7 @@ namespace BitSorter.ViewModel.Tests
         private static bool Overlap(Rect2 a, Rect2 b) =>
             a.xMin < b.xMax - 1e-3f && b.xMin < a.xMax - 1e-3f && a.yMin < b.yMax - 1e-3f && b.yMin < a.yMax - 1e-3f;
 
-        private static Rect2[] Tiles(ShellRegions r) => new[] { r.Inspector, r.Parts, r.Circuit, r.Side, r.Splitter, r.Dock, r.Status };
+        private static Rect2[] Tiles(ShellRegions r) => new[] { r.Parts, r.Circuit, r.Side, r.Splitter, r.Dock, r.Status };
 
         [Test]
         public void ThePanels_TileTheWindowUnderTheToolbar_AndNoTwoOverlap()
@@ -35,9 +35,7 @@ namespace BitSorter.ViewModel.Tests
                         Assert.IsFalse(Overlap(tiles[i], tiles[j]), $"tiles {i} and {j} overlap in {window.x}x{window.y}");
                 }
 
-                Assert.AreEqual(Toolbar, r.Inspector.yMin, 1e-3f, "the inspector bar is right under the toolbar");
-                Assert.AreEqual(window.x - 2f * ShellLayout.Margin, r.Inspector.width, 1e-3f, "the window's whole width");
-                Assert.Greater(r.Circuit.yMin, r.Inspector.yMax, "and the panels under it");
+                Assert.AreEqual(Toolbar, r.Circuit.yMin, 1e-3f, "the circuit is right under the toolbar, with no strip between");
                 Assert.AreEqual(window.y, r.Status.yMax, 1e-3f, "the status line is along the bottom");
                 Assert.AreEqual(r.Dock.yMax, r.Status.yMin, 1e-3f, "the dock stands on it");
                 Assert.AreEqual(r.Splitter.yMax, r.Dock.yMin, 1e-3f, "the splitter is right over the dock");
@@ -194,7 +192,6 @@ namespace BitSorter.ViewModel.Tests
                 {
                     Rect2 arrow = r.FoldOf(panel);
                     Assert.Greater(arrow.width * arrow.height, 0f, $"{panel}'s arrow has a size");
-                    Assert.IsFalse(Overlap(arrow, r.Inspector), $"{panel}'s arrow is under the inspector");
                 }
 
                 Vec2 parts = r.PartsFold.center, side = r.SideFold.center, dock = r.DockFold.center;
@@ -218,15 +215,17 @@ namespace BitSorter.ViewModel.Tests
         }
 
         [Test]
-        public void H_FoldsEveryPanelWhileAnyIsOpen_AndOpensThemAllOnceAllAreFolded()
+        public void H_FoldsTheSidePanels_KeepingTheWaves_ThenTheDock_ThenOpensThemAll()
         {
             foreach (ShellFolds folds in EveryFold())
             {
-                ShellFolds after = folds.AllToggled();
+                ShellFolds after = folds.Next();
                 if (folds.All)
                     Assert.AreEqual(default(ShellFolds), after, "all folded: H opens them");
+                else if (folds.Parts && folds.Side)
+                    Assert.IsTrue(after.All, "the side panels folded already: the dock too");
                 else
-                    Assert.IsTrue(after.All, $"folds {folds.Bits}: H folds every one");
+                    Assert.AreEqual(new ShellFolds(true, true, false), after, $"folds {folds.Bits}: H folds the side panels and keeps the waves");
             }
 
             ShellFolds one = default(ShellFolds).Toggled(ShellFold.Side);
@@ -241,6 +240,13 @@ namespace BitSorter.ViewModel.Tests
                 Assert.AreEqual(folds, ShellFolds.FromBits(folds.Bits));
             Assert.AreEqual(default(ShellFolds), ShellFolds.FromBits(-1), "a machine that never folded one");
             Assert.AreEqual(7, new ShellFolds(true, true, true).Bits);
+        }
+
+        [Test]
+        public void ALaptopsWindow_OpensWithTheSidePanelFolded_AndATallOneWithNone()
+        {
+            Assert.AreEqual(new ShellFolds(false, true, false), ShellFolds.DefaultFor(new Vec2(1518f, 730f)));
+            Assert.AreEqual(default(ShellFolds), ShellFolds.DefaultFor(Full));
         }
 
         // -----------------------------------------------------------------

@@ -1610,6 +1610,7 @@ namespace BitSorter.View
             }
             DrawOverlay();
             RefreshInspector();
+            TickInspectorCard();
             RefreshTranscript();
             RefreshHierarchy();
             RefreshPartsPanel();

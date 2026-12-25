@@ -467,6 +467,9 @@ namespace BitSorter.View
         }
 
         /// <summary>The minimap's layer, at the side panel's foot (<see cref="PlaceMinimap"/>).</summary>
+        /// <summary>How much of the side panel's foot the minimap takes; 0 while it is not up.</summary>
+        private float _minimapTall;
+
         private void BuildMinimap()
         {
             _minimap = Layer("minimap", _stage, WorkbenchGraphic.Layer.Minimap, Vector2.zero, Vector2.one);
@@ -491,6 +494,12 @@ namespace BitSorter.View
             // A map of a drawing out of sight, while a controller's diagram is up, or of the side panel folded away (Part 16d).
             bool shown = map != null && !ControllerShown && !_folds.Side;
             _minimap.gameObject.SetActive(shown);
+            float tall = shown ? map.Size.y + 2f * pad + PanelPad : 0f;
+            if (!Mathf.Approximately(tall, _minimapTall))
+            {
+                _minimapTall = tall;
+                PlaceInspector();   // it ends over the map
+            }
             if (!shown)
                 return;
 
