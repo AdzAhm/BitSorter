@@ -79,8 +79,8 @@ namespace BitSorter.Board.Tests
         };
 
         /// <summary>
-        /// The thirty levels' names are exercise ids still, and there are thirty-five exercises: a solve, an answer kept in
-        /// the save and an analytics event are all under the id, which the 4.x game reported a level under too.
+        /// The thirty levels' names are exercise ids still, and there are thirty-five exercises: a solve and an answer kept in
+        /// the save are under the id.
         /// </summary>
         /// <remarks>
         /// Read from the level files until Part 16a deleted them; written out here since, so renaming an exercise is a
