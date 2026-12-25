@@ -199,6 +199,7 @@ const tests = {
   async 'a button under the pointer'(p) {
     await press(p, 'REFERENCE');
     await p.keyboard.press('Space');
+    await sees(p, 'PLAY');
     const seen = async (text) => { const w = await find(p, text); await p.mouse.move(w.x, w.y); await p.waitForTimeout(200); return p.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y).closest('.t') || document.body).backgroundImage, [w.x, w.y]); };
     check('shows it', /gradient/.test(await seen('PLAY')));
     check('and a word that is no button does not', !/gradient/.test(await seen('RUN TO')));
@@ -219,7 +220,7 @@ const tests = {
     check('Enter opens it', await sees(p, 'NOTHING SELECTED') && await p.waitForFunction(() => ![...document.querySelectorAll('.x')].some((x) => x.textContent === 'SAMPLES' && x.checkVisibility())).then(() => true, () => false));
     check('to PAUSE', await to('PAUSE'), await on());
     await p.keyboard.press('Space');
-    await p.waitForTimeout(300);
+    await sees(p, 'PLAY');
     check('Space presses it, and does not play as well', await on() === 'PLAY', await on());
     check('to a field', await to('run to'), await on());
     await p.waitForTimeout(100);

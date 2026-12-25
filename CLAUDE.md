@@ -203,7 +203,7 @@ stretch that way.
   rejected there because the edits that remove things take wires with them, so
   their inverses are snapshots of part of the board anyway.
 
-- **The save is `progress.json`, `format: 5`** (`ProgressStore`): the documents
+- **The save is `progress.json`, `format: 5`** (`ProgressStore`; FILE's backup is that same file, `ProgressStore.Backup.cs`): the documents
   under `projects`, what is open and recent, the solves and first-time hints by
   name, the bests, the locked and the imported, each sample's program, and the
   code typed into a document's written modules and not applied, by module
@@ -359,7 +359,9 @@ stretch that way.
   testbench gives the inputs as a vector table to type in -- a column per input,
   a bus one column in its own radix, BIN, HEX or DEC; a row per moment something
   changes, an empty cell no change -- with + ROW, STEP, ALL COMBINATIONS, COUNT
-  and CLOCK on the columns chosen by their names, and END; each edit one undo
+  and CLOCK on the columns chosen by their names (ALL COMBINATIONS with none chosen: every input but clocks and, beside
+  one, resets), and END; an input selected on the circuit is set in the inspector too, over the stretch the playhead is in
+  (`InputSetting`, `WorkbenchPanel.InputValue.cs`); each edit one undo
   step, replayed as SET's is; read only in an exercise, its test's rows and the
   values it wants shown, an edit refused in the document's words; and read only under
   a written testbench, what it applies as CONVERT would record it from a run of it, its
