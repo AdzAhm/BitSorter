@@ -204,12 +204,19 @@ namespace BitSorter.View
         /// <summary>Files the page has read: a dump to compare with when COMPARE asked for them, else a project to import.</summary>
         private void Picked(List<SourceFile> files)
         {
+            if (_programLoader.IsOpen)   // OPEN A FILE, or one dropped on the page while the window is up; before a backup's cancelled picker
+            {
+                _bringingBack = false;
+                _programLoader.Picked(files);
+                return;
+            }
             if (_bringingBack)
             {
                 _bringingBack = false;
                 BringBack(files);
                 return;
             }
+
             if (!_comparing)
             {
                 Import(files);

@@ -54,7 +54,7 @@ namespace BitSorter.View
         /// <summary>The programs every processor runs, as its PROGRAM names them, and as its buttons say them.</summary>
         private static readonly (string Member, string Caption)[] Programs =
         {
-            ("SUM", "SUM"), ("FIBONACCI", "FIBONACCI"), ("ISA", "ISA"),
+            ("SUM", "SUM"), ("FIBONACCI", "FIBONACCI"), ("ISA", "ISA"), ("YOURS", "YOURS"),
         };
 
         private static bool IsProcessor(string sample)
@@ -222,7 +222,6 @@ namespace BitSorter.View
                     _exerciseNote = null;
                     _launchSample = 0;
                     Open();
-                    ReportStarted(exercise);
                     if (_exerciseNote != null)
                         Notice(_exerciseNote);   // a kept circuit moved aside as it opened
                     return;
@@ -505,7 +504,7 @@ namespace BitSorter.View
             page.style.alignItems = Align.Center;
             page.style.paddingTop = wide ? 64f : 40f;
 
-            Label name = ShellTheme.Label("name", AppName, UiType.Display, palette.Accent, TextAnchor.MiddleCenter, bold: true);
+            VisualElement name = BrandView.Heading("name", 76f, palette.Text);
             page.Add(name);
             Label tagline = ShellTheme.Label("tagline", Tagline, _homeLook.Big ? UiType.Heading : UiType.Lead, palette.TextDim, TextAnchor.MiddleCenter);
             tagline.style.marginTop = 6f;
@@ -627,7 +626,7 @@ namespace BitSorter.View
 
         /// <summary>
         /// RISC-V PROCESSORS (Part 15h-6c), under EXERCISES: a card for each processor -- its name, which opens it as SAMPLES
-        /// would, what it shows in a line, and its three programs, each opening it running that one, PROGRAM chosen as its chip
+        /// would, what it shows in a line, and its programs, each opening it running that one -- YOURS on the window a program is put in --, PROGRAM chosen as its chip
         /// chooses it.
         /// </summary>
         private void BuildStartProcessors(VisualElement column, SchematicPalette palette)
@@ -655,7 +654,7 @@ namespace BitSorter.View
                 row.style.flexDirection = FlexDirection.Row;
                 card.Add(row);
                 const float gap = 8f;
-                float width = (_homeLook.Width - 2f * gap) / Programs.Length;
+                float width = (_homeLook.Width - (Programs.Length - 1) * gap) / Programs.Length;
                 for (int p = 0; p < Programs.Length; p++)
                 {
                     string member = Programs[p].Member;

@@ -1,3 +1,5 @@
+<img src="App/page/icon.svg" width="96" height="96" alt="">
+
 # BitSorter
 
 [![Tests](https://github.com/AdzAhm/BitSorter/actions/workflows/tests.yml/badge.svg)](https://github.com/AdzAhm/BitSorter/actions/workflows/tests.yml)
@@ -370,7 +372,7 @@ corner. Full screen and the frame rate are the browser's own (`F11`).
 paper, for a report's screenshots; **Neon Board**; and **Classic**. BitSorter loads again
 to switch, and Settings is put back where you chose it. REDUCED MOTION leaves out the
 glow and the gates' flashes. SHORTCUT KEYS hides the key beside each button; every key
-still works. DATA is described under "What it collects", below.
+still works.
 
 BitSorter has no sound.
 
@@ -385,7 +387,7 @@ data (on Windows, `%LOCALAPPDATA%`). The two do not mix.
 **To start over:** SETTINGS, then **Reset progress**. It asks first, and nothing is
 forgotten unless you answer yes. A reset starts the Exercises over: every solved
 Exercise, its saved answer and its best, and the first-time hints are forgotten. **Your
-circuits are kept**: MY CIRCUIT and every circuit you named. Display and data settings
+circuits are kept**: MY CIRCUIT and every circuit you named. Display settings
 are not progress, so they stay as they are.
 
 If the file is ever damaged, say by a crash part way through saving, BitSorter starts
@@ -399,7 +401,8 @@ built last time.
 ### What it collects
 
 Nothing. BitSorter sends no data anywhere: no usage, no progress, no circuits, no account.
-The DATA switch in SETTINGS is off and stays off.
+There is no switch for it, because there is nothing to switch off. (6.0.0 still had one, DATA in
+SETTINGS, under a line saying it reports which exercises people get stuck on. 6.0.0 reports nothing.)
 
 BitSorter 5.1, the last version made with Unity, does report which exercises are opened and
 solved, through Unity Analytics; what it sends is listed in

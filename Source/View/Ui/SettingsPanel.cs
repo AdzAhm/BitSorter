@@ -7,16 +7,14 @@ using ShellButton = UnityEngine.UIElements.Button;
 namespace BitSorter.View
 {
     /// <summary>
-    /// The settings: a frame-rate counter; the look; reporting; starting over; the credits. A page of the workbench's own since Part
+    /// The settings: a frame-rate counter; the look; starting over; the credits. A page of the workbench's own since Part
     /// 15g, over what is open and under the header, in the style's own colours -- it was a uGUI screen over everything, in
     /// the 4.x board's colours whatever the style, and Ahmad asked that it look like the start page and that a change of
     /// style through it change everything (2026-10-28). BACK and Escape take it down again.
     /// </summary>
     /// <remarks>
-    /// A section is a heading, a line saying what the setting does, and the control. Data used to be a row of the 4.x
-    /// main menu itself, which had room for a caption and nothing else -- the data switch could say ON or OFF but not what
-    /// it was switching. Starting over could not be a menu row at all: it needs a sentence saying what goes, and a question
-    /// before it goes.
+    /// A section is a heading, a line saying what the setting does, and the control. Starting over needs a sentence saying what goes, and a question
+    /// before it goes. PRIVACY, with a switch for the Unity version's reports, went once nothing was sent (Ahmad, 2026-12-25).
     ///
     /// **Resetting asks first, and the question cannot be answered by accident.** Pressing RESET PROGRESS puts the
     /// question where the button was and the two answers under it, so a double-click lands on the question, which is not a
@@ -32,7 +30,7 @@ namespace BitSorter.View
         [SerializeField] private WorkbenchPanel _workbench;
 
         private VisualElement _page;
-        private ShellButton _data, _counter, _motion, _keys, _reset;
+        private ShellButton _counter, _motion, _keys, _reset;
         private Label _status;
         private VisualElement _question;
         private SchematicPalette _palette;
@@ -54,9 +52,6 @@ namespace BitSorter.View
 
         /// <summary>The controls' names in the shell, which the tests look for.</summary>
         public const string CounterButton = "FPS counter setting";
-
-        /// <inheritdoc cref="CounterButton"/>
-        public const string DataButton = "Data setting";
 
         /// <inheritdoc cref="CounterButton"/>
         public const string ResetButton = "Reset progress";
@@ -90,7 +85,6 @@ namespace BitSorter.View
 
         public const string DisplayHeading = "DISPLAY";
         public const string StyleHeading = "STYLE";
-        public const string PrivacyHeading = "PRIVACY";
         public const string ProgressHeading = "PROGRESS";
         public const string AboutHeading = "ABOUT";
 
@@ -98,7 +92,7 @@ namespace BitSorter.View
         public static IReadOnlyList<string> Headings => Sections;
 
         private static readonly string[] Sections =
-            { DisplayHeading, StyleHeading, PrivacyHeading, ProgressHeading, AboutHeading };
+            { DisplayHeading, StyleHeading, ProgressHeading, AboutHeading };
 
         /// <remarks>
         /// Each section says only what its buttons cannot: they already say what they switch, and the screen once read as
@@ -110,9 +104,6 @@ namespace BitSorter.View
         /// <summary>STYLE's line: what a look changes, that choosing one loads BitSorter again, and what reduced motion leaves out.</summary>
         public const string StyleText =
             "How the workbench is drawn; BitSorter loads again to switch. Reduced motion drops its glow and flashes.";
-
-        public const string PrivacyText =
-            "Reports which exercises people get stuck on. The README lists exactly what is sent.";
 
         /// <summary>What RESET PROGRESS forgets, and what it keeps (Part 15g: it emptied the whole save, circuits included).</summary>
         public const string ProgressText =
@@ -217,10 +208,6 @@ namespace BitSorter.View
 
             BuildStyle(column);
             Gap(column);
-
-            Section(right, PrivacyHeading, PrivacyText);
-            _data = Control(Row(right), DataButton, "", ToggleData, ButtonWidth);
-            Gap(right);
 
             Section(right, ProgressHeading, ProgressText);
             BuildReset(right);
@@ -382,7 +369,6 @@ namespace BitSorter.View
         /// </summary>
         private void Refresh()
         {
-            Caption(_data, GameAnalytics.Reporting ? "DATA  ON" : "DATA  OFF");
             Caption(_motion, ReducedMotion.IsOn ? "REDUCED MOTION  ON" : "REDUCED MOTION  OFF");
             Caption(_keys, KeysCaption(KeyCaps.Shown));
             Caption(_counter, CounterCaption(FrameRate.ShowsCounter));
@@ -393,8 +379,6 @@ namespace BitSorter.View
             if (button != null && button.text != caption)
                 button.text = caption;
         }
-
-        private static void ToggleData() => GameAnalytics.SetReporting(!GameAnalytics.Reporting);
 
         /// <summary>What the counter's switch says.</summary>
         /// <remarks>It names the counter, not the frame rate: "FPS OFF" read as though the frames themselves could be switched off.</remarks>

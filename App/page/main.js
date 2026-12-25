@@ -1,6 +1,6 @@
 import { connect } from './core.js'; // wasm.js, or in the download native.js
 import { Drawings } from './draw.js';
-import { Shell } from './shell.js';
+import { Shell, isField } from './shell.js';
 import { Keys } from './keys.js';
 import * as files from './files.js';
 
@@ -109,13 +109,13 @@ function listen(app, keys) {
   addEventListener('pointerdown', (e) => {
     if (inCode(e.target)) return;
     if (inCode(document.activeElement)) document.activeElement.blur();
-    const field = e.target.tagName === 'INPUT';
+    const field = isField(e.target);
     if (!field) { try { document.documentElement.setPointerCapture(e.pointerId); } catch { /* gone already */ } }
   }, true);
   addEventListener('mousedown', (e) => {
     if (inCode(e.target)) return;
     // The keyboard is the view's to give, so a press moves it nowhere by itself; in a field it also puts the caret.
-    if (e.target.tagName !== 'INPUT') e.preventDefault();
+    if (!isField(e.target)) e.preventDefault();
     keys.leave();
     held |= 1 << e.button;
     app.Pressed(...at(e), e.button === 1 ? 2 : e.button === 2 ? 1 : e.button, e.detail || 1, modifiers(e));
@@ -126,12 +126,12 @@ function listen(app, keys) {
     app.Released(...at(e), e.button === 1 ? 2 : e.button === 2 ? 1 : e.button, modifiers(e));
   }, true);
   addEventListener('pointercancel', () => { held = 0; app.Cancelled(); });
-  addEventListener('contextmenu', (e) => { if (!inCode(e.target) && e.target.tagName !== 'INPUT') e.preventDefault(); });
+  addEventListener('contextmenu', (e) => { if (!inCode(e.target) && !isField(e.target)) e.preventDefault(); });
 
   // A wheel's click is one notch whatever the browser calls it; a trackpad's small moves are added up to one.
   let across = 0, down = 0, lastWheel = 0;
   addEventListener('wheel', (e) => {
-    if (inCode(e.target)) return;
+    if (inCode(e.target) || e.target.tagName === 'TEXTAREA') return;
     for (let s = e.target; s && s !== document; s = s.parentNode)
       if (s.classList?.contains('s') && s.scrollHeight > s.clientHeight + 1) return;
     e.preventDefault();
@@ -161,9 +161,10 @@ function listen(app, keys) {
   const browsers = (e) => ['F5', 'F11', 'F12'].includes(e.code) || ((e.ctrlKey || e.metaKey) && (['KeyR', 'KeyT', 'KeyW', 'KeyN', 'KeyL', 'Equal', 'Minus', 'Digit0', 'NumpadAdd', 'NumpadSubtract', 'Numpad0'].includes(e.code) || (e.shiftKey && ['KeyI', 'KeyJ', 'KeyC'].includes(e.code))));
   addEventListener('keydown', (e) => {
     if (inCode(document.activeElement) || browsers(e)) return;
-    const field = document.activeElement?.tagName === 'INPUT';
+    const on = document.activeElement, field = isField(on), enter = e.code === 'Enter' || e.code === 'NumpadEnter';
     if (keys.down(e, () => { app.KeyPressed('Tab', true, 0); app.KeyPressed('Tab', false, 0); })) return; // a field is let go by its Tab
-    if (!field || e.code === 'Tab' || e.code === 'Enter' || e.code === 'NumpadEnter') e.preventDefault();
+    // Enter is a new line where there are many, and the view's anywhere else -- there too with Ctrl.
+    if (!field || e.code === 'Tab' || (enter && (on.tagName === 'INPUT' || e.ctrlKey || e.metaKey))) e.preventDefault();
     if (!e.repeat || field) app.KeyPressed(named(e.code), true, modifiers(e));
   }, true);
   addEventListener('keyup', (e) => keys.up(e) || app.KeyPressed(named(e.code), false, modifiers(e)), true);

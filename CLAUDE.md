@@ -43,7 +43,7 @@ an exercise or a sample -- and with nothing, on the workbench's start page. HOME
 FILE, EXERCISES, HELP and SETTINGS head the workbench, and there is no BACK:
 Escape closes what is on top and nothing more. **An exercise is a document kept
 under its id**, the 4.x level's name for the thirty, and a solve marks that name
-complete -- the name analytics reports it under too.
+complete.
 
 ## Architecture rule (do not break this)
 - Source/SystemVerilog/, Sim/, Board/ and ViewModel/ = the four pure
@@ -147,7 +147,9 @@ registers, or run round a state machine's loop, is said to have no one latency
 
 **Out of scope:** assembly programming and memory addressing -- software,
 not hardware. Don't reach for them even when an Exercise looks like it could
-stretch that way.
+stretch that way. **A student's own machine code is in scope** (Ahmad, 2026-12-25):
+the processor samples run words an assembler elsewhere made, and there is no
+assembler here.
 
 ## Core decisions
 
@@ -506,6 +508,12 @@ stretch that way.
   order by depth and left a tie in depth to chance, which once made one 4.x
   capture in three differ where two bits' trails crossed.
 
+- **The logo is the sorted b** (Ahmad's choice, 2026-12-25): seven pieces in order round a face whose eyes are a 0 and a 1, the
+  last standing up as the b's stem, and the name in Outfit's letters beside it. `App/logo/make.mjs` draws it and writes every
+  copy -- `icon.svg`, `icon.png`, `favicon.ico` (the Windows program's icon too) and the page's own in `index.html` -- so change it
+  there and run it. The view only leaves room for it (`BrandView`), and the page puts its drawing there (`shell.js`). Its colours are
+  its own in every look; the name takes the look's text colour.
+
 - **SHORTCUT KEYS in Settings hides every key beside a button** (`KeyCaps`, asked
   2026-10-26): the caps beside the workbench's buttons -- the uGUI ones by their
   alpha (`KeyCapView`, never by switching themselves off), the shell's by
@@ -565,7 +573,7 @@ stretch that way.
   held upright one, with large words, each scrolled** (`HomeLook`, 2026-12-25), and says the workbench needs a wider screen. **The start page gives the three RISC-V processors a section
   of their own** (Part 15h-6c, Ahmad, 2026-11-02): RISC-V PROCESSORS under EXERCISES, a card each
   with its name, a line on what it shows, and SUM, FIBONACCI and ISA, each opening it on that
-  program; they are not rows of SAMPLES, though the S key still steps through them -- a click on the chip itself, which
+  program, and YOURS; they are not rows of SAMPLES, though the S key still steps through them -- a click on the chip itself, which
   names what is open, lists the samples (`SampleMenu`): it stepped too, and a click on your own circuit's name lost it from sight. Each opens
   its waves on the rows that show it working after clk and rst, the only ports of its top
   (`WorkbenchSamples.StartingRows`, 5.1). **A
@@ -582,7 +590,11 @@ stretch that way.
   ModelSim by an export as the member's value, by the testbench's path, `-G/tb/PROGRAM=1` (a bare
   `-GPROGRAM` sets every parameter of the name, a processor's image name among them; its name ModelSim reads as
   characters, and runs another program without a word), or said in a comment where only the
-  code works the value out. **An exercise open puts GOAL and CHECK at the
+  code works the value out. **YOURS is the student's own machine code** (Ahmad, 2026-12-25): the enum's
+  last member, whose image, `rv_own.hex`, `ProgramLoader` fills -- typed, pasted or from a file, read by `MachineCode`
+  (every word all its digits, objdump's listing too) and shown back as instructions, with what these processors do not run
+  as written said beside it. It ends by jumping to itself, `0000006f`, added if there is none, or at 10,000 cycles, and
+  the testbench prints the registers and memory it left. One program for all three processors, in the save as `ownProgram`. **An exercise open puts GOAL and CHECK at the
   controls' row's right end** in its place, the chip beside them made room for: GOAL its brief,
   the hint behind SHOW THE HINT, and CHECK the grade, every failed check a
   TRANSCRIPT line at its moment. An answer is written as code through the CODE switch every circuit
@@ -662,7 +674,7 @@ stretch that way.
   a rename, gone with a delete): it asks first, is one undo step, and locks it again --
   not refused by the lock, since it puts the circuit back rather than changing it by
   hand; unlocked, Ctrl+Z brings the changes back. **Each window's zoom has a control of its own, never a
-  zoom of its own** (Part 15h-4d): the circuit's a slider at its window's lower right,
+  zoom of its own** (Part 15h-4d): the circuit's a slider at its window's upper left,
   even in the zoom's ratio (`ZoomSlider`), down over code; the waves' a range bar at
   the legend row's right end (`WaveRangeBar`, `WaveRange`, in the shape Ahmad drew from a
   scrollbar, on its side) -- a trough for the whole run and a thumb as long as the share
@@ -995,8 +1007,8 @@ stretch that way.
 `Docs/architecture-5.md`: building them in order is not building ahead. Do not
 build ahead of me otherwise.
 
-**Settings is the frame-rate counter, the look, reduced motion and the shortcut keys, the data
-switch, starting over, and the credits** (`SettingsPanel`), reached from the
+**Settings is the frame-rate counter, the look, reduced motion and the shortcut keys,
+starting over, and the credits** (`SettingsPanel`), reached from the
 workbench's SETTINGS; BACK goes back to what it was opened over, and a change of
 look reloads the game and puts Settings back over the same (`OpenAgain`). Until
 Part 16a THE 4.x GAME stood beside CREDITS.
@@ -1020,8 +1032,8 @@ travels its wire, because where it has got to is what the workbench shows. Read
 where it is drawn, so it needs no reload.
 
 **Its sections are two columns, and fit a 1080 screen** (Part 15h): DISPLAY
-and STYLE on the left (AUDIO headed it until Part 16b); PRIVACY, PROGRESS and
-ABOUT on the right. One column ran past the foot, and CREDITS, last, was found
+and STYLE on the left (AUDIO headed it until Part 16b); PROGRESS and
+ABOUT on the right (PRIVACY headed it until 2026-12-25). One column ran past the foot, and CREDITS, last, was found
 only by scrolling (Ahmad, 2026-10-28);
 `EverySetting_FitsA1080Screen_WithNothingToScroll` holds it.
 
@@ -1082,7 +1094,7 @@ question before the screen.
 Ahmad's choice, 2026-10-28; it emptied the whole save). It forgets every solved
 mark, every answer kept under an exercise's id, the bests, the milestones and
 every hint seen (`ProgressStore.ForgetTheExercises`); MY CIRCUIT and every named
-circuit stay, and Settings says which is which. Data and display settings live in
+circuit stay, and Settings says which is which. Display settings live in
 `PlayerPrefs`, a file beside the save and not in it, and stay as they were.
 
 **A forgotten exercise is not a new student.** The workbench does not read the
@@ -1094,8 +1106,8 @@ to keep (the 15g-2 review).
 
 **BitSorter sends no data anywhere.** 5.1 reported two events through Unity Analytics, `levelStarted` and `levelSolved`, each
 with an exercise's id, to learn which exercise people stop at, on by default with a switch to turn it off. That went with
-Unity and nothing took its place (`App/View/NoReports.cs`); the DATA switch is still in Settings, off, and does nothing until
-Ahmad says whether it goes or reporting comes back. The README's "What it collects" section is the canonical statement of
+Unity and nothing took its place; the DATA switch, which did nothing from then on, left Settings with its PRIVACY section
+(Ahmad, 2026-12-25). The README's "What it collects" section is the canonical statement of
 this. **Sending anything, or a new event or parameter, is a change to what players were told is collected, so ask first.** If
 it does come back: never anything about the student's circuit, their bests or their progress file; each event once per
 exercise per session, since counting every open made the hardest exercises look like the ones people quit; and a failure to

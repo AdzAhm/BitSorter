@@ -25,7 +25,7 @@ namespace BitSorter.PlayMode.Tests
     /// is deliberately *not* here: it needs the scene read as a file, which `SceneWiringTests` does
     /// in Edit Mode, because by the time this fixture can look, Awake has already filled the gaps in.
     ///
-    /// It also means the real analytics consent is in play, so it is turned off in
+    /// It also means the real save and settings are in reach, so they are pointed elsewhere in
     /// <see cref="OneTimeSetup"/> before a single frame runs.
     /// </remarks>
     [TestFixture]
@@ -35,23 +35,14 @@ namespace BitSorter.PlayMode.Tests
         /// Stops the fixture touching anything the player owns.
         /// </summary>
         /// <remarks>
-        /// Analytics is the one that would leave the building. `GameAnalytics.Boot` runs on
-        /// AfterSceneLoad, and an exercise opened or solved is reported, so without this a test run
-        /// could post real events to the dashboard and quietly corrupt the one measurement the game
-        /// collects -- the answer to "which exercise do people stop at" would include a robot.
-        ///
-        /// The progress file is the other, and <see cref="SaveGuard"/> handles it by pointing the
-        /// game at a scratch file rather than by moving the player's out of the way. Nothing here
+        /// <see cref="SaveGuard"/> does it by pointing the save and the settings
+        /// at scratch copies rather than by moving the player's out of the way. Nothing here
         /// ever opens the real save.
         /// </remarks>
         [OneTimeSetUp]
         public void OneTimeSetup()
         {
-            // Redirect first: SetReporting writes to the real machine otherwise. Reporting
-            // goes through Preferences, which SaveGuard redirects alongside the save file, so
-            // nothing here has to be read and put back afterwards.
             SaveGuard.Redirect();
-            GameAnalytics.SetReporting(false);
         }
 
         [OneTimeTearDown]

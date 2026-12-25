@@ -21,7 +21,7 @@ namespace BitSorter.ViewModel.Tests
         [Test]
         public void EveryFile_IsTheCorpusFile_ToTheCharacter()
         {
-            Assert.AreEqual(11, WorkbenchProcessors.Files.Count, "the code, the definitions, three programs and what each leaves, and the data");
+            Assert.AreEqual(14, WorkbenchProcessors.Files.Count, "the code, the definitions, three programs and what each leaves, the data, and a student's own and what it starts from");
             foreach ((string file, string text) in WorkbenchProcessors.Files)
                 Assert.AreEqual(Corpus(file), text.Replace("\r\n", "\n"),
                     $"{file} differs from the corpus's: copy the corpus file into WorkbenchProcessors.cs");
@@ -53,7 +53,7 @@ namespace BitSorter.ViewModel.Tests
 
             BenchChoice choice = BenchChoices.Of(BoardCompiler.Compile(project), project.Settings).Single();
             Assert.AreEqual("PROGRAM", choice.Name);
-            CollectionAssert.AreEqual(new[] { "SUM", "FIBONACCI", "ISA" }, choice.Members.ToArray());
+            CollectionAssert.AreEqual(new[] { "SUM", "FIBONACCI", "ISA", "YOURS" }, choice.Members.ToArray());
             Assert.AreEqual("SUM", choice.Chosen, "each opens on the sum");
             if (program != null)
             {

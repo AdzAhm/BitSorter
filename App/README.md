@@ -8,6 +8,7 @@ Unity, and it is still written against `UnityEngine`; that name is `Engine/` her
 - `Browser/`: the program the page starts. `page/`: the page. `draw.js` draws the circuit and the waves (WebGL 2), `shell.js` the
   panels and the text (HTML), `keys.js` the keyboard round them, `files.js` keeps the save (IndexedDB) and handles imports and exports.
   `unity.js` brings over, once, the save and settings of the Unity version on the same site, and leaves them there.
+- `logo/`: `make.mjs` draws the logo and writes every copy of it, the icons included.
 - `Native/`: the download, a program on the student's own computer behind the same page (`.10x/adrs/002-*`). `Program.cs` runs the
   engine and opens the window, `Server.cs` serves the page to this computer alone, and `Link.cs` is the socket between the two.
 - `View.Tests/`: the interface's own tests, on the download's program and a browser with no window.
@@ -54,4 +55,4 @@ one however slow the frames between its two presses.
   screen reader is told each one's name. The buttons drawn over the circuit are not reached this way yet.
 - The header's name of what is open lists the samples; S still steps to the next. A new, empty circuit says how to begin.
 - The browser keeps F5, F11, F12, Ctrl+R, T, W, N and L, and Ctrl with +, - or 0.
-- Nothing is ever reported: the DATA switch in Settings is off and stays off.
+- Nothing is ever reported, and Settings has no switch for it.

@@ -227,6 +227,11 @@ namespace BitSorter.View
 
         /// <summary>Opens the page's picker for one backup, far larger than any file a project has.</summary>
         public static void PickBackup() => BitSorterPickFiles(0, 1, (int)ProgressStore.MostBackup, (int)ProgressStore.MostBackup);
+        /// <summary>The largest file a program's machine code is read from: the longest program, each word on a line with a long comment.</summary>
+        public const int MaxProgramSize = 1 << 20;
+
+        /// <summary>Asks the page for one file, a program's machine code, which <see cref="TryTake"/> has once it is read.</summary>
+        public static void PickProgram() => BitSorterPickFiles(0, 1, MaxProgramSize, MaxProgramSize);
 
         /// <summary>
         /// The newest .vcd in the Import folder or a folder in it, or null: where a desktop finds ModelSim's dump. Too large a

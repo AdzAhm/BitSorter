@@ -97,6 +97,8 @@ namespace BitSorter.View
                 says += "; " + Count(added.Same, "circuit") + (added.Same == 1 ? " was" : " were") + " here already";
             if (added.AnswersLeft > 0)
                 says += "; " + Count(added.AnswersLeft, "exercise") + (added.AnswersLeft == 1 ? " keeps the answer" : " keep the answers") + " you have here";
+            if (added.ProgramLeft)
+                says += "; the processors keep the machine code you have here";
             return says;
         }
 

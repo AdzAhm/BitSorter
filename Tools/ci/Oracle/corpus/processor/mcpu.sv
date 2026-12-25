@@ -6,7 +6,8 @@
 // Two testbenches are here. mcpu_tb is the oracle's own: it runs mcpu_program.hex, a program that sorts eight words, on
 // mcpu_data.hex until the program stores to 0x7fc, then checks its results against mcpu_expected.hex. mcpu_demo_tb is
 // the one the start page's sample runs: it takes a PROGRAM -- rv_sum.hex, rv_fib.hex or rv_isa.hex -- on rv_data.hex,
-// and checks the results against that program's own expected image, as scpu_tb and pcpu_tb do. Written for BitSorter's
+// and checks the results against that program's own expected image, or YOURS, a student's own, rv_own.hex, until it jumps
+// to itself, printing what it left, as scpu_tb and pcpu_tb do. Written for BitSorter's
 // oracle from the published RISC-V specification; not taken from any course material.
 
 `include "rv32i.svh"
@@ -525,33 +526,51 @@ module mcpu_tb;
     end
 endmodule
 
-// mcpu running the programs scpu and pcpu run too -- its PROGRAM: the sum of 1 to 10, ten Fibonacci numbers, or
-// every instruction once -- so the three processors can be compared on each: the start page's multicycle sample.
+// mcpu running the programs scpu and pcpu run too -- its PROGRAM: the sum of 1 to 10, ten Fibonacci numbers,
+// every instruction once, or the student's own -- so the three processors can be compared on each: the start page's multicycle sample.
 module mcpu_demo_tb;
-    // Which program it runs: SUM, FIBONACCI or ISA (rv32i.svh). In the body, not a #( ) list, where a project's module
+    // Which program it runs: SUM, FIBONACCI, ISA or YOURS (rv32i.svh). In the body, not a #( ) list, where a project's module
     // sees what it includes: a simulator's command line sets it all the same, as -P does, and so does an instantiation.
     parameter rv_program_t PROGRAM = SUM;
 
     // The program's images. Their names are of one length, so a ?: between them is a file name in every simulator:
     // Icarus pads a shorter one with a NUL it does not strip.
-    localparam IMAGE    = PROGRAM == SUM ? "rv_sum.hex" : PROGRAM == FIBONACCI ? "rv_fib.hex" : "rv_isa.hex";
+    localparam IMAGE    = PROGRAM == SUM ? "rv_sum.hex" : PROGRAM == FIBONACCI ? "rv_fib.hex"
+                      : PROGRAM == ISA ? "rv_isa.hex" : "rv_own.hex";
+    localparam DATA     = PROGRAM == YOURS ? "rv_zero.hex" : "rv_data.hex";
     localparam EXPECTED = PROGRAM == SUM ? "rv_sum_expected.hex" : PROGRAM == FIBONACCI ? "rv_fib_expected.hex"
                                          : "rv_isa_expected.hex";
+
+    // A register's number and the name a listing calls it by, 8 characters each, as YOURS prints them.
+    localparam [2047:0] NAMES = {
+        "x0  zero", "x1  ra  ", "x2  sp  ", "x3  gp  ",
+        "x4  tp  ", "x5  t0  ", "x6  t1  ", "x7  t2  ",
+        "x8  s0  ", "x9  s1  ", "x10 a0  ", "x11 a1  ",
+        "x12 a2  ", "x13 a3  ", "x14 a4  ", "x15 a5  ",
+        "x16 a6  ", "x17 a7  ", "x18 s2  ", "x19 s3  ",
+        "x20 s4  ", "x21 s5  ", "x22 s6  ", "x23 s7  ",
+        "x24 s8  ", "x25 s9  ", "x26 s10 ", "x27 s11 ",
+        "x28 t3  ", "x29 t4  ", "x30 t5  ", "x31 t6  "};
 
     logic        clk = 1'b0;
     logic        rst;
     integer      cycles = 0;
     integer      failures = 0;
     integer      i;
+    integer      shown = 0;
     logic [31:0] expected [0:63];
 
-    mcpu #(.PROGRAM(IMAGE), .DATA("rv_data.hex")) dut (.clk(clk), .rst(rst));
+    mcpu #(.PROGRAM(IMAGE), .DATA(DATA)) dut (.clk(clk), .rst(rst));
 
     always #5 clk = ~clk;
     always @(posedge clk) cycles <= cycles + 1;
 
     initial begin
-        $readmemh(EXPECTED, expected);
+        // The student's own program is checked against nothing, and starts with every register 0 but sp, the end of memory.
+        if (PROGRAM == YOURS)
+            $readmemh("rv_regs.hex", dut.datapath.regfile.regs);
+        else
+            $readmemh(EXPECTED, expected);
         rst = 1'b1;
         repeat (2) @(posedge clk);
         @(negedge clk) rst = 1'b0;
@@ -560,7 +579,7 @@ module mcpu_demo_tb;
     // The program says it is done by storing to 0x7fc; that store lands on the next rising edge,
     // after every result is in memory.
     always @(negedge clk)
-        if (dut.mem_we && dut.data_addr == 32'h0000_07fc) begin
+        if (PROGRAM != YOURS && dut.mem_we && dut.data_addr == 32'h0000_07fc) begin
             $display("done after %0d cycles, at %0t", cycles, $time);
             case (PROGRAM)
                 SUM:
@@ -587,10 +606,32 @@ module mcpu_demo_tb;
                 $display("FAIL: %0d results wrong", failures);
             $finish;
         end
+        // The student's own program says it is done by jumping to itself: outside FETCH, the PC loads the address the
+        // instruction came from.
+        else if (PROGRAM == YOURS && dut.pc_we && !dut.ir_we && dut.datapath.pc_next === dut.datapath.old_pc) begin
+            $display("done after %0d cycles, at %0t", cycles, $time);
+            $display("registers that are not 0:");
+            for (i = 1; i < 32; i++)
+                if (dut.datapath.regfile.regs[i] !== 32'd0)
+                    $display("  %s = %h  %0d", NAMES[64 * (31 - i) +: 64], dut.datapath.regfile.regs[i], $signed(dut.datapath.regfile.regs[i]));
+            $display("words of memory that are not 0:");
+            for (i = 0; i < 1024; i++)
+                if (dut.dmem.mem[i] !== 32'd0) begin
+                    if (shown < 64)
+                        $display("  %h = %h  %0d", 12'(4 * i), dut.dmem.mem[i], $signed(dut.dmem.mem[i]));
+                    shown++;
+                end
+            if (shown > 64)
+                $display("  and %0d more", shown - 64);
+            $finish;
+        end
 
     initial begin
         #100000;
-        $display("TIMEOUT: the program never said it was done");
+        if (PROGRAM == YOURS)
+            $display("TIMEOUT: still running after %0d cycles; a program ends by jumping to itself, 0000006f", cycles);
+        else
+            $display("TIMEOUT: the program never said it was done");
         $finish;
     end
 endmodule

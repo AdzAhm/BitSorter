@@ -17,6 +17,9 @@ namespace BitSorter.View
 
         /// <summary>Exercises solved in the backup and not here, and answers left out because there is one here.</summary>
         public int Solved, AnswersLeft;
+
+        /// <summary>Whether the backup's machine code was left out, because there is some of the student's own here.</summary>
+        public bool ProgramLeft;
     }
 
     /// <summary>
@@ -137,6 +140,13 @@ namespace BitSorter.View
             foreach (SampleProgramRecord chosen in file.samplePrograms ?? Array.Empty<SampleProgramRecord>())
                 if (chosen != null && !SamplePrograms(chosen.sample).ContainsKey(chosen.parameter ?? ""))
                     SetSampleProgram(chosen.sample, chosen.parameter, chosen.member);
+            if (!string.IsNullOrEmpty(file.ownProgram) && file.ownProgram != OwnProgram)
+            {
+                if (OwnProgram.Length == 0)
+                    OwnProgram = file.ownProgram;
+                else
+                    added.ProgramLeft = true;
+            }
             Save();
             return added;
         }

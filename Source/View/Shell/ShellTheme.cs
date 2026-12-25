@@ -454,6 +454,42 @@ namespace BitSorter.View
             });
         }
 
+        /// <summary>
+        /// A field of many lines in the code's face, drawn as <see cref="Field"/> draws one line: Enter is a new line in it, the
+        /// page scrolls it and draws its caret, and what it holds is read from its value. Tab lets it go; Escape is its owner's to answer.
+        /// </summary>
+        public static TextField Area(string name, SchematicPalette palette, UiType type = UiType.Body)
+        {
+            var field = new TextField { name = name, multiline = true };
+            field.AddToClassList(ControlClass);
+            Color selection = palette.Accent;
+            selection.a = 0.35f;
+#pragma warning disable CS0618
+            field.textSelection.selectionColor = selection;
+#pragma warning restore CS0618
+            VisualElement input = field.Q(className: TextField.inputUssClassName) ?? field;
+            Outline(input, palette.ChipEdge, palette.Ground, EdgeWidth, 6f);
+            input.style.flexGrow = 1f;
+            input.style.paddingLeft = 12f;
+            input.style.paddingRight = 4f;
+            input.style.paddingTop = input.style.paddingBottom = 8f;
+            foreach (VisualElement part in new[] { field, input })
+            {
+                part.style.unityFontDefinition = ShellFonts.Code;
+                part.style.fontSize = UiTheme.SizeOf(type);
+                part.style.color = palette.Text;
+                part.style.unityTextAlign = TextAnchor.UpperLeft;
+            }
+            foreach (TextElement text in input.Query<TextElement>().ToList())
+                text.style.flexGrow = 1f;
+            field.RegisterCallback<KeyDownEvent>(e =>
+            {
+                if (e.keyCode == KeyCode.Tab)
+                    RecordOf(field).Frame = Time.frameCount;   // let go, as one line's is
+            }, TrickleDown.TrickleDown);
+            return field;
+        }
+
         /// <summary>Sets the quiet word a field shows while it is empty.</summary>
         public static void Placeholder(TextField field, string text)
         {

@@ -131,7 +131,7 @@ namespace BitSorter.ViewModel.Tests
 
             EditResult member = session.Choose("PROGRAM", "QUICKSORT");
             Assert.IsFalse(member.Done);
-            StringAssert.Contains("SUM, FIBONACCI, ISA", member.Refusal);
+            StringAssert.Contains("SUM, FIBONACCI, ISA, YOURS", member.Refusal);
             Assert.IsFalse(session.Choose("SPEED", "SUM").Done, "a parameter it has no choice of");
             Assert.AreEqual("SUM", session.Choices.Single().Chosen);
         }

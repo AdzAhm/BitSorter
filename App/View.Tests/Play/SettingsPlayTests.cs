@@ -41,7 +41,6 @@ namespace BitSorter.PlayMode.Tests
         public void OneTimeSetup()
         {
             SaveGuard.Redirect();
-            GameAnalytics.SetReporting(false);
         }
 
         [OneTimeTearDown]
@@ -381,6 +380,23 @@ namespace BitSorter.PlayMode.Tests
             Assert.LessOrEqual(tall, room, "the sections run past the foot of a 1080 screen");
         }
 
+        /// <summary>
+        /// BitSorter sends nothing anywhere, so Settings neither says that it reports nor has a switch for it: the switch stood
+        /// at OFF whatever was pressed, under a line from the Unity version saying what was sent.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Settings_SaysNothingOfReporting_SinceNothingIsSent()
+        {
+            yield return TestScene.Load();
+            yield return OpenSettings();
+
+            var said = Page().Query<Label>().ToList().Select(l => l.text)
+                .Concat(Page().Query<ShellButton>().ToList().Select(b => b.text)).Where(t => t != null).ToList();
+            Assert.IsTrue(said.Any(t => t.StartsWith("FPS COUNTER")) && said.Contains("CREDITS"), "sanity: the page's words and buttons are read");
+            foreach (string text in said)
+                Assert.IsFalse(text.StartsWith("DATA") || text.Contains("Reports") || text == "PRIVACY", $"Settings says \"{text}\"");
+        }
+
         /// <summary>The CREDITS button is below every other setting.</summary>
         [UnityTest]
         public IEnumerator TheCreditsButton_IsBelowEverySetting()
@@ -390,7 +406,7 @@ namespace BitSorter.PlayMode.Tests
 
             Rect credits = ScreenRect(OnScreen(SettingsPanel.CreditsButton));
 
-            foreach (string name in new[] { SettingsPanel.CounterButton, SettingsPanel.DataButton, SettingsPanel.ResetButton })
+            foreach (string name in new[] { SettingsPanel.CounterButton, SettingsPanel.ResetButton })
                 Assert.LessOrEqual(credits.yMax, ScreenRect(OnScreen(name)).yMin, $"CREDITS is not below {name}");
         }
 

@@ -166,6 +166,27 @@ namespace BitSorter.EditMode.Tests
         }
 
         [Test]
+        public void TheStudentsMachineCode_IsBroughtBack_ButNeverOverTheirsHere()
+        {
+            ProgressStore here = Open(_here), there = Open(_there);
+            here.OwnProgram = "0000006f\n";
+            ProgressFile file = Read(here.Backup());
+
+            Assert.IsFalse(there.Add(file, null).ProgramLeft);
+            Assert.AreEqual("0000006f\n", Open(_there).OwnProgram, "added where there was none, and saved");
+            Assert.IsFalse(there.Add(file, null).ProgramLeft, "the same again is nothing left out");
+
+            there.OwnProgram = "00500513\n";
+            BackupAdded added = there.Add(file, null);
+            Assert.IsTrue(added.ProgramLeft);
+            Assert.AreEqual("00500513\n", there.OwnProgram);
+            StringAssert.EndsWith("; the processors keep the machine code you have here", WorkbenchPanel.AddedWords(added));
+
+            there.ReplaceWith(file);
+            Assert.AreEqual("0000006f\n", Open(_there).OwnProgram);
+        }
+
+        [Test]
         public void WhatWasAdded_IsSaid()
         {
             Assert.AreEqual("added 1 circuit and 2 solved exercises", WorkbenchPanel.AddedWords(new BackupAdded { Circuits = 1, Solved = 2 }));
