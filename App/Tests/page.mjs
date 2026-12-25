@@ -126,6 +126,72 @@ const tests = {
     await p.mouse.click(826, 464, { delay: 40 });
     check('Ctrl+Z takes the name back', await sees(p, /^NOT g1/));
   },
+  // The header's name of what is open lists the samples; it stepped to the next, away from the circuit whose name was clicked.
+  async 'the name of what is open'(p) {
+    await press(p, 'NEW CIRCUIT');
+    await p.keyboard.type('mine');
+    await p.keyboard.press('Enter');
+    check('a new circuit says how to begin', await sees(p, /^Nothing here yet/));
+    await picture(p, 'new-circuit');
+    await press(p, 'MINE');
+    check('its name opens a list, the circuit still open', await sees(p, 'OPEN ANOTHER CIRCUIT') && await sees(p, /^Nothing here yet/));
+    await picture(p, 'open-list');
+    await press(p, 'SAMPLE: COUNTER');
+    check('a sample chosen from it opens', await sees(p, /^A three-bit counter/) && !(await find(p, 'OPEN ANOTHER CIRCUIT')) && !(await find(p, /^Nothing here yet/)));
+    const says = (await find(p, /^A three-bit counter/)).text;
+    check('and is described in full', !says.endsWith('...'), says);
+  },
+  async 'a button under the pointer'(p) {
+    await press(p, 'REFERENCE');
+    await p.keyboard.press('Space');
+    const seen = async (text) => { const w = await find(p, text); await p.mouse.move(w.x, w.y); await p.waitForTimeout(200); return p.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y).closest('.t') || document.body).backgroundImage, [w.x, w.y]); };
+    check('shows it', /gradient/.test(await seen('PLAY')));
+    check('and a word that is no button does not', !/gradient/.test(await seen('RUN TO')));
+    await picture(p, 'hover');
+  },
+  async 'the keyboard alone'(p) {
+    const on = () => p.evaluate(() => { const e = document.activeElement.closest('.b, .i'); return e ? e._field ? e._field.getAttribute('aria-label') : e.getAttribute('aria-label') || e._line.textContent : ''; });
+    const to = async (text, back, most = 90) => { for (let i = 0; i < most; i++) { await p.keyboard.press(back ? 'Shift+Tab' : 'Tab'); await p.waitForTimeout(30); if ((await on()) === text) return true; } return false; };
+    await p.keyboard.press('Tab');
+    check('Tab goes to the first button', await on() === 'HOME', await on());
+    await p.keyboard.press('Tab');
+    check('and to the next', await on() === 'FILE', await on());
+    await p.keyboard.press('Shift+Tab');
+    check('Shift+Tab back', await on() === 'HOME', await on());
+    await picture(p, 'focus');
+    check('to a sample on the page', await to('REFERENCE'), await on());
+    await p.keyboard.press('Enter');
+    check('Enter opens it', await sees(p, 'QUICK') && await p.waitForFunction(() => ![...document.querySelectorAll('.x')].some((x) => x.textContent === 'SAMPLES' && x.checkVisibility())).then(() => true, () => false));
+    check('to PAUSE', await to('PAUSE'), await on());
+    await p.keyboard.press('Space');
+    await p.waitForTimeout(300);
+    check('Space presses it, and does not play as well', await on() === 'PLAY', await on());
+    check('to a field', await to('run to'), await on());
+    await p.waitForTimeout(100);
+    await p.keyboard.type('5');
+    await p.keyboard.press('Tab');
+    await p.waitForTimeout(200);
+    check('and out of it, the keyboard the button\'s', await p.evaluate(() => document.activeElement.classList.contains('b')), await on());
+    await p.keyboard.press('e');
+    check('and the workbench has its keys back', await sees(p, /VCD/));
+    await p.keyboard.press('Escape');
+    check('to FILE', await to('FILE', true), await on());
+    await p.keyboard.press('Enter');
+    await p.waitForTimeout(200);
+    await p.keyboard.press('Tab');
+    const item = await on();
+    check('in its menu', item !== 'HOME' && item !== 'EXERCISES' && item !== 'FILE', item);
+    for (let i = 0; i < 30; i++) await p.keyboard.press('Tab');
+    check('and round it, never behind it', !['HOME', 'EXERCISES', 'FILE', ''].includes(await on()), await on());
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(200);
+    await p.keyboard.press('Tab');
+    check('and with it closed, back to FILE', await on() === 'FILE', await on());
+    const bare = await p.evaluate(() => [...document.querySelectorAll('.b')].filter((b) => b.getAttribute('role') !== 'button' || !(b.getAttribute('aria-label') || b._line.textContent)).length);
+    check('every button is one to a screen reader, and has a name', bare === 0, bare);
+    await p.evaluate(() => [...document.querySelectorAll('.b')].find((b) => b._line.textContent === 'EXERCISES').click());
+    check('a screen reader\'s press opens a page', await sees(p, /^Pick an exercise/));
+  },
   async 'an exercise'(p) {
     await press(p, /^START: 1/);
     await picture(p, 'exercise');
@@ -134,6 +200,8 @@ const tests = {
     if (await find(p, 'START BUILDING')) await press(p, 'START BUILDING'); else await p.keyboard.press('Escape');
     await press(p, 'CHECK');
     await p.waitForTimeout(1200);
+    const verdict = await p.evaluate(() => { const x = [...document.querySelectorAll('#shell .x')].find((e) => /^CHECK: .* failed/.test(e.textContent) && e.checkVisibility()); return x && getComputedStyle(x).fontFamily; });
+    check('a failed CHECK is said in bold', /bs2/.test(verdict), verdict);
     await picture(p, 'exercise-check');
   },
   async 'styles, the counter and settings'(p) {
