@@ -265,5 +265,38 @@ namespace BitSorter.SystemVerilog.Tests
             Assert.AreEqual(string.Concat(System.Linq.Enumerable.Repeat("10", width / 2)), alternating.Format(Radix.Binary));
             Assert.Less(seconds, 2, "built in a moment, not one part at a time over everything so far");
         }
+
+        // -----------------------------------------------------------------
+        // A value put together from its pieces
+        // -----------------------------------------------------------------
+
+        /// <summary>Pieces of every size at every place, across the ends of words, against the same done a digit at a time.</summary>
+        [Test]
+        public void AValuePutTogetherFromPieces_IsWhatEachDigitSays([Values(1, 63, 64, 65, 127, 128, 129, 200)] int width, [Values] bool resolve)
+        {
+            var random = new Random(width);
+            for (int round = 0; round < 300; round++)
+            {
+                char undriven = resolve ? 'z' : "01xz"[random.Next(4)];
+                var expected = new string(undriven, width).ToCharArray();
+                var pieces = new LogicVec.Pieces(undriven == '0' ? Logic4.Zero : undriven == '1' ? Logic4.One : undriven == 'x' ? Logic4.X : Logic4.Z, width);
+                for (int piece = random.Next(6); piece >= 0; piece--)
+                {
+                    int bits = 1 + random.Next(width), lowest = random.Next(width - bits + 1);
+                    var digits = new char[bits];
+                    for (int i = 0; i < bits; i++)
+                    {
+                        char mine = digits[i] = "01xz"[random.Next(4)];
+                        ref char here = ref expected[width - lowest - bits + i];
+                        here = !resolve || here == 'z' || here == mine ? mine : mine == 'z' ? here : 'x';
+                    }
+                    if (resolve) pieces.Resolve(lowest, V(new string(digits)));
+                    else pieces.Put(lowest, V(new string(digits)));
+                }
+                LogicVec made = pieces.ToValue();
+                Is(new string(expected), made);
+                Assert.AreEqual(V(new string(expected)), made, "and equal to it, the bits past its width clear");
+            }
+        }
     }
 }

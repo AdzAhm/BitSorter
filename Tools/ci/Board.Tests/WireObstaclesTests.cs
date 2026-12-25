@@ -5,15 +5,15 @@ using NUnit.Framework;
 namespace BitSorter.Board.Tests
 {
     /// <summary>
-    /// The index of squares (Part 15g-7) answers every route as asking every corner, pin and body did: a route is clear by
-    /// it exactly when it was clear before. Its squares are filed and asked with the same tolerance the checks use, so a
+    /// The index of lines and strips (of squares until 2026-12-25; Part 15g-7) answers every route as asking every corner, pin and body did: a route is clear by
+    /// it exactly when it was clear before. It is filed and asked with the same tolerance the checks use, so a
     /// change to one without the other would miss a hit quietly -- this is what would say so. The 15g-7 review held the two to
     /// eight million random cases; these are a few thousand of the same kinds, kept.
     /// </summary>
     public class WireObstaclesTests
     {
-        // Square edges and the tolerance either side of them, negative coordinates, and the quarter grid routes run on.
-        private static readonly double[] Base = { -6, -4, -2, 0, 2, 4, 6, 8, 40, -40 };
+        // The edges of strips and of a line's stretches, the tolerance either side of them, negative coordinates, and the quarter grid routes run on.
+        private static readonly double[] Base = { -6, -4, -2, 0, 2, 4, 6, 8, 32, -32, 40, -40, 64 };
         private static readonly double[] Off = { 0, 0, 0, 1e-9, -1e-9, 9.9e-7, -9.9e-7, 1e-6, -1e-6, 1.1e-6, -1.1e-6, 1e-5, 0.25, -0.25, 0.5, -0.5, 1, -1, 0.75 };
 
         private static double At(Random random) => Base[random.Next(Base.Length)] + Off[random.Next(Off.Length)];

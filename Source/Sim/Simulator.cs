@@ -2804,19 +2804,23 @@ namespace BitSorter.Sim
         /// </summary>
         private LogicVec ResolveSlices(SignalInfo info, int[] drivers)
         {
-            if (info.Kind == SignalKind.Variable)
+            bool net = info.Kind != SignalKind.Variable;
+            if (info.Width > 64)
             {
-                LogicVec composed = LogicVec.AllX(info.Width);
+                var pieces = new LogicVec.Pieces(net ? Logic4.Z : Logic4.X, info.Width);
                 foreach (int d in drivers)
-                    composed = Splice(composed, _drivers[d].TargetLowest, _output[d]);
-                return composed;
+                    if (net)
+                        pieces.Resolve(_drivers[d].TargetLowest, _output[d]);
+                    else
+                        pieces.Put(_drivers[d].TargetLowest, _output[d]);
+                return pieces.ToValue();
             }
 
-            LogicVec undriven = LogicVec.Fill(Logic4.Z, info.Width);
-            LogicVec value = Splice(undriven, _drivers[drivers[0]].TargetLowest, _output[drivers[0]]);
-            for (int i = 1; i < drivers.Length; i++)
-                value = LogicVec.ResolveWire(value, Splice(undriven, _drivers[drivers[i]].TargetLowest, _output[drivers[i]]));
-
+            // One word: made afresh for each piece, which allocates nothing.
+            LogicVec undriven = LogicVec.Fill(net ? Logic4.Z : Logic4.X, info.Width), value = undriven;
+            foreach (int d in drivers)
+                value = net ? LogicVec.ResolveWire(value, Splice(undriven, _drivers[d].TargetLowest, _output[d]))
+                    : Splice(value, _drivers[d].TargetLowest, _output[d]);
             return value;
         }
 
