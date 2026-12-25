@@ -2,6 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
+    <!-- What the page may reach: its own files and no other site, whatever an opened file gets it to draw. App/build.mjs puts
+         the hashes of the scripts written in this page where it says 'scripts', and in the download adds its program's socket. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'scripts'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
     <title>BitSorter</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="BitSorter: a SystemVerilog simulator for the Digital Systems and Computer Structure course.">

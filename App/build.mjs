@@ -4,6 +4,7 @@
 //   node App/build.mjs --native [win-x64 ...]  the download: one program for each system named, in App/dist-native,
 //                              or with none named the one to work with, for this computer
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +32,12 @@ if (native < 0) {
 }
 cpSync(join(app, 'page', native < 0 ? 'wasm.js' : 'native.js'), join(dist, 'core.js'));
 for (const name of ['index.html', 'main.js', 'draw.js', 'shell.js', 'keys.js', 'files.js', 'unity.js', 'codemirror.js', 'style.css', 'favicon.ico', 'fonts']) cpSync(join(app, 'page', name), join(dist, name), { recursive: true });
+// The page's Content-Security-Policy: the scripts written in it run by their hashes, and the download's page may open its program's socket.
+const page = readFileSync(join(dist, 'index.html'), 'utf8').replaceAll('\r\n', '\n');   // a browser hashes them with its own line ends
+const hashes = [...page.matchAll(/<script>([^]*?)<\/script>/g)].map(([, script]) => `'sha256-${createHash('sha256').update(script).digest('base64')}'`);
+const policy = /'scripts';(.*connect-src 'self')/;
+if (!hashes.length || !policy.test(page)) throw new Error('index.html has no script, or no place in its policy for their hashes');
+writeFileSync(join(dist, 'index.html'), page.replace(policy, (_, rest) => hashes.join(' ') + ';' + rest + (native < 0 ? '' : ' ws://127.0.0.1:*')));
 if (native < 0) cpSync(join(app, 'page/preview.png'), join(dist, 'preview.png'));   // what a link to the site shows
 
 if (native >= 0) {
