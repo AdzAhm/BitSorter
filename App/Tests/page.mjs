@@ -236,6 +236,13 @@ const tests = {
     await pipeline(p);
   },
 };
+// Every word and field of the shell that shows past the window's right edge, in the dock's tab as it is.
+const cutOff = (p) => p.evaluate(() => [...document.querySelectorAll('#shell .x, #shell input')].filter((x) => (x.textContent || x.tagName === 'INPUT') && x.checkVisibility({ visibilityProperty: true })).map((x) => {
+  const r = (x.closest('.t') || x.parentElement).getBoundingClientRect();
+  return { text: x.textContent || x.placeholder || 'a field', left: r.left, right: r.right, wide: r.width };
+}).filter((w) => w.wide >= 1 && (w.right > innerWidth + 1 || w.left < -1)));
+// A window nearer square, a 16 by 10 laptop's or an old monitor's: the dock is narrower than its tools beside wide tabs.
+const squarer = { '1440 by 900': [1440, 900], '1280 by 800': [1280, 800], '1024 by 768': [1024, 768] };
 const sizes = { 'laptop-1280': [[1280, 585], 1], 'laptop-1366': [[1366, 657], 1], 'laptop-1536': [[1536, 730], 1.25], 'sharp': [[1440, 790], 2] };
 const jobs = Object.entries(tests).filter(([n]) => !only || n.includes(only)).map(([n, run]) => () => test(n, run));
 if (!only) jobs.push(...Object.entries(sizes).map(([n, [size, scale]]) => () => test(n, async (p) => {
@@ -264,6 +271,25 @@ if (!only) jobs.push(...Object.entries(sizes).map(([n, [size, scale]]) => () => 
   await press(p, 'PIPELINED RISC-V');
   await pipeline(p, n + '-pipeline');
 }, size, scale)));
+if (!only || 'squarer'.includes(only)) jobs.push(...Object.entries(squarer).map(([n, size]) => () => test(n, async (p) => {
+  await press(p, 'REFERENCE');
+  await p.keyboard.press('Space');
+  for (const with_ of ['', ' with a processor']) {
+    if (with_) {
+      await press(p, 'HOME');
+      await press(p, 'PIPELINED RISC-V');
+      await sees(p, /^PROGRAM: SUM/, 20000);
+    }
+    for (const tab of ['WAVES', 'INPUTS', /^TRANSCRIPT/, 'TIMING', 'CODE']) {
+      const at = (await words(p)).filter((w) => (tab instanceof RegExp ? tab.test(w.text) : w.text === tab)).sort((a, b) => b.y - a.y)[0];
+      await p.mouse.click(at.x, at.y, { delay: 40 });
+      await p.waitForTimeout(400);
+      const cut = await cutOff(p);
+      check(`${n}: nothing of ${at.text}'s tools runs out of the window${with_}`, cut.length === 0, JSON.stringify(cut));
+      await picture(p, `${n} ${at.text}${with_}`.replace(/\W+/g, '-'));
+    }
+  }
+}, size)));
 // Three pages at a time: with no graphics card, more starve one another, and a click lands on a frame not yet drawn.
 await Promise.all([0, 1, 2].map(async () => { while (jobs.length) await jobs.shift()(); }));
 await browser.close();
