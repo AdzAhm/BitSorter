@@ -59,7 +59,6 @@ namespace BitSorter.EditMode.Tests
             // Settings, whose words are constants rather than literals inside its builder.
             lines.Add(new Line("SettingsPanel.DisplayText", SettingsPanel.DisplayText));
             lines.Add(new Line("SettingsPanel.StyleText", SettingsPanel.StyleText));
-            lines.Add(new Line("SettingsPanel.PrivacyText", SettingsPanel.PrivacyText));
             lines.Add(new Line("SettingsPanel.ProgressText", SettingsPanel.ProgressText));
             lines.Add(new Line("SettingsPanel.Question", SettingsPanel.Question));
             lines.Add(new Line("SettingsPanel.Done", SettingsPanel.Done));

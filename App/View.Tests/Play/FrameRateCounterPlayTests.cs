@@ -25,7 +25,6 @@ namespace BitSorter.PlayMode.Tests
         public void OneTimeSetup()
         {
             SaveGuard.Redirect();
-            GameAnalytics.SetReporting(false);
         }
 
         [OneTimeTearDown]

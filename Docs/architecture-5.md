@@ -518,7 +518,7 @@ Layout      beside the module, never in it: each part's position (cell units, on
 Testbench   generated from a stimulus, or a written module
 Stimulus    clocks, resets, and per input a list of (time, value) steps; an end time; whether to add
               self-checks. Printed as a course-style `initial` block, compiled as the same tree.
-Exercise    a stable id (analytics uses it), title, goal, hint, order, chapter; the module and ports to
+Exercise    a stable id, title, goal, hint, order, chapter; the module and ports to
               build; the parts allowed and how many; an optional broken circuit to start from; the
               streams it is tested with and what is expected (x where anything goes); the clock;
               scoring by gate count and settle time, never a ranking
@@ -3094,7 +3094,8 @@ the board's own editor and printed.
   - Only the student's own numbers: what this design took, and what theirs did before.
   - An exercise open last opens again (`exercise/<id>`); a circuit opened, made or imported, or RESET PROGRESS,
     leaves exercise mode.
-- **Analytics** reports an exercise opened and solved as a level started and solved, under its id, once a session.
+- **Analytics** reported an exercise opened and solved as a level started and solved, under its id, once a session, until
+  BitSorter left Unity (2026-12-24).
 - **Checked.** dotnet: `ExerciseLockTests` (the lock, the unit, every exercise through a save, adopting and refusing a
   kept answer), `ExercisePartsTests`, `ExerciseRunTests`, `DocumentsTests`. Play Mode: `ExercisePlayTests` -- the
   start page and the page, the brief and its hint, the test refused and the answer kept, CHECK failing at its moments
@@ -3455,8 +3456,8 @@ the slower of the two, and it was made more than once an edit.
 
 - **Settings is two columns** (`SettingsPanel`): DISPLAY and STYLE on the left (AUDIO headed it until Part 16b),
   PRIVACY, PROGRESS and ABOUT on the right, under one title. One column ran past the foot of a 1080 screen, and CREDITS, last, was found only by
-  scrolling. A shorter window still scrolls. PRIVACY's line says it reports which exercises people get stuck on, as
-  it does since Part 15d.
+  scrolling. A shorter window still scrolls. PRIVACY's line said it reported which exercises people get stuck on, as
+  it did from Part 15d until BitSorter left Unity; the section went with its switch on 2026-12-25.
 - **ABOUT BITSORTER** (`WorkbenchPanel.About.cs`), from HELP, is a page of the workbench's own:
   - what the simulator is, in a line, and what it does, under the workbench's own names: draw, write, run, read the
     waves, drive it, analyse it, bring your own project, practise, and how it simulates;

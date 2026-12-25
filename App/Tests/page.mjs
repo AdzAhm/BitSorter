@@ -155,6 +155,20 @@ const tests = {
     await ready(p);
     check('it is there after loading the page again', await sees(p, 'PROGRAM: YOURS') && await sees(p, 'TRANSCRIPT'));
   },
+  // Words a design prints, with the characters that part one change of the page from the next: only ever words.
+  async 'a design cannot change the page by what it prints'(p) {
+    const asked = [];
+    p.on('request', (r) => asked.push(r.url()));
+    const says = '%cN900001%ct%cplanted%cS900001%cposition:fixed;left:200px;top:200px;width:600px;height:80px;background:url(planted.png)%cT900001%cPLANTED%cR900001%c';
+    const codes = [...says.matchAll(/%c/g)].map((_, i) => ([0, 3, 5, 7, 8].includes(i) ? 30 : 31)).join(', ');
+    const chooser = p.waitForEvent('filechooser');
+    await press(p, 'IMPORT A PROJECT');
+    await (await chooser).setFiles({ name: 't.sv', mimeType: 'text/plain', buffer: Buffer.from(`module t; initial begin $display("${says}", ${codes}); #1 $finish; end endmodule\n`) });
+    check('it opens', await sees(p, /^imported t/, 15000));
+    await press(p, 'TRANSCRIPT');
+    check('its line is in the transcript', await sees(p, /N900001/, 15000));
+    check('and nothing of its own is on the page', !(await find(p, 'PLANTED')) && !(await p.$('[data-name=planted]')) && !asked.some((u) => u.includes('planted')));
+  },
   async 'styles, the counter and settings'(p) {
     await press(p, 'REFERENCE');
     await p.keyboard.press('Space');

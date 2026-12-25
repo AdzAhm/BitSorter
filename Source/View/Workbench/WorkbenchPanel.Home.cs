@@ -221,7 +221,6 @@ namespace BitSorter.View
                     _exerciseNote = null;
                     _launchSample = 0;
                     Open();
-                    ReportStarted(exercise);
                     if (_exerciseNote != null)
                         Notice(_exerciseNote);   // a kept circuit moved aside as it opened
                     return;
@@ -420,7 +419,7 @@ namespace BitSorter.View
             _home.style.paddingTop = 64f;
             _home.style.display = DisplayStyle.None;
 
-            Label name = ShellTheme.Label("name", AppName, UiType.Display, palette.Accent, TextAnchor.MiddleCenter, bold: true);
+            VisualElement name = BrandView.Heading("name", 76f, palette.Text);
             _home.Add(name);
             Label tagline = ShellTheme.Label("tagline", Tagline, UiType.Lead, palette.TextDim, TextAnchor.MiddleCenter);
             tagline.style.marginTop = 6f;

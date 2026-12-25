@@ -49,6 +49,22 @@ namespace BitSorter.EditMode.Tests
             Assert.AreEqual((0, 1), (BitConverter.ToUInt16(icon, 0), BitConverter.ToUInt16(icon, 2)), "sanity: an icon");
         }
 
+        /// <summary>The view only leaves room for the logo, by name: the page has the drawing, and icon.svg is the same one.</summary>
+        [Test]
+        public void TheLogoTheViewAsksFor_IsOnThePage()
+        {
+            string page = Read("index.html"), shell = Read("shell.js"), picture = Read("icon.svg");
+            foreach (string name in new[] { BrandView.MarkName, BrandView.LettersName })
+                StringAssert.Contains($"'{name}': ['#", shell, $"nothing on the page draws what the view calls {name}");
+            Match mark = Regex.Match(page, "<symbol id=\"bs-b\" viewBox=\"0 0 128 128\">(.+?)</symbol>");
+            Assert.IsTrue(mark.Success, "the page has no logo");
+            StringAssert.Contains(mark.Groups[1].Value, picture, "icon.svg is another drawing than the page's");
+            Match letters = Regex.Match(page, "<symbol id=\"bs-wm\" viewBox=\"[-0-9]+ [-0-9]+ (\\d+) (\\d+)\"><path d=\"M");
+            Assert.IsTrue(letters.Success, "the page has no name");
+            Assert.AreEqual(float.Parse(letters.Groups[1].Value) / float.Parse(letters.Groups[2].Value), BrandView.LettersWidth(1f), 1e-3f,
+                "the name is squeezed into another shape than its own");
+        }
+
         /// <summary>What a chat or a search shows for a link to it.</summary>
         [Test]
         public void ALinkToThePage_SaysWhatItIs_AndShowsIt()
