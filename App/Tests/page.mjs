@@ -148,6 +148,7 @@ const tests = {
     await press(p, 'REFERENCE');
     await p.keyboard.press('Space');
     const seen = async (text) => { const w = await find(p, text); await p.mouse.move(w.x, w.y); await p.waitForTimeout(200); return p.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y).closest('.t') || document.body).backgroundImage, [w.x, w.y]); };
+    await sees(p, 'PLAY');
     check('shows it', /gradient/.test(await seen('PLAY')));
     check('and a word that is no button does not', !/gradient/.test(await seen('RUN TO')));
     await picture(p, 'hover');
@@ -180,14 +181,14 @@ const tests = {
     await p.keyboard.press('Escape');
     check('to FILE', await to('FILE', true), await on());
     await p.keyboard.press('Enter');
-    await answered(p);
+    await sees(p, /^EXPORT PROJECT/);
     await p.keyboard.press('Tab');
     const item = await on();
     check('in its menu', item !== 'HOME' && item !== 'EXERCISES' && item !== 'FILE', item);
     for (let i = 0; i < 30; i++) await p.keyboard.press('Tab');
     check('and round it, never behind it', !['HOME', 'EXERCISES', 'FILE', ''].includes(await on()), await on());
     await p.keyboard.press('Escape');
-    await answered(p);
+    for (const end = Date.now() + 5000; Date.now() < end && await find(p, /^EXPORT PROJECT/); await p.waitForTimeout(50));
     await p.keyboard.press('Tab');
     check('and with it closed, back to FILE', await on() === 'FILE', await on());
     const bare = await p.evaluate(() => [...document.querySelectorAll('.b')].filter((b) => b.getAttribute('role') !== 'button' || !(b.getAttribute('aria-label') || b._line.textContent)).length);
@@ -247,6 +248,7 @@ const tests = {
     const next = await p.context().newPage();
     await p.close({ runBeforeUnload: true });
     await ready(Object.assign(next, { url: p.url }));
+    await answered(next); // fitted to its window
     await next.mouse.click(826, 464, { delay: 40 });
     check('the part placed as it closed is there', await sees(next, /^NOT g1/), JSON.stringify((await words(next)).map((x) => x.text).slice(0, 12)));
   },
