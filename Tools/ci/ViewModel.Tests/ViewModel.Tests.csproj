@@ -2,8 +2,8 @@
 
   <!--
     The tests of BitSorter 5.0's view-model: a run read at a moment, the schematic's routes and
-    layout, pan and zoom, and the chunking: all of it Unity-free, so it runs here in seconds. What
-    needs uGUI (the colours drawn, the meshes) stays in Edit Mode.
+    layout, pan and zoom, and the chunking: all of it runs here in seconds. What
+    needs the view (the colours drawn, the meshes) is in App/View.Tests.
   -->
 
   <PropertyGroup>

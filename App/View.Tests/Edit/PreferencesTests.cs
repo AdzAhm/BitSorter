@@ -1,0 +1,155 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using BitSorter.View;
+using UnityEngine;
+
+namespace BitSorter.EditMode.Tests
+{
+    /// <summary>
+    /// <see cref="Preferences"/>: the seam that keeps a test run out of the machine's own settings.
+    /// </summary>
+    /// <remarks>
+    /// The reporting flag and the display settings live in PlayerPrefs rather than in the save file,
+    /// because they describe this machine and should not travel with a copied save. That put them
+    /// outside <see cref="ProgressStore.Redirected"/>'s protection, so the Play Mode fixtures that
+    /// needed reporting off read the real value, overwrote it, and put it back in OneTimeTearDown --
+    /// which is the failure SaveGuard exists to prevent, applied to a different store. An
+    /// interrupted run left the developer's game with analytics off and nothing to say why.
+    ///
+    /// These tests redirect first and assert the real keys were never touched. They deliberately use
+    /// key names nothing in the game owns, so even a broken redirect could not corrupt a setting
+    /// that matters.
+    /// </remarks>
+    public class PreferencesTests
+    {
+        /// <summary>Keys nothing in the game uses, so a failure here cannot damage a real setting.</summary>
+        private const string ScratchKey = "bitsorter.tests.preferences.scratch";
+
+        private const string OtherKey = "bitsorter.tests.preferences.other";
+
+        [SetUp]
+        public void Redirect() => Preferences.Redirected = new Dictionary<string, int>();
+
+        [TearDown]
+        public void Release()
+        {
+            Preferences.Redirected = null;
+
+            // Nothing above should have written these. Cleaned up anyway, so a regression in the
+            // redirect cannot leave debris in the editor's own preferences for the next run.
+            PlayerPrefs.DeleteKey(ScratchKey);
+            PlayerPrefs.DeleteKey(OtherKey);
+        }
+
+        [Test]
+        public void ARedirectedWrite_NeverReachesPlayerPrefs()
+        {
+            Preferences.SetInt(ScratchKey, 1);
+
+            Assert.AreEqual(1, Preferences.GetInt(ScratchKey, 0), "the value should be readable back");
+
+            Assert.IsFalse(PlayerPrefs.HasKey(ScratchKey),
+                "a redirected write reached the machine's real settings, which is the whole thing " +
+                "this seam exists to prevent");
+        }
+
+        [Test]
+        public void ARedirectedRead_FallsBackWithoutConsultingPlayerPrefs()
+        {
+            // The fallback is what makes a redirected run look like a fresh machine, which is what
+            // a test wants: GameAnalytics.Reporting defaults on, the frame-rate counter off.
+            Assert.AreEqual(7, Preferences.GetInt(ScratchKey, 7), "an unset key gives the fallback");
+
+            Assert.IsFalse(PlayerPrefs.HasKey(ScratchKey), "reading must not create the key either");
+        }
+
+        [Test]
+        public void KeysAreIndependent()
+        {
+            Preferences.SetInt(ScratchKey, 1);
+            Preferences.SetInt(OtherKey, 0);
+
+            Assert.AreEqual(1, Preferences.GetInt(ScratchKey, -1));
+            Assert.AreEqual(0, Preferences.GetInt(OtherKey, -1));
+        }
+
+        [Test]
+        public void AWriteCanBeOverwritten()
+        {
+            Preferences.SetInt(ScratchKey, 1);
+            Preferences.SetInt(ScratchKey, 0);
+
+            Assert.AreEqual(0, Preferences.GetInt(ScratchKey, -1));
+        }
+
+        /// <summary>
+        /// Releasing the redirect hands the real settings back.
+        /// </summary>
+        /// <remarks>
+        /// The other half: a seam that stayed redirected would silently stop the game remembering
+        /// anything, which in a player build is a switch that does nothing.
+        /// </remarks>
+        [Test]
+        public void ReleasingTheRedirect_GoesBackToPlayerPrefs()
+        {
+            Preferences.SetInt(ScratchKey, 1);
+            Preferences.Redirected = null;
+
+            Assert.AreEqual(4, Preferences.GetInt(ScratchKey, 4),
+                "once released, the scratch value must be gone and the real store consulted");
+
+            Assert.IsFalse(PlayerPrefs.HasKey(ScratchKey),
+                "and the scratch write must not have leaked into it");
+        }
+
+        /// <summary>
+        /// A setting the game actually keeps, read through the seam.
+        /// </summary>
+        /// <remarks>
+        /// Nothing is reported anywhere, and the frame-rate counter is off until asked for.
+        /// </remarks>
+        [Test]
+        public void TheGamesOwnSettings_HaveTheirDocumentedDefaults()
+        {
+            Assert.IsFalse(GameAnalytics.Reporting, "nothing is reported");
+            Assert.IsFalse(FrameRate.ShowsCounter, "the frame-rate counter is off until the player asks for it");
+        }
+
+        /// <summary>
+        /// Flipping a switch in a test leaves the machine's own setting exactly as it was.
+        /// </summary>
+        /// <remarks>
+        /// Compared before and against after rather than asserting the real key is absent -- whoever
+        /// is running this may well have switched the counter on for real, and a test that failed
+        /// because of that would be reporting on the developer rather than on the code.
+        /// </remarks>
+        [Test]
+        public void FlippingTheCounter_LeavesTheRealSettingAlone()
+        {
+            int before = PlayerPrefs.GetInt(FrameRate.CounterKey, -1);   // -1 means never set on this machine
+
+            FrameRate.SetCounter(true);
+            Assert.IsTrue(FrameRate.ShowsCounter, "the scratch store should hold the new value");
+
+            FrameRate.SetCounter(false);
+            Assert.IsFalse(FrameRate.ShowsCounter);
+
+            Assert.AreEqual(before, PlayerPrefs.GetInt(FrameRate.CounterKey, -1),
+                "flipping the counter in a test changed the machine's real setting");
+        }
+
+        /// <summary>
+        /// A staged value is live at once, read back like any other, and never reaches PlayerPrefs
+        /// while redirected -- nor does the save that follows it.
+        /// </summary>
+        [Test]
+        public void AStagedWrite_IsReadBack_AndNeverReachesPlayerPrefs()
+        {
+            Preferences.Stage(ScratchKey, 7);
+
+            Assert.AreEqual(7, Preferences.GetInt(ScratchKey, 0), "a staged value should read back at once");
+            Assert.DoesNotThrow(Preferences.Save);
+            Assert.IsFalse(PlayerPrefs.HasKey(ScratchKey), "a redirected stage reached the machine's real settings");
+        }
+    }
+}

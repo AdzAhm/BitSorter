@@ -7,14 +7,13 @@
 # A number from the private course folder can never be excused here: that check reads the folder
 # itself and has no allowlist.
 
-Assets/Tests/EditMode/SceneWiringTests.cs 794885924 a Unity fileID the test looks for in the saved scene
-Assets/Scripts/Sim/SystemFunctions.cs 259341593 the constant IEEE 1364's rtl_dist_uniform starts $random's generator at when its seed is 0
+Source/Sim/SystemFunctions.cs 259341593 the constant IEEE 1364's rtl_dist_uniform starts $random's generator at when its seed is 0
 Tools/ci/Sim.Tests/ExpressionTests.cs 303379748 $random's first number from a seed of 0, printed by Icarus 12 and by the standard's generator
 Tools/ci/Sim.Tests/ExpressionTests.cs 230244124 $random's second number from a seed of -5 (printed negative), from Icarus 12
 Tools/ci/Sim.Tests/SubroutineTests.cs 760705370 $random's third number from a seed of 7, printed by Icarus 12 and ModelSim 2020.1 (the review of the 16d engine batch)
-Assets/Plugins/WebGL/codemirror.jspre 999999999 @codemirror/state's RangeSet.eq ends at its C.Far, 10^9, less one, which the minifier folds into one number (Part 12f)
-Assets/Scripts/ViewModel/WorkbenchProcessors.cs 10802023 the RV32I word for sw s0, 0x100(zero) in rv_program.hex, copied for the start page's processors (Part 15h-6)
-Assets/Scripts/ViewModel/WorkbenchProcessors.cs 10400513 the RV32I word for addi a0, zero, 0x104 in rv_program.hex, copied for the start page's processors
-Assets/Scripts/ViewModel/WorkbenchProcessors.cs 00001297 the RV32I word for auipc t0, 0x1 in rv_program.hex, copied for the start page's processors
-Assets/Scripts/ViewModel/WorkbenchProcessors.cs 00965293 the RV32I word for srli t0, a2, 9 in rv_program.hex, copied for the start page's processors
-Assets/Scripts/ViewModel/WorkbenchProcessors.cs 00005280 0xa5 shifted left by 7, slli's expected result in rv_expected.hex, copied for the start page's processors
+App/page/codemirror.js 999999999 @codemirror/state's RangeSet.eq ends at its C.Far, 10^9, less one, which the minifier folds into one number (Part 12f)
+Source/ViewModel/WorkbenchProcessors.cs 10802023 the RV32I word for sw s0, 0x100(zero) in rv_program.hex, copied for the start page's processors (Part 15h-6)
+Source/ViewModel/WorkbenchProcessors.cs 10400513 the RV32I word for addi a0, zero, 0x104 in rv_program.hex, copied for the start page's processors
+Source/ViewModel/WorkbenchProcessors.cs 00001297 the RV32I word for auipc t0, 0x1 in rv_program.hex, copied for the start page's processors
+Source/ViewModel/WorkbenchProcessors.cs 00965293 the RV32I word for srli t0, a2, 9 in rv_program.hex, copied for the start page's processors
+Source/ViewModel/WorkbenchProcessors.cs 00005280 0xa5 shifted left by 7, slli's expected result in rv_expected.hex, copied for the start page's processors

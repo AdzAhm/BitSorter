@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -80,7 +81,7 @@ namespace UnityEngine.UIElements
         public StyleKeyword keyword { get; set; }
         public static implicit operator StyleEnum<T>(T v) => new StyleEnum<T> { value = v };
         public static implicit operator StyleEnum<T>(StyleKeyword k) => new StyleEnum<T> { keyword = k };
-        public static bool operator ==(StyleEnum<T> a, StyleEnum<T> b) => a.keyword == b.keyword && a.value.Equals(b.value);
+        public static bool operator ==(StyleEnum<T> a, StyleEnum<T> b) => a.keyword == b.keyword && EqualityComparer<T>.Default.Equals(a.value, b.value);
         public static bool operator !=(StyleEnum<T> a, StyleEnum<T> b) => !(a == b);
         public override bool Equals(object other) => other is StyleEnum<T> e && this == e;
         public override int GetHashCode() => value.GetHashCode();

@@ -1,7 +1,7 @@
 # BitSorter
 
 A SystemVerilog simulator for the Digital Systems and Computer Structure course,
-built in Unity: draw a circuit or write it, run it on a 4-state event-driven
+in C#, run in a page or as a download: draw a circuit or write it, run it on a 4-state event-driven
 engine, read its waves, and check it against thirty-five Exercises. It began as
 BitSorter 4.x, a puzzle game in which bits fell through logic gates into bins;
 4.0.0 is still played on Unity Play, and its thirty levels are the first thirty
@@ -22,7 +22,13 @@ deleted. **5.1.0 is released** (tag `v5.1.0`), the same two ways: sixteen fixes 
 additions from using 5.0.0 (Ahmad's list, 2026-11-11), each a PR into `v5.1`, made from
 `main`, and `v5.1` merged into `main` as one PR at the release
 (`Docs/release/5.1.0/notes.md` are its notes). What comes after is built the same way, on a
-branch made from `main` for it. BitSorter was re-founded as a SystemVerilog simulator for the course, with the
+branch made from `main` for it.
+
+**After 5.1 BitSorter left Unity** (Ahmad, 2026-12-24: "the same but without unity at all", and then "Strip out / remove
+unity/ things that are not needed from the project"; `.10x/adrs/001-*` and `004-*`, `App/README.md`). Unity's project -- scenes,
+settings, packages, editor code, the browser template, the tests only the editor could run -- is in the `v5.1.0` tag and not
+here. Where a paragraph below tells a fault met in Unity, it is history kept for its lesson.
+ BitSorter was re-founded as a SystemVerilog simulator for the course, with the
 thirty levels kept as side *Exercises* (the brief's decisions, 2026-10-11).
 **`Docs/architecture-5.md` is the architecture, the data model and the parts --
 read it before any 5.0 work.** 5.0 was built beside the 4.x game, which Part 15
@@ -39,35 +45,32 @@ under its id**, the 4.x level's name for the thirty, and a solve marks that name
 complete -- the name analytics reports it under too.
 
 ## Architecture rule (do not break this)
-- Assets/Scripts/SystemVerilog/, Sim/, Board/ and ViewModel/ = the four pure
+- Source/SystemVerilog/, Sim/, Board/ and ViewModel/ = the four pure
   layers -- SystemVerilog, the engine, the document and the workbench's
-  view-model -- each with its own asmdef: C# 9, no engine references, no
-  reflection, no threads, no file access of their own, so they run unchanged
-  under dotnet, IL2CPP and a browser. They point one way, SystemVerilog <- Sim
-  <- Board <- ViewModel <- View, and the view changes the document and the
-  engine only through their commands. `Tools/ci/Repo.Tests` holds all of it:
-  the asmdefs, what the CI builds actually reference, and the source -- and
-  refuses a file under View/Workbench that uses no Unity, which belongs in the
-  view-model. **The view-model's points are `Vec2`, not Unity's `Vector2` nor
-  `System.Numerics`'**: Unity's arithmetic to the bit, held by an Edit Mode test
-  against the real thing, so a test under dotnet speaks for what is drawn.
-- Assets/Scripts/View/ = Unity MonoBehaviours. Reads the engine and the
+  view-model -- each its own assembly (`Tools/ci`): C# 9, no reference to the
+  view's engine, no reflection, no threads, no file access of their own, so they
+  run unchanged under .NET and as WebAssembly in a browser. They point one way,
+  SystemVerilog <- Sim <- Board <- ViewModel <- View, and the view changes the
+  document and the engine only through their commands. `Tools/ci/Repo.Tests`
+  holds all of it: what the builds actually reference, and the source -- and
+  refuses a file under View/Workbench that uses nothing of `UnityEngine`, which
+  belongs in the view-model. The view-model's points are `Vec2`, Unity's
+  arithmetic to the bit.
+- Source/View/ = the interface. Reads the engine and the
   document, renders them, and changes them only through their commands.
-
-- App/ = **BitSorter without Unity** (`App/README.md`, `.10x/adrs/001-*`): the same
-  Assets/Scripts/View, compiled unchanged against an engine of our own (`App/Engine`:
-  the Unity types the view uses, no code of Unity's) and run in a page as WebAssembly.
-  A change to the view reaches both versions, so one that uses a Unity type or member
-  the engine lacks fails App's build, and is added there. `App/Native` is the download: the
-  same view run by .NET on the student's computer, with the same page in front of it
-  (`.10x/adrs/002-*`). App is not in the CI yet.
+- **`UnityEngine` here is not Unity.** The view was written on Unity and still says `using UnityEngine`: what it finds is
+  `App/Engine`, the types it uses written again for BitSorter, no code of Unity's. A type or member it lacks fails the build
+  and is added there. `App/View` builds the view against it; `AppScene.cs` makes the scene and `PageCalls.cs` is what the view
+  asks of the page. `App/page` is the page: the shell is HTML, the drawings WebGL 2. `App/Browser` is the program a browser runs
+  as WebAssembly, and `App/Native` the download: the same view run by .NET on the student's computer, with the same page in
+  front of it (`.10x/adrs/002-*`). A change to the view reaches both.
 
 ## Conventions
 - Every construct gets a test, and a comparison against Icarus Verilog
   wherever the oracle can run it (`Tools/ci/Oracle`, the `oracle-compare`
   skill). Where Icarus and the language standard disagree, the standard wins
   and the difference is written down.
-- **Exercises are JSON in Assets/Resources/Exercises/** (Part 15c), each with
+- **Exercises are JSON in Exercises/** (Part 15c), each with
   its reference solution in Tools/ci/Exercises/solutions/, held under dotnet by
   `ExerciseCurriculumTests` and, against Icarus, `ExerciseOracleTests`. The
   thirty keep their levels' file names as ids; five more are new (share the
@@ -105,7 +108,7 @@ complete -- the name analytics reports it under too.
   run of four words shared, so nothing is read twice.
 
 ## My level
-I'm a 3rd-semester CE student, new to Unity and git.
+I'm a 3rd-semester CE student, new to git.
 Explain things as you go and tell me when I'm about to do something dumb.
 
 ## Syllabus scope
@@ -223,20 +226,14 @@ stretch that way.
   place (`WorkbenchSession.TryOpen`).
 
 ## Working agreement
-- **The loop below, with its exact calls, is the `unity-test-loop` skill**
-  (`.claude/skills/unity-test-loop/`): compile, check the DLL, Edit Mode, Play
-  Mode, capture and diff, rebuild the scene, commit. Its scripts are the shot
-  differ and a hunk stager. This section says why; the skill says how. **One
-  editor serves every session on this machine**, and a compile during another
-  session's test run kills it (2026-09-28), so agree who drives first.
-- **Everything that does not need Unity runs with `dotnet test
-  Tools/ci/BitSorter.Ci.slnx`**, as CI runs it: the pure layers built against
-  netstandard2.1 (Unity's profile, so an API Unity lacks fails here first) and
-  their tests, the repository rules, and the Icarus oracle. CI installs Icarus
-  and sets `BITSORTER_REQUIRE_ICARUS`, so a skipped oracle there is a failure
-  rather than a quiet pass. **ModelSim is the second oracle** (Part 15i-4,
+- **Three suites, and a page.** `dotnet test Tools/ci/BitSorter.Ci.slnx` runs the pure layers' tests, the repository's rules and
+  the Icarus oracle. `node App/build.mjs --native`, then `dotnet test App/View.Tests`, runs the interface's: the view as the
+  download runs it, its page in a browser with no window. `node App/build.mjs --fast`, then `node App/Tests/page.mjs <url>` with
+  App/dist served there, uses the built page with a real mouse and keyboard, and with the download's program in place of the url,
+  the download. CI runs the first two and builds the site. It installs Icarus and sets `BITSORTER_REQUIRE_ICARUS`, so a skipped
+  oracle there is a failure rather than a quiet pass. **ModelSim is the second oracle** (Part 15i-4,
   `Tools/ci/Oracle/ModelSim.cs`): every corpus testbench runs under it too where
-  it is installed -- this machine's Intel Starter Edition -- and is skipped where
+  it is installed -- Ahmad's machine's Intel Starter Edition -- and is skipped where
   it is not, CI among them, since it is licensed and no runner has it. What it
   settles otherwise than Icarus is named, each case written in
   `Docs/oracle-notes.md`, and nothing else is let through.
@@ -248,39 +245,9 @@ stretch that way.
   all of history against the course folder itself, and is run before every
   push. A number it finds in a commit is a stop: ask before pushing anything.
 - Use Plan mode for anything touching more than one file.
-- After editing scripts, recompile and run the tests yourself, and don't ask
-  me to click anything. An `AssetDatabase.Refresh` plus
-  `CompilationPipeline.RequestScriptCompilation` through the MCP server
-  rebuilds with the window in the background, and Play Mode runs unfocused too
-  now that nothing in the suite waits on wall clock. If some future thing does
-  need the window in front, Windows hands focus to `SetForegroundWindow` after
-  an `AttachThreadInput` from the current foreground thread, with
-  `WScript.Shell.AppActivate` as a fallback -- but prefer fixing whatever
-  needed it.
-- **Check the editor is idle before starting a run.** `TestRunnerApi.Execute`
-  during play mode throws `InvalidOperationException: This cannot be used
-  during play mode`, and the exception surfaces as an unhandled log message
-  inside whichever test was running -- so it fails somebody else's test and
-  looks like their bug. Ask `EditorApplication.isPlaying` and `isCompiling`
-  first. This happened once, to a run Ahmad had started.
-- **When Unity stops recompiling, reimport the `.asmdef`.** An editor left
-  open for a long session can stop rebuilding entirely: `AssetDatabase
-  .Refresh`, `ImportAsset(ForceUpdate)`, `CompilationPipeline
-  .RequestScriptCompilation` and even a play-mode cycle all report success
-  and produce nothing. Reimporting the assembly definition marks the
-  assembly itself dirty and is the trigger that works.
-
-  **Check the DLL, not the test count.** A stale domain runs the previous
-  assemblies and reports a full green pass that proves nothing — that
-  happened three times in one session before the count not moving gave it
-  away. `Library/ScriptAssemblies/*.dll` timestamps, or grepping one for a
-  symbol you just added, is the honest check.
-
-  To verify compilation without Unity at all, Bee leaves the exact compiler
-  invocation in `Library/Bee/artifacts/*/BitSorter.*.rsp`; redirect `-out`
-  and run it through the editor's own Roslyn. That catches compile errors in
-  seconds and is independent of whatever state the editor is in.
-- **Play Mode tests load the real scene, and must put it back.** `TestScene.Load`
+- After editing code, build and run the tests yourself, and don't ask
+  me to click anything.
+- **The interface's Play tests (`App/View.Tests/Play`) load the real scene, and must put it back.** `TestScene.Load`
   and `TestScene.Clear` are the only way in and out. `LoadSimulator` boots as the
   game does, on the start page with a fresh save; `Load` boots the same and then
   opens the reference circuit, the first sample -- where every workbench fixture
@@ -298,21 +265,15 @@ stretch that way.
   writes MY CIRCUIT half a second after an edit, and code typed into it two
   seconds after (its drafts), by real time, so a circuit from one load would
   reach the next whenever a frame ran slow. A fixture's own
-  `[TearDown]` cannot do it: Unity Test Framework runs it before the
+  `[TearDown]` cannot do it: it runs before the
   `[UnityTearDown]` that unloads, with the game still loaded. And a test that
   loads the game more than once clears it between loads too.
 
   **They would also touch the player's own files.** `SaveGuard.Redirect` points
-  the save, the PlayerPrefs settings, the workbench's exports (`FileSaver`, Part
-  9b-4) and its Import folder (`FileImport`, Part 13d) at scratch copies before the
-  scene loads (see "Never move the player's save" below), and has every import's
-  Windows Open dialog cancelled unless the test answers it (`FileImport.Chooser`,
-  `SaveGuard.AnswerTheNextChoice`; 5.1) -- the dialog is modal and waits for a person,
-  so one opened by a test would hold the run up for ever -- and QUIT's answer quitting
-  nothing (`WorkbenchPanel.Quitter`; 5.1) -- and every fixture then
-  turns analytics off -- `GameAnalytics.Boot` runs on AfterSceneLoad, and an
-  exercise opened or solved would otherwise post real events from a test run,
-  into the one measurement the game collects.
+  the save, the settings, the exports (`FileSaver`, Part 9b-4) and the Import folder
+  (`FileImport`, Part 13d) at scratch copies before the scene loads, and has every
+  import's picker cancelled unless the test answers it (`FileImport.Chooser`,
+  `SaveGuard.AnswerTheNextChoice`; 5.1).
 
   **Drive the clock, do not wait for it**, and **an assertion about absence needs
   a paired test proving the thing is possible.** A 4.x test once waited ninety
@@ -323,7 +284,7 @@ stretch that way.
   **And while a test has the game loaded, its clock is driven**: `TestScene.Load`
   makes every frame `TestScene.FrameSeconds`, a sixtieth of a second of game time,
   and `TestScene.Clear` gives real time back (`TestClockPlayTests` holds both). A
-  cap in frames used to mean seconds only at the editor's frame rate. Headless,
+  cap in frames used to mean seconds only at a screen's frame rate. Headless,
   frames are drawn unthrottled: on 2026-10-12 a 1200-frame cap meant to cover 1.5
   seconds of a hint covered as little as 0.57. A fixture that wants its own step
   sets it before the load and keeps it (the reference shots run at a 120th); one
@@ -334,106 +295,27 @@ stretch that way.
 
   **Never move the player's save.** `SaveGuard` points `ProgressStore.Redirected`
   at a scratch file and the real `progress.json` is not written, moved or deleted
-  by any test -- it is only read, for a dated safety copy beside it whenever it has
-  changed since the last one. That copy was meant to be once a session, but its
-  flag is a static that every Play Mode run resets, and 210 identical copies had
-  piled up before anyone looked. Two earlier designs moved it aside and moved it back, and
-  both made the player's data depend on a run finishing cleanly: the first
-  destroyed a save outright — after an interrupted run the stash held the real
-  file and the live path held test debris, and the "clean up the stale stash"
-  branch deleted the wrong one — and the second still left the file *missing* on
-  an interrupt, so the game opened looking like a fresh install. Redirecting
-  removes the class instead of handling it.
+  by any test. Two earlier designs moved it aside and moved it back, and
+  both made the player's data depend on a run finishing cleanly: one destroyed a save
+  outright after an interrupted run. Redirecting removes the class instead of handling it.
 
-  **Results come from the framework, not from a callback.** Entering play mode
-  reloads the domain and destroys any `TestRunnerApi` callback registered from a
-  RunCommand, so Play Mode results cannot be collected that way. Unity writes them
-  to `TestResults.xml` under `persistentDataPath` regardless. Read that.
-
-  **A run no longer needs the window focused, and nothing here should start
-  waiting on wall clock again.** It used to: play mode in the background renders
-  far fewer frames a second, and seven of the 4.x game's audio tests (gone with the
-  sound, Part 16b) waited five seconds of *wall clock* for music that was built a
-  slice a frame -- too few frames fit in those five seconds, the track never
-  finished, and every one of them failed saying the level track never replaced the
-  menu track. Reproducible, so it did not read as a flake, and the messages
-  pointed straight at the music. It cost a bisect on 2026-09-20 before anyone
-  thought to check focus.
-
-  The fix was to wait on the condition instead: drive the clock, do not wait for
-  it. The suite now passes with the editor behind something else, and on the day
-  ran in 42 seconds rather than 102 (twice the tests later, about 85). **A `yield`
-  loop counting seconds is the bug, not the frame rate** -- anything here that
+  **Nothing here waits on wall clock.** Seven of the 4.x game's tests once waited five
+  seconds of it for work done a slice a frame, and failed whenever frames came slowly.
+  **A `yield` loop counting seconds is the bug, not the frame rate** -- anything here that
   needs to wait waits on the condition, with a generous cap that fails loudly
   rather than returning quietly. And a helper that waits only for something to
   stop moving must say no more than that: one that waits for the very thing a test
   is about to assert makes every such assertion pass by construction.
-
-  **Nor may a run mind the focus going.** Unity tells the event system when the
-  editor goes behind another window (`OnApplicationFocus`), and the Input System's
-  UI module drops every click and key after it unless input runs in the
-  background -- which the player does (Run In Background) and `InputTestFixture`'s
-  test runtime did not. So every fixture with a simulated keyboard and mouse sets
-  `InputSystem.runInBackground` after `base.Setup()` (`PlayModeFixtureRulesTests`).
-  On 2026-11-11 a window put in front of the editor mid-run dropped a test's click
-  into RUN TO; the code field it was to take the keyboard from kept it, and the
-  test went red at an Escape some 170 frames on. A check that a field has the
-  keyboard asks for that field (`ShellPanel.Typing`), not `UiText.Typing`, which
-  any field selected answers.
-
-  **Run them from the PlayMode tab, never the Player tab.** The Player tab is a
-  different thing wearing the same name: it builds a player for the active target
-  and runs the tests inside it. With WebGL active that means linking a
-  *development* WebGL player, which is minutes of work, produces a 127 MB wasm,
-  and is not what any test here needs -- `TestScene.Load` loads the real scene in
-  the editor and that is the whole point. A Player-tab failure says nothing about
-  the suite: it fails in `PlayerLauncher` before a single test is reached, and the
-  error it reports is a native link error from Unity's own libraries.
-
-  It has failed exactly that way once, on
-  `undefined symbol: unitytls_ssl_set_client_transport_id` out of
-  `WebGLSupport_UnityPlayer.TLSModule_Dynamic.a`. Worth knowing three things
-  before chasing it. Every module variant, release included, references that
-  symbol as undefined, so it comes from a unitytls library outside
-  `BuildTools/lib` -- the archives there are not the problem. The release build
-  resolves it and has shipped. And the failure window opened when
-  `com.unity.pipeline 0.6.0-exp.1` was added to the project; a development
-  player had linked cleanly the day before.
-
-  **That package has been removed** -- it was never added deliberately. Whether
-  removing it restores the development link is not yet known, because no
-  development WebGL player has been built since. If the Player tab fails the same
-  way again, the package was not the cause. This paragraph once said the package
-  repinned `com.unity.test-framework`. It did not: it declares a dependency on
-  1.1.33, and the project's own 1.6.0 pin resolved the same before and after.
 - **A browser frees memory only between frames, so whatever a frame makes the page must hold** (Part 15h-6d,
   2026-11-02). The build may grow to 2 GB; opening the pipelined processor made 1.8 GB in one frame -- cache keys made of
   the whole project's text, made again on every read of a written module -- and the page died, and again on every launch,
   since BitSorter opens on the last thing open. dotnet's tests never saw it: they time and measure a session, not a frame,
-  and the worst of that frame was the sample being imported and checked a part at a time. Measure a frame in the editor
-  with a `ProfilerRecorder` on "GC Allocated In Frame"; name where it comes from with the profiler's GC call stacks
-  (`ProfilerDriver.memoryRecordMode = GCAlloc`, read through `RawFrameDataView`), and switch the profiler off after;
-  under dotnet, `GC.GetAllocatedBytesForCurrentThread` round a step finds the same in seconds (Part 16b: the import's
+  and the worst of that frame was the sample being imported and checked a part at a time. `GC.GetAllocatedBytesForCurrentThread` round a step finds what a frame makes in seconds (Part 16b: the import's
   attempt to draw each module, 460 of the 601 MB left). `BrowserMemoryPlayTests` holds the open to 256 MB (it makes
-  107), and `ImportCostTests` a processor's import to 64 MB. **But .NET 10 keeps on the stack what Mono and IL2CPP put on
+  107), and `ImportCostTests` a processor's import to 64 MB. **But .NET 10's JIT keeps on the stack what the browser's build may put on
   the heap** -- above all a `foreach` enumerator through an interface, 32 to 40 bytes each, which hid some 5 KB of a still
   frame (Part 16e): measure with `DOTNET_JitObjectStackAllocation=0` set, and hold such a walk itself rather than its bytes,
   with a list that throws if it is enumerated (`LookupCostTests`). A lookup asked every frame walks its list by index.
-- **`Editor.log` accumulates across sessions.** A warning found in it may
-  be from an old compile and describe code that has since changed, so
-  verify against a fresh compile before acting on one. Reading history as
-  present tense produced a sweep finding that two `GridPulse` fields were
-  dead when a later commit had started using them; deleting them would
-  have broken the grid pulse. Check the log position against the most
-  recent compile, or better, get the warning from a build you just ran.
-- After any change that builds or modifies the demo scene, verify the
-  saved scene file itself — serialized references can be `{fileID: 0}`
-  even when the setup code looks correct. A scene that opens fine on
-  this machine can still be broken for a fresh clone. **A rebuild
-  renumbers every file ID**, so its diff runs to hundreds of lines whatever
-  changed and says nothing by its size: find a new reference by its field
-  name in the saved file. A reference written into the scene by hand is a
-  stand-in until the builder runs, never a substitute for it.
 - Commit after each green test run, with a short descriptive message.
 - Bug fixes land as two commits: a failing test that reproduces the bug,
   then the fix that makes it pass. The red commit must still compile —
@@ -441,17 +323,16 @@ stretch that way.
   not on a missing symbol, otherwise the commit is useless to bisect and
   leaves the editor broken for anyone who lands on it.
 - Unrelated changes go in their own commits, never swept in with a fix.
-  A commit that fixes a bug and also re-saves the demo scene and retunes
+  A commit that fixes a bug and also retunes
   the HUD cannot be reviewed, reverted or bisected. `5a70be7` is the
   example not to follow: the level-switch tests, the fix they cover, and
   a scene re-serialisation all landed as one commit.
 
 ## The view layer
 - **The interface is built in code.** The drawings -- the circuit, the waves,
-  the legend, the minimap -- are uGUI on one canvas, from `UiTheme`'s builders;
-  the shell round them is UI Toolkit. The scene is generated, so an authored
-  hierarchy would be dozens of RectTransforms for the builder to reproduce and
-  get subtly wrong.
+  the legend, the minimap -- are uGUI's types on one canvas, from `UiTheme`'s builders, drawn by the page with WebGL;
+  the shell round them is UI Toolkit's types, which the page draws as HTML. The scene is made in code
+  too (`App/View/AppScene.cs`), and there is no other.
 
   **The workbench's shell is UI Toolkit, built in code the same way** (Part 11):
   a panel made in code (`ShellPanel`), scaled as the canvas is and sorted over
@@ -520,12 +401,8 @@ stretch that way.
   handed on early, and the cycle under the playhead in a line of words; found by the names
   of the signals between the stages, each cycle held to the run, and a run that does not
   bear the diagram out stops it there, said; the listing's words are `RiscVText`'s), and a one-line status that
-  names the gestures where the pointer is. **QUIT stands at the status line's right end**
-  (5.1, Ahmad: "I couldn't exit the simulator unless I exited full screen"; `WorkbenchPanel.Quit.cs`),
-  in a desktop build and the editor alone, red as RESET PROGRESS is (`ShellTheme.Destructive`),
-  and over the start page and every other page too, which cover the status line: it asks
-  first, above itself so a double-click cannot answer, and its answer keeps the circuit and
-  the code typed and not applied before it quits. **The drawings stay uGUI** -- the
+  names the gestures where the pointer is.
+  (QUIT stood at that line's right end in 5.1's Windows build; the download is a browser's window, closed as one.) **The drawings stay uGUI** -- the
   circuit, the waves, the legend, the minimap -- each placed under the panel
   that frames it, at its own size, **the waves on whole screen pixels** at any
   dock height, their window, scroll and every line's level (Part 15h-4d: off a
@@ -534,28 +411,6 @@ stretch that way.
   fields and the keyboard map, which `?` opens (`KeyMap`, every key from
   `WorkbenchKeys` and the gestures, so the keys are listed once).
 
-  **The shell's faces are made full and kept, and the code's reads no kerning**
-  (`ShellFonts`, `CodeFont`). Unity 6000.3's FontEngine keeps the kerning and
-  ligature tables of one face at a time: glyphs given to a face other than the
-  last one given glyphs read that face's tables again -- about 12 MB for Plex
-  Sans -- and the copy dropped is never freed, not even by
-  `FontEngine.UnloadAllFontFaces`. The shell's two faces were made empty in every
-  domain, so every entry to Play Mode, and new letters after it, switched
-  between them: a day of test runs grew the shared editor by about 20 GB under
-  FontEngine until it could not compile (2026-10-29). Each face is now given
-  every printable character as it is made and kept for the editor's session
-  (`HideAndDontSave`, found again by name after a domain reload), so drawing
-  never gives it a glyph; the code's face asks for no tables at all. Measured
-  with memory snapshots (2026-11-01), a whole Play Mode run adds nothing under
-  FontEngine where it added about 400 MB. **A runtime font asset that is given
-  glyphs is made full and kept, or reads no kerning** -- one made empty per
-  domain brings the leak back. An Edit Mode run still added about 27 MB on
-  2026-11-01, not traced. The suspect named then, `UiThemeTests` measuring the
-  4.x levels' goals through the dynamic fallback, went with the 4.x game in Part
-  16a, and no word of the app's own reaches that fallback now -- every character
-  in its strings and its exercises is in Plex's static atlas but μ, which only
-  the shell's faces are given -- so the 27 MB wants measuring again before anyone
-  chases it.
 - **Every colour comes from `Palette`**, board and interface alike -- no colour
   literal, and no serialized colour field on a renderer. They used to live
   wherever each was first needed, and nothing could compare them: the interface
@@ -577,7 +432,7 @@ stretch that way.
   their own boards' colours. **Code is written in the palette's code inks** (`SchematicPalette.CodeInk`, 5.1; Ahmad: "all the text is white"):
   a keyword in the accent, a number or a string in a 1's colour, a comment in the muted grey, a system name or an
   operator in the cursor's -- as the browser's CodeMirror coloured code since Part 12f -- each `Legible` on the ground at
-  4.5:1, and the browser given the same inks. The desktop's editor and the CODE tab colour their TextMesh Pro vertices
+  4.5:1, and the browser given the same inks. The CODE tab colours its text's vertices
   as the text is drawn (`CodeInkView`, `CodeColouring` reading each character as CodeMirror's Verilog mode does, with
   the simulator's own keywords), never marked-up text, so every caret and column stays the text's own.
   **The workbench's own buttons, chips and slider take
@@ -631,37 +486,11 @@ stretch that way.
 - **Ambient animation keeps one clock, `ViewTime`; an event counts from its own
   start.** A caret blinks and a hint breathes on `ViewTime.Now`, so the reference
   shots can pin it; a change on a wire marks a moment and counts from it.
-- **Visual changes are checked against the reference shots.**
-  `BitSorter/Capture Reference Shots` captures fifty-six states of the simulator: the
-  workbench preview with two changes on their way, whole, zoomed in, with a wire
-  pointed at, with two rows in other radixes and two breakpoints, with a block's
-  inside grouped under full names, the add list, MY CIRCUIT being edited, wired
-  and reshaped, the inspector, the minimap and the canvas's menu, the transcript
-  beside the hierarchy, the keyboard map, a block stepped into, MAKE BLOCK, an
-  array of blocks, written code with a fault marked and in the CODE tab, the
-  FILE menu, an imported project, the critical path from TIMING and the LIBRARY
-  menu, two devices on a bus, the start page, the EXERCISES page, an exercise's
-  brief, failed CHECK and solved card, the guided tutorial, a first-time hint,
-  the INPUTS, LOGIC and STATES tabs, ABOUT BITSORTER, operator parts and a turned
-  block, the drawing of code with and without GATES, locked code, the waves
-  zoomed, the three RISC-V processors and their controllers, the drawing and
-  code linked, the PROGRAM chooser, a block resized by its handles, the panels folded away, code folded (77, 5.1), QUIT asking (78, 5.1), a row dragged by its name (79, 5.1), every value whole and a value's tip (80, 5.1) -- and Settings asking whether to reset, and
-  the credits part-way up -- every other shot taken with the hints seen, as an
-  Explicit Play Mode fixture, so it runs under `SaveGuard`. Shots 1 to 26 but 17
-  and 18 were the 4.x game's and went with it; the rest keep their numbers.
-  Frame time is fixed, particle systems are seeded, `ViewTime` is pinned and the
-  real mouse and keyboard are swapped for the fixture's own -- a click on the
-  Game view mid-capture once put a refusal toast into two shots -- so **two
-  captures of the same code are identical to the pixel**; a refactor that claims
-  to change nothing is held to that, with no tolerance. **In one editor session,
-  that is**: a restarted editor makes the code's font again, and its glyphs come
-  out a level or two apart in a few pixels -- shots 43, 44, 66 and 73 moved by 2 to
-  7 pixels after a restart on 2026-11-03, the same on v5 as on the change being
-  held -- so after a restart capture the base again before comparing. It needs the Game view,
-  so not batch mode. **The README's GIFs are recorded the same way**, by the
-  Explicit `ReadmeGifs` fixture (`Assets/Tests/PlayMode/ReadmeGifs.cs`: a scenario
-  a GIF, its frames in `Captures/gifs/<name>`) and made from those frames by
-  `Tools/gifs/make_gifs.py` into `Docs/gifs/`.
+- **Visual changes are checked by looking**, before and after, in every look they touch and at a laptop's size as well as a
+  large one: the built page in a browser, by a script like `App/Tests/page.mjs`, which saves pictures when given a folder.
+  5.0 and 5.1 were held to fifty-six reference shots, identical to the pixel, taken by a fixture only Unity's editor could run;
+  it is in the `v5.1.0` tag, with the one that recorded the README's GIFs. `ViewTime` can still be pinned and frame time
+  driven, which is what such a capture needs.
 
   **An animation that ends must end on its final value, not on its last
   frame**: anything timed that stops updating takes its finished value on the
@@ -669,16 +498,10 @@ stretch that way.
   mark was left at whatever the last frame before its deadline had made it, and
   float rounding in the game clock decided whether that frame counted, so one
   capture in a dozen came out a few levels fainter. **Two things that can overlap
-  at one sorting order need different depths**: Unity breaks a tie in sorting
-  order by depth and leaves a tie in depth to chance, which once made one 4.x
-  capture in three differ where two bits' trails crossed. A difference in a
-  capture is a real one.
+  at one sorting order need different depths**: Unity broke a tie in sorting
+  order by depth and left a tie in depth to chance, which once made one 4.x
+  capture in three differ where two bits' trails crossed.
 
-  **A capture can be of any look**, named in the `BitSorter.Capture.Look`
-  session key (or `-captureLook` on the command line) and saved under a folder
-  of that name. The fixture chooses it before the scene loads and fails on a
-  name that matches nothing, rather than capturing the game as it is into a
-  folder that says otherwise.
 - **SHORTCUT KEYS in Settings hides every key beside a button** (`KeyCaps`, asked
   2026-10-26): the caps beside the workbench's buttons -- the uGUI ones by their
   alpha (`KeyCapView`, never by switching themselves off), the shell's by
@@ -692,8 +515,7 @@ stretch that way.
   and two things of one kind drifted a point apart. Nothing is under twelve:
   the 4.x game's music credit, the one line a licence required be shown, was eleven.
   `UiTypeTests` refuses a size set by number.
-- **`HalfAdderDemoSceneBuilder` is the only authority on scene contents.**
-  Anything added by hand is wiped by `BitSorter/Build Play Scene`.
+- **`App/View/AppScene.cs` is the only authority on what is in the scene.**
 - **The workbench arbitrates its own pointer** (Part 9b-2b). It is a full-screen
   panel, so the pointer is over the interface everywhere on it, and "over the
   interface" cannot tell a button from the waves. `WorkbenchControlSample` asks the
@@ -1134,20 +956,15 @@ stretch that way.
   what a stuck one looks like. It counts on `Time.deltaTime`, so captures stay repeatable, and a capture waits on `UiFade.AnyMoving`
   rather than on a number of frames.
 
-- **Nothing may depend on the order components update in.** Unity leaves it
-  undefined for scripts with no execution order. When one component needs a
+- **Nothing may depend on the order components update in.** Unity left it
+  undefined for scripts with no execution order, and `App/Engine` promises none either. When one component needs a
   fact to be true by the time another can see something, produce that fact in
   the call that changes the state, not in a second poll -- an event raised in
   the call, as `ProgressTracker.ProgressReset` is. The 4.x game recorded a solve
   by polling in an Update, and its win panel could show the previous record.
 - **BitSorter has no sound** since Part 16b (Ahmad, 2026-11-03: "remove the music
   and anything related to it"): the generated tracks, the two recordings, the sound,
-  music and volume settings and the N key are gone, and the player ships with audio
-  disabled (`ProjectSettings/AudioManager.asset`). `NoSoundTests` (Repo.Tests) holds
-  it so: the switch off, no clip or mixer under Assets, no audio component in the
-  build's scene or a prefab, and no script using the audio API. The built-in audio
-  module stays in the manifest, since the director, video and web-request audio
-  modules depend on it.
+  music and volume settings and the N key are gone, and nothing under `App` can play one.
 - **Anything shown to the player is derived, never restated.** A truth table is
   the engine run through every combination (`LogicTable`), a K-map is laid out
   from it, a state diagram is the engine run from its start (`StateExplorer`),
@@ -1163,8 +980,7 @@ stretch that way.
 `Docs/architecture-5.md`: building them in order is not building ahead. Do not
 build ahead of me otherwise.
 
-**Settings is fullscreen, vertical sync, a frame cap and a
-frame-rate counter, the look, reduced motion and the shortcut keys, the data
+**Settings is the frame-rate counter, the look, reduced motion and the shortcut keys, the data
 switch, starting over, and the credits** (`SettingsPanel`), reached from the
 workbench's SETTINGS; BACK goes back to what it was opened over, and a change of
 look reloads the game and puts Settings back over the same (`OpenAgain`). Until
@@ -1182,9 +998,8 @@ palette is never changed in place, so the whole scene is built again under a cov
 of the ground's colour, and Settings is put back up where the choice was made. The
 choice is kept as the look's own number
 (`Look.Code`), never its place in the list, so a look added later cannot move
-anyone's choice, and it is put on before the first scene in a build, **never in
-the editor**, as the frame cap is: every test and reference shot would otherwise
-be drawn in whatever the developer last picked. **REDUCED MOTION leaves out the
+anyone's choice, and it is put on before the first scene (`AppScene.Start`), but not in a test, which would otherwise
+be drawn in whatever was last picked. **REDUCED MOTION leaves out the
 workbench's glow and its gates' flashes** (`ReducedMotion`); a change still
 travels its wire, because where it has got to is what the workbench shows. Read
 where it is drawn, so it needs no reload.
@@ -1215,8 +1030,8 @@ and nothing else is credited. **The roles are the simulator's** (Ahmad's choice,
 and TESTING became PRODUCT DESIGN, the exercises, INTERFACE AND VISUAL DESIGN,
 DOCUMENTATION and VERIFICATION AND TESTING, and one came in for each thing it does
 -- its engine, SystemVerilog, timing, logic analysis, drawing of code, waves and
-RISC-V processors -- with the testers thanked as testers, not playtesters. What it is built with is Unity, and since Part 12f
-CodeMirror, the browser build's code editor (asked 2026-10-26). **5.0 added four
+RISC-V processors -- with the testers thanked as testers, not playtesters. What it is built with is .NET, since it left Unity, and
+CodeMirror, the code editor (asked 2026-10-26). **5.0 added four
 things** (Part 15g, Ahmad's choice, 2026-10-28): his roles for it -- the
 SystemVerilog language, the exercises and the workbench, beside the engine --
 IBM Plex Sans and Mono under BUILT WITH with their licence, the SIL Open Font
@@ -1229,68 +1044,19 @@ and no sound role since Part 16b, and `CreditsTests` holds it so. It rises at
 THANK YOU FOR PLAYING) -- rather than rolling off
 into an empty screen, and any key or click goes back to Settings.
 
-**Fullscreen is a desktop build's alone** (`DisplayRules.Offered`): in a
-browser the page has its own button, and fullscreen there is the browser's to
-grant. Leaving it sets the window the game opens at, never the mode alone --
-the mode alone kept the fullscreen resolution, a window the size of the display
-with its title bar off the top. `DisplayRules.PreferredWindow` restates the
-player settings' default size, and `DisplayRulesTests` reads the project file
-to hold the two together. Unity remembers the choice between launches itself.
-
-**So are vertical sync and the frame cap, and with nothing set they are the
-game as it shipped** (`FrameRate`): vertical sync on and no cap, so a 165 Hz
-laptop draws 165 frames a second. VSYNC switches it, beside FULLSCREEN, and
-FRAME CAP under it holds the game to 30 up to 240 frames a second, or none.
-**The cap is greyed out and locked while vertical sync is on**, still saying
-what it is set to, because Unity ignores a cap then -- a control that would
-visibly do nothing is greyed out, not left live. The first version was one button,
-SCREEN or 60, for a laptop on battery (2026-09-28); asked again, the cap became
-the player's and vertical sync a switch of its own (2026-09-30). The cap is
-stored as a rate, never as the slider's stop, so a stop added later cannot move
-anyone's cap; one this build does not offer reads as 60, never as none, the one
-reading that costs the player something. `FrameRateTests` reads the project's
-quality settings to hold the default to the vertical sync the desktop build
-starts with. Both are kept in `Preferences` and applied before the first scene,
-**but never in the editor**, whose Game view has its own VSync switch and where
-a cap would hold every Play Mode test to it. Nothing in the game runs better or
-worse for the frame rate: the simulation keeps its own clock and every
-animation counts time.
-
-**While nothing happens, a desktop build runs twenty frames a second and draws one in
-four** (5.1, Ahmad: "we need a good optimization for that", at about 56% of the GPU sitting
-still; `IdleRendering`, the view-model's, and `WorkbenchPanel.Idle.cs`, through Unity's
-`OnDemandRendering` and `FrameRate.SetIdle`, vertical sync off; the player's own VSYNC and
-FRAME CAP back the frame anything happens). Drawing less alone was not enough: every frame
-run was still handed to the screen, and a hybrid laptop copies each to its display chip --
-measured on Ahmad's, still, the copy engine at about 20% at a 240 cap and 2.7% at 30. Every frame is drawn while the student does anything -- the
-pointer moved, a button or a key down, the wheel -- the window is resized, the run
-plays or is still being made, LOGIC, STATES or TIMING is still working a slice a
-frame, a panel fades or the credits rise, or the drawing was drawn again, and for a
-second after the last of them; input is read every frame either way, so the first
-frame of anything is drawn at once. **Never in the editor**, as the frame cap is,
-so every test and reference shot is drawn every frame, unless a test turns it on
-(`WorkbenchPanel.ThrottlesWhenIdle`, `WorkbenchIdlePlayTests`); and not in a
-browser yet, where it has not been tried. The keys are read for it through
-`UiText.AnyKeyDown`, which answers no key.
+**Fullscreen, vertical sync, the frame cap and drawing less while nothing happens were the Unity desktop build's**, and went
+with it: full screen and the frame rate are the browser's, for the site and for the download alike, whose window is one. The
+page draws nothing when nothing changed.
 
 **FPS COUNTER puts a frame-rate counter in the top-right corner** (`FrameRateCounter`),
-off until asked for, so what the cap does can be seen -- asked for with it,
-"like the one Steam puts on games". **It is the one DISPLAY switch a browser
-build has too** (`SettingsPanel.DisplaySwitches`): a browser keeps fullscreen and
-the frame rate to itself, but what the frame rate is is worth seeing anywhere
-(asked for after the 4.0.0 browser playtest, 2026-10-05). It sits in the margin every top-right
+off until asked for, "like the one Steam puts on games". It is the one DISPLAY switch. It sits in the margin every top-right
 control keeps, so it is above BACK rather than on it at any window size, and over
 every panel on a canvas of its own sorted above the interface's; it takes no
 clicks. It writes in the workbench's text colour (`SchematicPalette.Current.Text`),
 since the workbench is what it is over -- the interface's near-white could not be
-seen on Schematic Light's paper (1.01:1). It counts the frames drawn over half a second of real time -- not those
-run, which are four for every one drawn while nothing happens (5.1) -- and hands TextMeshPro its digits in
+seen on Schematic Light's paper (1.01:1). It counts the frames drawn over half a second of real time, and hands its text its digits in
 a reused buffer (`SetCharArray`) rather than formatting a string, because it
-redraws by design. `FrameRateCounterPlayTests` holds the counting frames to no
-allocation and a redraw to two: in the editor, and only there, `SetCharArray` also
-keeps a string copy of the text for the inspector, a char array and a string --
-read in TextMeshPro's own source after the first version of that test, which asked
-for none, failed on exactly those.
+redraws by design; `FrameRateCounterPlayTests` holds the counting frames to no allocation.
 
 **A reset asks first, and a double-click cannot answer.** RESET PROGRESS puts
 its question where the button was, exactly the button's height, with CANCEL
@@ -1302,7 +1068,7 @@ Ahmad's choice, 2026-10-28; it emptied the whole save). It forgets every solved
 mark, every answer kept under an exercise's id, the bests, the milestones and
 every hint seen (`ProgressStore.ForgetTheExercises`); MY CIRCUIT and every named
 circuit stay, and Settings says which is which. Data and display settings live in
-PlayerPrefs, not the save, and stay as they were.
+`PlayerPrefs`, a file beside the save and not in it, and stay as they were.
 
 **A forgotten exercise is not a new student.** The workbench does not read the
 save again, so `ProgressTracker.ProgressReset` is for anything that keeps its own
@@ -1311,34 +1077,14 @@ CIRCUIT in its place at once, under Settings, and the start page when Settings
 comes down. Left on the stage until then, the exercise's circuit was MY CIRCUIT's
 to keep (the 15g-2 review).
 
-**Analytics is the one thing that sends data anywhere.** `GameAnalytics`
-reports exactly two events, `levelStarted` and `levelSolved`, each carrying an
-exercise's id under the parameter the 4.x game sent a level's file name in, to
-answer one question: which exercise people stop at. The thirty share their ids
-with the 4.x levels, so a level and its exercise count as one place. The
-README's "What it collects" section is the canonical list — do not restate it
-elsewhere. Nothing about the student's circuit, their bests or their progress
-file is ever sent, and a reporting failure must never interrupt them. Adding a
-third event, or a new parameter, is a change to what players were told is
-collected, so ask first.
-
-**Each event fires once per exercise per session.** Counting every open meant a
-student who reopened a hard one four times before giving up read as four people
-quitting -- and exercises get reopened in proportion to how hard they are, so
-the apparent drop-off was inflated most at exactly the ones this measures.
-Solves are deduplicated too, or one solved twice in a session would report more
-solves than starts. `AnalyticsRules.ShouldReport` takes the answer;
-`GameAnalytics` keeps the set, cleared on boot and never persisted.
-
-**Reporting is on by default and the player can turn it off**, from
-Settings, the PRIVACY section's DATA switch. It was a row
-of the 4.x main menu itself until Settings existed; one click down, it gained a
-line saying what it switches, which the row never had room for. Consent goes through `EndUserConsent`, not the
-deprecated `StartDataCollection`; the two flows cannot be mixed, so no
-call to the old one may come back. The consent framework does not persist
-anything, so the answer lives in `PlayerPrefs` beside the frame cap and
-is re-applied every launch. Removing the off switch, or defaulting it to
-off, is a decision about what players were promised — ask first.
+**BitSorter sends no data anywhere.** 5.1 reported two events through Unity Analytics, `levelStarted` and `levelSolved`, each
+with an exercise's id, to learn which exercise people stop at, on by default with a switch to turn it off. That went with
+Unity and nothing took its place (`App/View/NoReports.cs`); the DATA switch is still in Settings, off, and does nothing until
+Ahmad says whether it goes or reporting comes back. The README's "What it collects" section is the canonical statement of
+this. **Sending anything, or a new event or parameter, is a change to what players were told is collected, so ask first.** If
+it does come back: never anything about the student's circuit, their bests or their progress file; each event once per
+exercise per session, since counting every open made the hardest exercises look like the ones people quit; and a failure to
+report never interrupts anyone.
 
 **The line is ranking, not measurement.** A number describing the student's
 own circuit is fine, including one kept between sessions: its gate count, its

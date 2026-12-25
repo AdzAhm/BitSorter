@@ -8,7 +8,7 @@ Draw a circuit from gates, or write it in SystemVerilog, and run it on a 4-state
 event-driven engine with real gate delays. Read every signal on the waves, find the
 critical path, see the truth table and the state diagram the circuit makes, check
 your work against thirty-five Exercises, and take a project in from ModelSim and
-back out again. It runs in a browser and on Windows.
+back out again. It runs in a browser and as a download.
 
 https://github.com/user-attachments/assets/6a1562a4-2837-4ba8-ade4-51901979df2e
 
@@ -32,6 +32,10 @@ fifth smaller that spares the graphics card while nothing moves.
 **Want to help?** Bug reports, exercise ideas and code are all welcome.
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to open an issue, fork the project
 and send a pull request.
+
+What is in this repository now comes after 5.1: the same simulator with no Unity in it, in a
+browser or as a download. It has not been released yet. 5.1's own source, Unity's project
+included, is the `v5.1.0` tag, and what the two links above run is that version.
 
 ---
 
@@ -71,13 +75,10 @@ fullscreen the first `Esc` leaves fullscreen, because the browser keeps that key
 itself. The same simulator runs faster as the desktop build, which a drawing of hundreds
 of parts notices; the browser says so, once, if it is ever slow to draw yours again.
 
-**On Windows,** unzip the release anywhere and run `BitSorter.exe`. Nothing is
-installed and nothing is written outside your own user folder. Windows will probably
-warn that it does not recognise the publisher: the build is unsigned, which is all
-that warning means. "More info", then "Run anyway". There is no build for macOS or
-Linux; use the browser version. **QUIT**, at the window's bottom right, closes it, even
-in fullscreen; it asks first, and everything is saved, code you typed and did not apply
-included, as a draft.
+**The download** is one file with nothing to install. Run it and BitSorter opens in a window
+of Edge or Chrome, or in your usual browser, and stops when that window closes. It listens
+to your own computer alone and needs no internet. It is not signed, so Windows will probably
+warn that it does not recognise the publisher: "More info", then "Run anyway".
 
 The version you are running is at the foot of the start page, and in the credits. It is
 worth including if you report a bug.
@@ -331,8 +332,7 @@ The **FILE** menu keeps your circuits and takes a project's files in and gives t
   asks first. Each is kept as you leave it, and each exports under its own name.
 - **Import.** FILE, IMPORT A PROJECT'S FOLDER, or IMPORT A PROJECT'S FILES, and pick them
   wherever they are: a project's `.sv` files, any files they `` `include ``, and the memory
-  images `$readmemh` reads. On Windows the picker is Windows' own, and opens where you left
-  it last time. The project opens as a circuit of its own, named after it, and nothing you already have
+  images `$readmemh` reads. The project opens as a circuit of its own, named after it, and nothing you already have
   is replaced. A module made only of gates is drawn; any other module is kept as the code
   you wrote. Your testbench runs as written, `$display` and all. Anything the import could
   not read is listed in the TRANSCRIPT with its file and line. An import takes up to 200
@@ -361,16 +361,8 @@ browser's tab.
 
 ### Settings and looks
 
-**SETTINGS** has fullscreen on Windows (`Alt`+`Enter` works too), vertical sync, on by
-default so the frame rate keeps to your screen's, and with it off a frame cap from 30 to
-240 frames a second, or none. FPS COUNTER, on Windows and in a browser, puts a small
-frame-rate counter in the top-right corner. A browser keeps fullscreen and the frame rate
-to itself, so the counter is the one display switch there. On Windows, a second after
-anything on screen last moved, BitSorter slows to twenty frames a second and draws one in
-four, to spare the graphics card (on a laptop whose screen hangs off its other graphics
-chip, every frame is copied across, drawn or not); it goes back to your own vertical sync
-and frame cap the moment you move the mouse, press a key or play. The counter shows the
-frames drawn, so it reads about five while the window sits still.
+**SETTINGS** has an FPS COUNTER, which puts a small frame-rate counter in the top-right
+corner. Full screen and the frame rate are the browser's own (`F11`).
 
 **STYLE** chooses the look: **Schematic**, the default; **Schematic Light**, the same on
 paper, for a report's screenshots; **Neon Board**; and **Classic**. BitSorter loads again
@@ -384,20 +376,15 @@ BitSorter has no sound.
 
 Solved Exercises, the answer you gave each, your best gate count and settle time, the
 first-time hints you have seen, your circuits and what was open last save automatically.
-On Windows they go to a file:
-
-```text
-%USERPROFILE%\AppData\LocalLow\ZADZ\BitSorter\progress.json
-```
+In a browser they live in the browser's own storage for the address you used. In the download
+they go to a file, `progress.json`, in the folder `BitSorter App` of your local application
+data (on Windows, `%LOCALAPPDATA%`). The two do not mix.
 
 **To start over:** SETTINGS, then **Reset progress**. It asks first, and nothing is
 forgotten unless you answer yes. A reset starts the Exercises over: every solved
 Exercise, its saved answer and its best, and the first-time hints are forgotten. **Your
 circuits are kept**: MY CIRCUIT and every circuit you named. Display and data settings
 are not progress, so they stay as they are.
-
-In a browser the same data lives in the browser's own storage for the address you used.
-It does not travel between the desktop build and a browser.
 
 If the file is ever damaged, say by a crash part way through saving, BitSorter starts
 fresh rather than refusing to open, and keeps a copy of the damaged file beside it as
@@ -409,40 +396,12 @@ built last time.
 
 ### What it collects
 
-BitSorter uses Unity Analytics, which sends anonymous usage data to Unity.
+Nothing. BitSorter sends no data anywhere: no usage, no progress, no circuits, no account.
+The DATA switch in SETTINGS is off and stays off.
 
-Two events come from BitSorter itself, and nothing else does:
-
-| Event | Sent when | Data |
-| --- | --- | --- |
-| `levelStarted` | The first time an exercise is opened in a session | `levelName`, the exercise's id |
-| `levelSolved` | The first time an exercise is solved in a session | `levelName`, the exercise's id |
-
-`levelName` is the identifier, like `half-adder` — not a display title and not
-anything you typed. The pair exists to answer one question: which exercise people
-stop at.
-
-Each is sent at most once per exercise per session. Reopening an exercise, or
-solving it again, is not counted a second time.
-
-Alongside those, Unity's SDK collects its own standard session data: a random
-installation identifier, session start and end, app version, platform and
-operating system, device model, language, and an approximate region derived from
-your IP address. That set is Unity's, not mine, and
-[Unity documents it](https://docs.unity.com/analytics/en/manual/UnityAnalyticsData).
-
-**What is never sent:** your progress file, the circuits you build, your gate counts or
-timings, your personal bests, or any account, name or email. There is no
-login, and BitSorter asks for nothing.
-
-**To turn it off:** the workbench's **SETTINGS** → **Data**. It toggles between
-`DATA ON` and `DATA OFF`, takes effect immediately, and is remembered on that
-machine. Turning it off stops collection rather than merely hiding it — BitSorter
-tells Unity's consent framework that consent is denied, and nothing is queued or
-sent while it is off.
-
-Reporting is on unless you turn it off, so if you would rather it never ran at
-all, that is the first thing to change.
+BitSorter 5.1, the version released with Unity, does report which exercises are opened and
+solved, through Unity Analytics; what it sends is listed in
+[its own README](https://github.com/AdzAhm/BitSorter/blob/v5.1.0/README.md#what-it-collects).
 
 ---
 
@@ -492,62 +451,49 @@ down in [Docs/oracle-notes.md](Docs/oracle-notes.md).
 
 ## Developing
 
-Unity 6.3 LTS (6000.3.11f1). [Docs/architecture-5.md](Docs/architecture-5.md) is the
-architecture, the data model and the parts, and [CLAUDE.md](CLAUDE.md) holds the rules
-and the reasons for them.
+The .NET 10 SDK with its `wasm-tools` workload (`dotnet workload install wasm-tools`), and
+Node.js. [Docs/architecture-5.md](Docs/architecture-5.md) is the architecture, the data model
+and the parts, [App/README.md](App/README.md) how the app is built and checked, and
+[CLAUDE.md](CLAUDE.md) holds the rules and the reasons for them.
 
-- **BitSorter → Build Windows Player** writes a player to `Build/Windows/`.
-- **BitSorter → Build WebGL Player** writes a browser build to `Build/WebGL/`. See
-  [Docs/distribution.md](Docs/distribution.md) for what differs in a browser and what
-  each place that hosts a build needs.
-- **BitSorter → Publish WebGL to GitHub Pages** force-pushes `Build/WebGL/` to the
-  `gh-pages` branch, via [Tools/publish-pages.ps1](Tools/publish-pages.ps1). The script
-  runs standalone too, and warns if the build is older than the scripts.
-- **BitSorter → Generate App Icon** redraws `Assets/Icon/BitSorterIcon.png` and assigns it
-  to every standalone icon size.
-- **BitSorter → Build Play Scene** regenerates the scene from code. The scene is
-  generated rather than authored, so anything added by hand is discarded the next time
-  that runs.
-- **Tests that need no Unity:** `dotnet test Tools/ci/BitSorter.Ci.slnx`. It builds the four
-  pure layers against netstandard2.1, Unity's profile, runs their tests and the
-  repository's rules, and runs the oracle designs under Icarus Verilog, which it skips
-  when Icarus is not installed. CI runs the same on every push, with Icarus installed and
-  a skip made a failure.
-- **Tests in the editor:** Window → General → Test Runner, or **BitSorter → Run Tests**.
-  Edit Mode has no scene. Play Mode loads the real scene on a scratch save that never
-  touches yours, and does not need the window focused. Use the PlayMode tab, not the
-  Player tab, which builds a whole player first.
-- **BitSorter → Capture Reference Shots** screenshots the simulator in dozens of states,
-  every look included. Two captures of the same code are identical to the pixel, so a
-  change that claims to leave the look alone can be held to it. It needs the Game view.
-- To compile without the editor at all, Bee leaves the exact compiler invocation in
-  `Library/Bee/artifacts/*/BitSorter.*.rsp`; redirect `-out` and run it through
-  `Editor/Data/DotNetSdkRoslyn/csc.dll`. Gate on csc's exit code rather than grepping for
-  `error`, and append any source file added since Bee wrote the response file, or it is
-  not compiled.
+- `node App/build.mjs --fast` builds the site into `App/dist` in seconds, to work with;
+  without `--fast`, to publish. Serve the folder with any server of static files.
+- `node App/build.mjs --native win-x64` builds the download into `App/dist-native`. With no
+  system named it builds one to work with here.
+- `dotnet test Tools/ci/BitSorter.Ci.slnx` tests the language, the engine, the document and
+  the view-model, holds the repository's rules, and runs the oracle designs under Icarus
+  Verilog, which it skips when Icarus is not installed.
+- `dotnet test App/View.Tests` tests the interface, its page in a browser with no window.
+  Build with `--native` first, which makes the page.
+- `node App/Tests/page.mjs http://localhost:8102/` uses the built site as a student would.
+- CI runs all but the last on every push, with Icarus installed and a skip made a failure.
+- [Docs/distribution.md](Docs/distribution.md) says how each version is published.
 
 ### Architecture
 
 ```text
-Assets/Scripts/SystemVerilog/   the language: values, lexer, preprocessor, parser, printer
-Assets/Scripts/Sim/             the 4-state event-driven engine
-Assets/Scripts/Board/           the document: circuits, exercises, import and export
-Assets/Scripts/ViewModel/       the workbench's layout, routes and gestures
-Assets/Scripts/View/            Unity rendering, input and interface
-Assets/Resources/Exercises/     one JSON file per Exercise
-Assets/Tests/EditMode/          NUnit tests, no scene
-Assets/Tests/PlayMode/          tests against the real scene, on a scratch save
-Tools/ci/                       the pure layers built and tested without Unity, and the oracle
+Source/SystemVerilog/   the language: values, lexer, preprocessor, parser, printer
+Source/Sim/             the 4-state event-driven engine
+Source/Board/           the document: circuits, exercises, import and export
+Source/ViewModel/       the workbench's layout, routes and gestures
+Source/View/            the interface: drawing, input, panels
+Exercises/              one JSON file per Exercise
+App/Engine/             the interface's own small engine, and App/page the page it draws in
+App/Browser/, Native/   the program a browser runs, and the download
+App/View.Tests/, Tests/ the interface's tests, and the page's
+Tools/ci/               the four pure layers built and tested, and the oracle
 ```
 
-The four pure layers are assemblies with `noEngineReferences: true`, so a stray
-`using UnityEngine;` fails to compile rather than silently coupling them to the engine,
-and `Tools/ci` builds and tests them without Unity. They point one way, SystemVerilog
-<- Sim <- Board <- ViewModel <- View, and the view changes the document and the engine
-only through their commands.
+The four pure layers use nothing of the interface's: `Tools/ci` builds them alone, so one that
+reached for it would not compile. They point one way, SystemVerilog <- Sim <- Board <-
+ViewModel <- View, and the view changes the document and the engine only through their
+commands.
 
-The interface is built in code: the drawings are uGUI on one canvas, and the shell round
-them is UI Toolkit. Sprites are generated at runtime, so there are no art files, and
+The view was written on Unity, and still says `using UnityEngine`. What it finds there is
+`App/Engine`: the few types it uses, written for BitSorter, with no code of Unity's.
+
+The interface is built in code: the drawings are drawn with WebGL, and the shell round them is
+the page's own elements. Sprites are generated at runtime, so there are no art files, and
 BitSorter has no sound and no audio files.
 
 ---
@@ -576,22 +522,16 @@ not their circuits; to go back to 4.0.0 with them, keep a copy of `progress.json
 
 MIT: see [LICENSE](LICENSE). That covers the code, the Exercises and the docs.
 
-The TextMesh Pro files Unity bundles under `Assets/TextMesh Pro/` keep their own
-terms: the Unity Companion License, the SIL Open Font License for Liberation Sans,
-and EmojiOne's for its sprites. The details are in `LICENSE`.
-
 BitSorter's font is **IBM Plex Sans**, © IBM Corp., from
 [github.com/IBM/plex](https://github.com/IBM/plex), under the
-[SIL Open Font License 1.1](Assets/Fonts/IBMPlexSans/LICENSE.txt), which travels
-with it in `Assets/Fonts/IBMPlexSans/`. Liberation Sans stays on as the fallback for
-any character Plex does not have. Code is set in **IBM Plex Mono**, from the same
-family and under the [same licence](Assets/Fonts/IBMPlexMono/LICENSE.txt), in
-`Assets/Fonts/IBMPlexMono/`. Both are named in the credits, as is Icarus
+[SIL Open Font License 1.1](App/page/fonts/OFL.txt), which travels with it in
+`App/page/fonts/`. Code is set in **IBM Plex Mono**, from the same family and under the same
+licence. Both are named in the credits, as is Icarus
 Verilog, the simulator BitSorter's engine is checked against.
 
-The browser build's code editor is **[CodeMirror](https://codemirror.net)** 6,
+The code editor is **[CodeMirror](https://codemirror.net)** 6,
 © Marijn Haverbeke and others, under the MIT licence: bundled into
-`Assets/Plugins/WebGL/codemirror.jspre` by `Tools/codemirror/build.ps1` from the
+`App/page/codemirror.js` by `Tools/codemirror/build.ps1` from the
 versions `Tools/codemirror/package-lock.json` pins, and never fetched while BitSorter
 runs. The file's head names every package in it, its version and its copyright, and
 gives the MIT licence in full.

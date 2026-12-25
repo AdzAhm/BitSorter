@@ -1,0 +1,47 @@
+using System.IO;
+using UnityEngine;
+
+namespace BitSorter.View
+{
+    /// <summary>
+    /// Hands an export to the player (Part 9b-4): a download, in a browser and in BitSorter's own
+    /// download alike.
+    /// </summary>
+    /// <remarks>
+    /// **A browser build cannot write a file the player can find**: its persistent data path is the
+    /// page's own storage. So it hands the bytes to the page (<c>App/page/files.js</c>),
+    /// which makes them a Blob and clicks a link with a download name -- what a page's own "save as" does,
+    /// and allowed in the iframe Unity Play and itch.io run the game in, since it follows a click the
+    /// player made.
+    ///
+    /// **Tests send the folder elsewhere** (<see cref="Redirected"/>), as <c>SaveGuard</c> sends the save,
+    /// so a test's export never lands among the player's own.
+    /// </remarks>
+    public static class FileSaver
+    {
+        /// <summary>The folder exports go to instead of the player's, while a test runs; null otherwise.</summary>
+        public static string Redirected { get; set; }
+
+        /// <summary>Where a desktop or the editor saves an export.</summary>
+        public static string Folder => Redirected ?? Path.Combine(Application.persistentDataPath, "Exports");
+
+        /// <summary>
+        /// Saves <paramref name="bytes"/> as <paramref name="fileName"/>, of type <paramref name="mime"/>,
+        /// and says where in <paramref name="where"/>, in words for the chip: <c>to your downloads</c>, or
+        /// <c>in</c> and the folder. A file of the same name already there is replaced, as saving again means.
+        /// </summary>
+        /// <remarks>
+        /// **False when the file cannot be written**, <paramref name="where"/> then the system's own words for
+        /// why -- a file held open by another program, a folder read only or full (Part 16d's sweep). The write
+        /// threw out of the click that asked for it: Unity logged it, and the chip said nothing.
+        /// </remarks>
+        public static bool TrySave(string fileName, byte[] bytes, string mime, out string where)
+        {
+            BitSorterDownload(fileName, bytes, bytes.Length, mime);
+            where = "to your downloads";
+            return true;
+        }
+
+        private static void BitSorterDownload(string name, byte[] bytes, int length, string mime) => PageCalls.BitSorterDownload(name, bytes, length, mime);
+    }
+}

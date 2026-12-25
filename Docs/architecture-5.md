@@ -6,6 +6,10 @@ Part 15, is built, and Part 16 is under way -- what of it is built has "As built
 own, and 5.0.0 is not yet released. Each section's "As built" notes say what the code does where it differs
 from the proposal above them. Read a section's proposal with its notes: a note that corrects it is the
 current word.
+**Since 5.1 BitSorter has left Unity** (2026-12-24, `.10x/adrs/001-*` to `004-*`, `App/README.md`), and this
+document is kept as it was written. `Assets/Scripts/` is `Source/` now, `Assets/Resources/Exercises/` is
+`Exercises/`, the view's tests are in `App/View.Tests`, and what is said of Unity's editor, its builds and its
+project files describes 5.1.0 and before (the `v5.1.0` tag).
 **Decided by:** Ahmad Zoabi, from the 5.0 brief (2026-10-11); this document turns those decisions into
 an architecture.
 **Scope:** what 5.0 is built from and why. It was written before the code on purpose, and it changes

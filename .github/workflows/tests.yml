@@ -1,22 +1,18 @@
-# Runs everything that does not need Unity, on every push and pull request.
+# Runs on every push and pull request.
 #
-# No Unity here. The four pure layers (Assets/Scripts/SystemVerilog, Sim, Board and ViewModel) have no engine
-# references, so Tools/ci builds them with the plain .NET SDK against netstandard2.1, the profile Unity compiles them
-# against. One solution runs:
+# test: the four pure layers (Source/SystemVerilog, Sim, Board and ViewModel) with the plain .NET SDK. One solution runs:
 #   - each layer's own tests;
 #   - Repo.Tests, the rules about the repository: no ID numbers, and the pure layers stay pure;
 #   - Oracle, designs run under Icarus Verilog, the second simulator the engine is checked against.
-# The rest of the suite -- the view layer and the Play Mode tests -- runs in the editor.
-#
-# The workflow was called "LogicCore tests" while it ran the 4.x game's tests (LogicCore, deleted in Part 16a). The job is
-# still `test`, which is what a check that is required would name.
+# app: the interface. It builds the download's program and runs the interface's tests on it, with its page in a browser with
+# no window, then builds the site, so that one that no longer builds is caught here.
 name: Tests
 
 on:
   push:
   pull_request:
 
-# Read-only. The job checks the code out and runs tests; it writes nothing back, so its token
+# Read-only. The jobs check the code out and run tests; they write nothing back, so their token
 # should not be able to either -- without this it gets whatever the repository's default is.
 permissions:
   contents: read
@@ -41,3 +37,26 @@ jobs:
         run: dotnet test Tools/ci/BitSorter.Ci.slnx --configuration Release
         env:
           BITSORTER_REQUIRE_ICARUS: "1"
+
+  app:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install the browser workload
+        run: dotnet workload install wasm-tools
+
+      - name: Build the download's program
+        run: node App/build.mjs --native
+
+      # The runner has Google Chrome, which the tests find by themselves.
+      - name: Test the interface
+        run: dotnet test App/View.Tests --configuration Release
+
+      - name: Build the site
+        run: node App/build.mjs --fast

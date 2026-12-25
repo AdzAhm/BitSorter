@@ -1,4 +1,4 @@
-// Bundles src/bitsorter-code.js and the CodeMirror packages it imports into one file, Assets/Plugins/WebGL/codemirror.jspre,
+// Bundles src/bitsorter-code.js and the CodeMirror packages it imports into one file, App/page/codemirror.js,
 // which Unity puts at the head of a browser build's code: the editor ships with the game and is never fetched at run time.
 // Its header names every package bundled, its version and its licence, as the MIT licence asks.
 
@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const out = join(here, "..", "..", "Assets", "Plugins", "WebGL", "codemirror.jspre");
+const out = join(here, "..", "..", "App", "page", "codemirror.js");
 const lock = JSON.parse(readFileSync(join(here, "package-lock.json"), "utf8"));
 
 const result = await build({

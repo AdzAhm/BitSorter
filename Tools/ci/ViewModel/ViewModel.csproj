@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    BitSorter 5.0's view-model, built without Unity: netstandard2.1 and C# 9, as Unity builds it.
+    BitSorter 5.0's view-model: netstandard2.1 and C# 9.
     It references the SystemVerilog, engine and document layers, and nothing references it but the view.
   -->
 
@@ -15,7 +15,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="../../../Assets/Scripts/ViewModel/**/*.cs" />
+    <Compile Include="../../../Source/ViewModel/**/*.cs" />
   </ItemGroup>
 
   <ItemGroup>

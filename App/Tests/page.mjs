@@ -173,6 +173,58 @@ const tests = {
     await picture(p, 'imported');
     check('a file is imported', await sees(p, /inv/i));
   },
+  // The code editor's own box: typed in, its keys the writer's and never the workbench's, and folded from its margin.
+  async 'writing code'(p) {
+    await press(p, 'WRITTEN ADDER');
+    await p.waitForTimeout(400);
+    await p.mouse.click(1357, 271, { delay: 40 }); // CODE, which is drawn, over the circuit
+    const code = () => p.evaluate(() => window.BitSorterCode.getText());
+    const line = p.locator('.cm-line');
+    check('the code is shown to type into', await line.first().waitFor({ timeout: 5000 }).then(() => true, () => false));
+    await line.first().click();
+    await p.keyboard.press('Control+End');
+    await p.keyboard.type('// g kept as typed');
+    check('what is typed is the code', /g kept as typed/.test(await code()), await code());
+    check('and no key of it the workbench\'s', !(await find(p, 'SAVE AS A PNG')) && !(await find(p, 'START: 1')));
+    await p.keyboard.press('Control+z');
+    check('Ctrl+Z takes the typing back', !/as typed/.test(await code()), await code());
+    await line.nth(1).click();
+    await p.keyboard.press('Home');
+    const was = (await code()).split('\n')[1];
+    await p.keyboard.press('Tab');
+    check('Tab indents by four spaces', (await code()).split('\n')[1] === '    ' + was, await code());
+    await p.keyboard.press('Shift+Tab');
+    await p.keyboard.press('Control+/');
+    check('Ctrl+/ comments the line', /^\s*\/\//.test((await code()).split('\n')[1]), await code());
+    await p.keyboard.press('Control+/');
+    await line.nth(5).click(); // ");", its header's last
+    await p.keyboard.press('End');
+    await p.keyboard.type('\nlogic typed = 1;');
+    await p.keyboard.press('Control+s');
+    await p.waitForTimeout(300);
+    await p.keyboard.press('Escape');
+    await press(p, '+ SIGNAL');
+    check('Ctrl+S applies it: the run has the signal typed', await sees(p, /typed/), JSON.stringify((await words(p)).slice(-12)));
+    await p.keyboard.press('Escape');
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(300);
+    await line.first().click();
+    const many = await line.count();
+    await p.keyboard.press('Control+Alt+BracketLeft');
+    await p.waitForTimeout(200);
+    check('its blocks fold', await line.count() < many, many);
+    await picture(p, 'folded');
+    await p.keyboard.press('Control+Alt+BracketRight');
+    await p.waitForTimeout(200);
+    check('and open again', await line.count() === many);
+    await p.keyboard.press('Control+End');
+    await p.keyboard.type('\nnonsense');
+    check('a fault is marked', await p.locator('.cm-lint-marker-error').first().waitFor({ timeout: 5000 }).then(() => true, () => false));
+    await picture(p, 'fault');
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(200);
+    check('Escape lets the code go', await p.evaluate(() => !document.activeElement.closest('.cm-editor')));
+  },
   async 'a processor'(p) {
     await press(p, 'PIPELINED RISC-V');
     check('it opens', await sees(p, /^PROGRAM: SUM/, 20000));

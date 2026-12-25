@@ -14,10 +14,10 @@ static class Smoke
 {
     static void Main(string[] args)
     {
-        string assets = args[0];
-        Font F(string p) => new Font(Path.GetFileNameWithoutExtension(p), File.ReadAllBytes(Path.Combine(assets, "Fonts", p)));
-        AppScene.Regular = F("IBMPlexSans/IBMPlexSans-Regular.ttf"); AppScene.Bold = F("IBMPlexSans/IBMPlexSans-Bold.ttf"); AppScene.Mono = F("IBMPlexMono/IBMPlexMono-Regular.ttf");
-        foreach (string f in Directory.GetFiles(Path.Combine(assets, "Resources/Exercises"), "*.json"))
+        string root = args.Length > 0 ? args[0] : ".";
+        Font F(string p) => new Font(Path.GetFileNameWithoutExtension(p), File.ReadAllBytes(Path.Combine(root, "App/page/fonts", p)));
+        AppScene.Regular = F("IBMPlexSans-Regular.ttf"); AppScene.Bold = F("IBMPlexSans-Bold.ttf"); AppScene.Mono = F("IBMPlexMono-Regular.ttf");
+        foreach (string f in Directory.GetFiles(Path.Combine(root, "Exercises"), "*.json"))
             Resources.Texts["Exercises/" + Path.GetFileNameWithoutExtension(f)] = File.ReadAllText(f);
         Application.persistentDataPath = Directory.CreateTempSubdirectory("bitsorter").FullName;
         var host = new Quiet(); Engine.Host = host;

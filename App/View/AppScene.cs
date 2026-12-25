@@ -9,8 +9,8 @@ using UnityEngine.UI;
 namespace BitSorter.View
 {
     /// <summary>
-    /// The scene as <c>HalfAdderDemoSceneBuilder</c> makes it for Unity, made here as the app starts and again whenever a new
-    /// style is chosen. What it adds has to stay what that builder adds.
+    /// The scene: every object BitSorter starts with, made here as it starts and again whenever a new style is chosen. The only
+    /// place that says what is in it.
     /// </summary>
     public static class AppScene
     {

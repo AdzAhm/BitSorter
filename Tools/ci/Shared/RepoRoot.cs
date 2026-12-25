@@ -5,7 +5,7 @@ namespace BitSorter.Ci
 {
     /// <summary>Finds the repository a CI test is running from.</summary>
     /// <remarks>
-    /// Walks up from the test's own folder to the first one holding both CLAUDE.md and Assets, so it
+    /// Walks up from the test's own folder to the first one holding both CLAUDE.md and Source, so it
     /// works from bin/Release under dotnet test, in CI's checkout, and from any working directory.
     /// Shared by the CI test projects as a linked file rather than a project, because it is ten lines
     /// and a project would be one more thing to build.
@@ -25,12 +25,12 @@ namespace BitSorter.Ci
             for (DirectoryInfo dir = new DirectoryInfo(start); dir != null; dir = dir.Parent)
             {
                 if (File.Exists(System.IO.Path.Combine(dir.FullName, "CLAUDE.md")) &&
-                    Directory.Exists(System.IO.Path.Combine(dir.FullName, "Assets")))
+                    Directory.Exists(System.IO.Path.Combine(dir.FullName, "Source")))
                     return dir.FullName;
             }
 
             throw new InvalidOperationException(
-                "No folder above " + start + " holds both CLAUDE.md and Assets, so this is not running " +
+                "No folder above " + start + " holds both CLAUDE.md and Source, so this is not running " +
                 "from inside the BitSorter repository.");
         }
     }

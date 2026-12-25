@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 
@@ -14,15 +13,14 @@ namespace BitSorter.Ci.Tests
     /// Board, then the view-model.
     /// </summary>
     /// <remarks>
-    /// Held three ways, because each catches what the others cannot. The asmdef is what Unity builds
-    /// from; the compiled assembly is what the CI projects actually produced; the source is where a
-    /// fully-qualified call to the engine or to reflection hides from both. Docs/architecture-5.md
-    /// gives the reasons for each rule: above all that these layers have to run unchanged under the
-    /// plain .NET SDK, IL2CPP and a single-threaded browser.
+    /// Held two ways, because each catches what the other cannot. The compiled assembly is what the projects
+    /// actually produced; the source is where a call to reflection, a thread or a file hides from it.
+    /// Docs/architecture-5.md gives the reasons for each rule: above all that these layers have to run
+    /// unchanged under .NET on a computer and as WebAssembly in a single-threaded browser.
     /// </remarks>
     public class PureLayerRulesTests
     {
-        /// <summary>Each pure layer's folder under Assets/Scripts, and the only assemblies it may use.</summary>
+        /// <summary>Each pure layer's folder under Source, and the only assemblies it may use.</summary>
         private static readonly Dictionary<string, string[]> Allowed = new Dictionary<string, string[]>
         {
             ["SystemVerilog"] = new string[0],
@@ -32,26 +30,6 @@ namespace BitSorter.Ci.Tests
         };
 
         private static readonly string[] NewLayers = { "SystemVerilog", "Sim", "Board", "ViewModel" };
-
-        private static IEnumerable<string> AllLayers => Allowed.Keys;
-
-        [TestCaseSource(nameof(AllLayers))]
-        public void ItsAsmdef_KeepsTheEngineOut_AndUsesOnlyTheLayersBelow(string layer)
-        {
-            string path = RepoRoot.Combine($"Assets/Scripts/{layer}/BitSorter.{layer}.asmdef");
-            using JsonDocument asmdef = JsonDocument.Parse(File.ReadAllText(path));
-            JsonElement json = asmdef.RootElement;
-
-            Assert.AreEqual("BitSorter." + layer, json.GetProperty("name").GetString());
-            Assert.IsTrue(json.GetProperty("noEngineReferences").GetBoolean(),
-                "noEngineReferences must be true: the layer has to build without Unity");
-            Assert.IsFalse(json.GetProperty("overrideReferences").GetBoolean(),
-                "overrideReferences would let precompiled DLLs in by the back door");
-
-            string[] references = json.GetProperty("references").EnumerateArray().Select(e => e.GetString()).ToArray();
-            Assert.That(references, Is.EquivalentTo(Allowed[layer]),
-                $"BitSorter.{layer} may use exactly the layers below it");
-        }
 
         [Test]
         public void TheCompiledLayers_ReferenceNothingAboveThemselves()
@@ -85,8 +63,7 @@ namespace BitSorter.Ci.Tests
         private static readonly (string Token, string Why)[] Forbidden =
         {
             ("UnityEngine", "the engine belongs to the view"),
-            ("UnityEditor", "the editor belongs to the view"),
-            ("System.Reflection", "IL2CPP strips what reflection would look for"),
+            ("System.Reflection", "a build strips what reflection would look for"),
             ("System.Threading.Thread", "a browser build has one thread"),
             ("new Thread(", "a browser build has one thread"),
             ("ThreadPool", "a browser build has one thread"),
@@ -104,7 +81,7 @@ namespace BitSorter.Ci.Tests
         [TestCaseSource(nameof(NewLayers))]
         public void ItsSource_ReachesForNoEngineReflectionThreadsOrFiles(string layer)
         {
-            string folder = RepoRoot.Combine($"Assets/Scripts/{layer}");
+            string folder = RepoRoot.Combine($"Source/{layer}");
             var offences = new List<string>();
 
             foreach (string file in Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
@@ -134,14 +111,13 @@ namespace BitSorter.Ci.Tests
 
         /// <summary>
         /// A file under <c>View/Workbench</c> that never mentions Unity belongs in the view-model, where
-        /// <c>dotnet test</c> can reach it -- the view-model left Unity in Part 9 so that the
-        /// workbench's logic would be tested in seconds, and a Unity-free file left behind in the view is
-        /// logic that went back to needing the editor.
+        /// <c>dotnet test</c> can reach it -- the workbench's logic is tested in seconds there, and a file left behind in the view is logic
+        /// that needs the whole interface, page and all, to be tested.
         /// </summary>
         [Test]
         public void AWorkbenchFileWithNoUnityInIt_BelongsInTheViewModel()
         {
-            string folder = RepoRoot.Combine("Assets/Scripts/View/Workbench");
+            string folder = RepoRoot.Combine("Source/View/Workbench");
             var misplaced = new List<string>();
 
             foreach (string file in Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
@@ -152,7 +128,7 @@ namespace BitSorter.Ci.Tests
             }
 
             Assert.IsEmpty(misplaced,
-                "these use no Unity, so they belong in Assets/Scripts/ViewModel: " + string.Join(", ", misplaced) +
+                "these use no Unity, so they belong in Source/ViewModel: " + string.Join(", ", misplaced) +
                 ". If one must stay, add it to UnityFreeButTheViews with the reason.");
 
             foreach (string kept in UnityFreeButTheViews.Keys)
