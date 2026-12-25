@@ -453,7 +453,7 @@ namespace BitSorter.PlayMode.Tests
         }
 
         /// <summary>
-        /// SAMPLE, and S, step through the reference, the full adder and the counter and round again:
+        /// The header's name of what is open lists the samples, and S steps through them and round again:
         /// each its own run, played from the start, with the slider its length and the waveform its
         /// whole run, and nothing left on the stage from the circuit before.
         /// </summary>
@@ -468,7 +468,10 @@ namespace BitSorter.PlayMode.Tests
             WorkbenchModel reference = workbench.Model;
 
             yield return Click(WorkbenchPanel.SampleButton);
-            Assert.AreEqual(2, workbench.Sample, "SAMPLE should step to the full adder");
+            Assert.AreEqual(1, workbench.Sample, "a click on the name of what is open leaves it open");
+            Assert.IsTrue(workbench.SampleMenu.IsOpen, "and lists the samples");
+            yield return Click(SampleMenu.ItemName(2));
+            Assert.AreEqual(2, workbench.Sample, "the full adder, chosen from the list");
             Assert.AreNotSame(reference, workbench.Model, "a new sample is a run of its own");
             Assert.AreEqual(WorkbenchSamples.FullAdderEnd, workbench.Model.End, "the full adder's run");
             ShellSlider slider = ShellPanel.Find<ShellSlider>(WorkbenchPanel.TimeSlider);

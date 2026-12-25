@@ -344,18 +344,19 @@ assembler here.
   (`ShellRulesTests`, which also refuses a colour literal under View/Shell and a
   value made by reflection anywhere the game runs). **A window under 900 units tall is a laptop's**
   (`ShellLayout.IsShort`, `WorkbenchPanel.Short.cs`; Ahmad's list, 2026-12-24: small words, a small circuit): the timeline
-  goes beside STEP, the run's chip into the header in the description's place, the dock's tabs closer, the dock's share 0.42,
-  and a fit keeps clear of TIDY and CODE. Only App makes one so far, by holding words to a size that reads
+  goes beside STEP, the run's chip into the header in the description's place, the dock's tabs closer and the dock's share 0.42.
+  **A window nearer square, 1440 by 900, is tall and narrow**, and its dock's tools are laid out for their room too
+  (`LayDockTabs`, by the dock's width: the tabs closer, then the waves' buttons, then no keys beside them; EXPORT ran off the
+  edge). A fit keeps clear of TIDY and CODE in every window. Only App makes one so far, by holding words to a size that reads
   (`Screen.UnitScale`): Unity's canvas makes a 16 by 9 window 1080 units tall at any size. **PARTS, the side panel and the
   dock each fold away** (Part 16d; Ahmad, 2026-11-08, "a larger view of the map"):
   an arrow on the edge facing the circuit folds its panel to a strip at the window's
-  edge holding the arrow, H folds all three while any is open and opens them once
-  all are, and the folds are kept between launches (`ShellFolds`, `FoldsKey`); a
+  edge holding the arrow, H folds the two at the sides, then the dock, then opens them all (2026-12-25; it folded all three at once, the waves among them), and the folds are kept between launches (`ShellFolds`, `FoldsKey`); a
   folded panel's drawings -- the waves, the legend, the listing, the minimap -- are
   switched off with it, the circuit's window takes the room, and the guided tutorial,
   a failed CHECK and a comparison with ModelSim open what they need. Its panels are docked
-  (`ShellLayout`, a view-model rule): the toolbar, the inspector's bar, PARTS
-  and DESIGN, the circuit's window, the side panel's quick fields and minimap,
+  (`ShellLayout`, a view-model rule): the toolbar, PARTS
+  and DESIGN, the circuit's window, the side panel's inspector and minimap,
   the splitter, the dock with WAVES, INPUTS (Part 15g, `InputTable`: what the
   testbench gives the inputs as a vector table to type in -- a column per input,
   a bus one column in its own radix, BIN, HEX or DEC; a row per moment something
@@ -566,10 +567,12 @@ assembler here.
   everything under the header, and while it is up the workbench reads no keys and
   no pointer of its own -- but ? and S, the sample chip's key, which shows the next
   sample and leaves the page (Part 15g: it did nothing there); so is EXERCISES' page (`WorkbenchPanel.Exercises.cs`), and
-  either up is `PageShowing`. **The start page gives the three RISC-V processors a section
+  either up is `PageShowing`. **In a window too narrow for its four columns it has two, and on a phone
+  held upright one, with large words, each scrolled** (`HomeLook`, 2026-12-25), and says the workbench needs a wider screen. **The start page gives the three RISC-V processors a section
   of their own** (Part 15h-6c, Ahmad, 2026-11-02): RISC-V PROCESSORS under EXERCISES, a card each
   with its name, a line on what it shows, and SUM, FIBONACCI and ISA, each opening it on that
-  program, and YOURS; they are not rows of SAMPLES, though the S chip still steps through them. Each opens
+  program, and YOURS; they are not rows of SAMPLES, though the S key still steps through them -- a click on the chip itself, which
+  names what is open, lists the samples (`SampleMenu`): it stepped too, and a click on your own circuit's name lost it from sight. Each opens
   its waves on the rows that show it working after clk and rst, the only ports of its top
   (`WorkbenchSamples.StartingRows`, 5.1). **A
   testbench with a parameter of an enum type has a PROGRAM chip** (Part 15h-6c) at the controls'
@@ -773,13 +776,15 @@ assembler here.
   (`WireObstacles`) -- every route as it was, held to the character on fifty
   drawings. In a browser, a drawing slow to draw again says once a run that the
   desktop version is faster (`DesktopHint`). **A double-click on a part or a wire, or Enter
-  with one selected, puts the keyboard in its inspector** (Part 10c), docked since
-  11b-2: the bar under the toolbar holds every field and the side panel the quick
-  ones with the part's line under them (a gate's rise is Tpdlh, its fall Tpdhl),
-  both following the selection, and a focused field takes Escape as RUN TO
+  with one selected, puts the keyboard in its inspector** (Part 10c): the side panel,
+  every field two to a row and the part's line under them (a gate's rise is Tpdlh, its fall Tpdhl), following the selection.
+  **With the side panel folded, as a laptop's window opens, it is a card over the circuit** (2026-12-25; Ahmad asked for more
+  room for the circuit), up only while one thing is selected and nothing is dragged, on the side of the window away from
+  what was clicked, so the circuit's window and the drawing never move with the selection. A bar under the toolbar held the
+  fields until then, 64 units of every window that mostly said NOTHING SELECTED. A focused field takes Escape as RUN TO
   does; a double-click is two plain clicks, never a click that placed a
   part and then a press to drag it. **A double-click on a block steps inside it**
-  (Part 12a), as STEP INSIDE in its quick panel and a double-click on an instance
+  (Part 12a), as STEP INSIDE in its inspector and a double-click on an instance
   in DESIGN do: the canvas draws and edits the block's module with that
   instance's values, while the run and the waves' rows stay the whole design's,
   and an edit inside is the module's, so every instance of it changes. A crumb of
@@ -897,7 +902,12 @@ assembler here.
   browser's game read their click's press after the field had opened on it, as a
   press off the field, and let it go. **A shell field is not the
   event system's selection**, so `UiText.Typing` asks the shell as well
-  (`ShellPanel.Typing`). **No key moves the focus round the shell** (Part 14g): a
+  (`ShellPanel.Typing`). **Tab goes from one shell control to the next, and Enter or
+  Space presses it** (2026-12-25; `App/page/keys.js`): the page's own to do, since what stands where and what covers it is the
+  page's to say, and the view is told a mouse's press in the control's middle. Every shell `Button` is a `role=button` named by its
+  words, or by its element's name where it has none; a field lets go on its Tab (`ShellTheme.Field`); under a popup Tab goes round
+  the popup. The uGUI buttons over the circuit (TIDY, GATES, CODE, the padlock) and the code's box are not reached. **The view
+  itself moves no focus** (Part 14g): a
   click on it makes it the event system's selection, and an arrow after that was UI
   Toolkit's navigation, putting the keyboard in a field where every workbench key
   was the field's -- Left stepped no time back, Alt+Up stepped out of nothing. Its

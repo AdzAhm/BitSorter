@@ -146,7 +146,7 @@ namespace BitSorter.ViewModel
             new KeyBinding("Minus", WorkbenchCommand.ZoomOut, "-", "zoom the circuit out"),
             new KeyBinding("NumpadMinus", WorkbenchCommand.ZoomOut, "-", "zoom the circuit out"),
             new KeyBinding("F", WorkbenchCommand.Fit, "F", "show the whole circuit"),
-            new KeyBinding("H", WorkbenchCommand.TogglePanels, "H", "hide or show the side panels and the dock"),
+            new KeyBinding("H", WorkbenchCommand.TogglePanels, "H", "hide the side panels, then the dock, then show all"),
             new KeyBinding("UpArrow", WorkbenchCommand.PageUp, "UP", "scroll the waves up"),
             new KeyBinding("PageUp", WorkbenchCommand.PageUp, "PG UP", "scroll the waves up"),
             new KeyBinding("DownArrow", WorkbenchCommand.PageDown, "DOWN", "scroll the waves down"),

@@ -30,7 +30,7 @@ if (native < 0) {
   for (const name of readdirSync(built)) if (!/\.(br|gz|map|pdb)$/.test(name)) cpSync(join(built, name), join(dist, 'framework', name));   // a host may refuse a folder named with _
 }
 cpSync(join(app, 'page', native < 0 ? 'wasm.js' : 'native.js'), join(dist, 'core.js'));
-for (const name of ['index.html', 'main.js', 'draw.js', 'shell.js', 'files.js', 'unity.js', 'codemirror.js', 'style.css', 'favicon.ico', 'fonts']) cpSync(join(app, 'page', name), join(dist, name), { recursive: true });
+for (const name of ['index.html', 'main.js', 'draw.js', 'shell.js', 'keys.js', 'files.js', 'unity.js', 'codemirror.js', 'style.css', 'favicon.ico', 'fonts']) cpSync(join(app, 'page', name), join(dist, name), { recursive: true });
 if (native < 0) cpSync(join(app, 'page/preview.png'), join(dist, 'preview.png'));   // what a link to the site shows
 
 if (native >= 0) {

@@ -3,53 +3,50 @@ using System.Globalization;
 using BitSorter.ViewModel;
 using UnityEngine;
 using UnityEngine.UIElements;
+using BoardPoint = BitSorter.Board.Point;
 using Project = BitSorter.Board.Project;
 using ShellButton = UnityEngine.UIElements.Button;
 
 namespace BitSorter.View
 {
     /// <summary>
-    /// The inspector, docked (Part 11b-2): what is selected on the circuit, shown in two places that are always there --
-    /// **the bar under the toolbar holds all of it**, the title, what it is and every field, with APPLY and REVERT; **the
-    /// side panel holds the quick fields**, the ones of its kind worth having at hand (<see cref="Inspection.Quick"/>).
-    /// Neither comes and goes, so the circuit's window never changes size with the selection (Ahmad's choice, 2026-10-25).
+    /// The inspector: what is selected on the circuit, in one place -- **the side panel**, its title, every field two to a
+    /// row, APPLY and REVERT, and what it is in words. **With the side panel folded it is a card over the circuit**, up only
+    /// while one thing is selected, at the side of the window away from it: the circuit's window never changes size with the
+    /// selection, so nothing under the pointer moves (Ahmad, 2026-12-25: more room for the circuit). Until then a bar across
+    /// the window held the same fields and the side panel some of them again, and both said "nothing selected" most of the time.
     /// </summary>
     /// <remarks>
     /// - **It follows the selection**: one part or one wire selected is inspected; nothing, or more than one, is said in
-    ///   the bar's title. A double-click on a part or a wire, or Enter with one selected, puts the keyboard in the bar's
-    ///   first field -- where the popover of Part 10c opened.
-    /// - **The bar is a form**: what is typed in its fields waits for Enter in any of them, or APPLY, and is made as one
+    ///   the panel's title. A double-click on a part or a wire, or Enter with one selected, puts the keyboard in its first
+    ///   field.
+    /// - **It is a form**: what is typed in its fields waits for Enter in any of them, or APPLY, and is made as one
     ///   step, so fields that only make sense together -- a register made wider and given a wider reset value -- are
-    ///   made together. REVERT puts the fields back. **A quick field is made on its own**, on Enter or on being let go,
-    ///   as RUN TO is.
-    /// - **The document is still the judge** (<see cref="Inspector.Apply"/>): a refusal is written in the bar, in the
-    ///   document's words, in the text's colour, until the next thing is made. Both read the document again after every
-    ///   edit, so a change made in one shows in the other.
+    ///   made together. REVERT puts the fields back.
+    /// - **The document is still the judge** (<see cref="Inspector.Apply"/>): a refusal is written under the title, in the
+    ///   document's words, in the text's colour, until the next thing is made, and what was typed is kept.
+    /// - **It scrolls** where it is taller than its room: a register's fields and words in a laptop's window.
     /// </remarks>
     public sealed partial class WorkbenchPanel
     {
         /// <summary>The inspector's pieces' names, which the tests look for.</summary>
-        public const string InspectorBarName = "Workbench inspector", InspectorApplyName = "Workbench inspector apply",
-            InspectorRevertName = "Workbench inspector revert", QuickName = "Workbench quick", QuickSaysName = "Workbench quick says";
+        public const string InspectorApplyName = "Workbench inspector apply",
+            InspectorRevertName = "Workbench inspector revert";
 
-        /// <summary>The bar's field of this key (<see cref="InspectorField.Key"/>).</summary>
+        /// <summary>The inspector's field of this key (<see cref="InspectorField.Key"/>).</summary>
         public static string InspectorFieldName(string key) => "Workbench inspector " + key;
 
-        /// <summary>The side panel's quick field of this key.</summary>
-        public static string QuickFieldName(string key) => "Workbench quick " + key;
+        /// <summary>A field's height, its label's over it, the gap round both, and the buttons' height.</summary>
+        private const float FieldHeight = 30f, FieldLabelHeight = 18f, FieldGap = 8f, InspectorButtonHeight = 32f, SaysLine = 19f;
 
-        /// <summary>The bar's title and its line, and the fields: how wide, how far apart, and the room the buttons take.</summary>
-        private const float BarPad = 14f, BarFieldWidth = 140f, BarWideFieldWidth = 200f, BarFieldGap = 12f, BarButtonWidth = 100f,
-            BarButtonHeight = 36f, BarLeast = 300f;
+        /// <summary>How far under the circuit window's top strip and in from its sides the card stands.</summary>
+        private const float CardInset = 10f, CardTop = 46f;
 
-        /// <summary>How tall a quick field is, and the room its label takes over it.</summary>
-        private const float QuickFieldHeight = 32f, QuickLabelHeight = 20f, QuickGap = 8f;
-
-        private VisualElement _inspectorBar, _barFields, _quick;
-        private Label _barTitle, _barSays, _quickTitle;
+        private ScrollView _inspectorScroll;
+        private VisualElement _inspectorBody;
+        private Label _barTitle, _barSays;
         private ShellButton _applyButton, _revertButton;
         private readonly List<(InspectorField Field, TextField Input)> _barInputs = new List<(InspectorField, TextField)>();
-        private readonly List<(InspectorField Field, TextField Input)> _quickInputs = new List<(InspectorField, TextField)>();
 
         /// <summary>What is inspected now, and what it was read from: the document, the one thing selected, and how many are.</summary>
         private Inspection _inspection;
@@ -58,16 +55,23 @@ namespace BitSorter.View
         private int _inspectedParts = -1, _inspectedWires = -1;
         private string _refusal;
 
+        /// <summary>How tall what the inspector shows is, and the card: whether it is up, and which side of the window it is on.</summary>
+        private float _inspectorTall;
+        private bool _cardUp, _cardLeft;
+
+        /// <summary>How much of the window's foot a hint's strip took when the card was placed.</summary>
+        private float _cardFoot;
+
         /// <summary>What the inspector shows; null with nothing, or more than one thing, selected.</summary>
         public Inspection Inspection => _inspection;
 
-        /// <summary>What the last edit from the inspector was refused with, as the bar shows it; null when nothing was.</summary>
+        /// <summary>What the last edit from the inspector was refused with, as the inspector shows it; null when nothing was.</summary>
         public string InspectorRefusal => _refusal;
 
-        /// <summary>What the bar's title says now: the part or the wire, or what is selected when it is not one thing.</summary>
+        /// <summary>What the inspector's title says now: the part or the wire, or what is selected when it is not one thing.</summary>
         public string InspectorTitle => _barTitle?.text;
 
-        /// <summary>What each of the bar's fields holds now, by key.</summary>
+        /// <summary>What each of the inspector's fields holds now, by key.</summary>
         public Dictionary<string, string> InspectorTyped()
         {
             var typed = new Dictionary<string, string>();
@@ -76,7 +80,7 @@ namespace BitSorter.View
             return typed;
         }
 
-        /// <summary>Puts <paramref name="text"/> in the bar's field of <paramref name="key"/>, as typing would; false for no such field.</summary>
+        /// <summary>Puts <paramref name="text"/> in the field of <paramref name="key"/>, as typing would; false for no such field.</summary>
         public bool InspectorType(string key, string text)
         {
             foreach ((InspectorField field, TextField input) in _barInputs)
@@ -96,36 +100,15 @@ namespace BitSorter.View
 
         private void BuildInspector(SchematicPalette palette)
         {
-            _inspectorBar = Panel(InspectorBarName, palette);
-
-            _barTitle = ShellTheme.Label("title", "", UiType.Label, palette.Text, TextAnchor.MiddleLeft, bold: true);
-            ShellTheme.Ellipsis(_barTitle);
-            _inspectorBar.Add(_barTitle);
-            _barSays = ShellTheme.Label("says", "", UiType.Caption, palette.TextDim);
-            ShellTheme.Ellipsis(_barSays);
-            _inspectorBar.Add(_barSays);
-
-            _barFields = new VisualElement { name = "fields", pickingMode = PickingMode.Ignore };
-            _barFields.style.position = Position.Absolute;
-            _inspectorBar.Add(_barFields);
-
-            _applyButton = ShellTheme.Button(InspectorApplyName, "APPLY", palette, InspectorApply);
-            _revertButton = ShellTheme.Button(InspectorRevertName, "REVERT", palette, InspectorRevert);
-            _inspectorBar.Add(_applyButton);
-            _inspectorBar.Add(_revertButton);
-
-            // The quick fields, at the top of the side panel; the minimap keeps its foot.
-            Label heading = ShellTheme.Label("heading", "QUICK", UiType.Caption, palette.Text, TextAnchor.MiddleLeft, bold: true);
-            ShellTheme.Place(heading, PanelPad, 6f, -1f, PartHeadingHeight);
-            _sidePanel.Add(heading);
-            _quickTitle = ShellTheme.Label("title", "", UiType.Caption, palette.TextDim);
-            ShellTheme.Place(_quickTitle, PanelPad, 6f + PartHeadingHeight, ShellLayout.SideWidth - 2f * PanelPad, 22f);
-            ShellTheme.Ellipsis(_quickTitle);
-            _sidePanel.Add(_quickTitle);
-            _quick = new VisualElement { name = QuickName, pickingMode = PickingMode.Ignore };
-            ShellTheme.Place(_quick, 0f, 6f + PartHeadingHeight + 28f, ShellLayout.SideWidth, -1f);
-            _sidePanel.Add(_quick);
-
+            _inspectorScroll = new ScrollView(ScrollViewMode.Vertical) { name = "inspector scroll" };
+            _inspectorScroll.style.position = Position.Absolute;
+            _inspectorScroll.style.left = _inspectorScroll.style.right = _inspectorScroll.style.top = 0f;
+            _inspectorScroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            _inspectorScroll.contentViewport.style.overflow = Overflow.Hidden;
+            _sidePanel.Add(_inspectorScroll);
+            _inspectorBody = new VisualElement { name = "inspector", pickingMode = PickingMode.Ignore };
+            _inspectorBody.style.flexShrink = 0f;
+            _inspectorScroll.Add(_inspectorBody);
             ShowInspection(null, 0, 0);
         }
 
@@ -134,12 +117,12 @@ namespace BitSorter.View
         // -----------------------------------------------------------------
 
         /// <summary>
-        /// The bar and the quick fields read again, if the document or the selection has changed since they were last read:
+        /// The inspector read again, if the document or the selection has changed since they were last read:
         /// the one thing selected, or what is selected when it is not one thing.
         /// </summary>
         private void RefreshInspector()
         {
-            if (_editor == null || _session == null || _inspectorBar == null)
+            if (_editor == null || _session == null || _inspectorBody == null)
                 return;
 
             CanvasTarget single = _editor.Single;
@@ -161,88 +144,63 @@ namespace BitSorter.View
                 parts, wires);
         }
 
-        /// <summary>The bar and the quick fields made for <paramref name="inspection"/>; with none, what is selected says so.</summary>
+        /// <summary>The inspector made for <paramref name="inspection"/>; with none, what is selected says so.</summary>
         private void ShowInspection(Inspection inspection, int parts, int wires)
         {
             SchematicPalette palette = SchematicPalette.Current;
             _inspection = inspection;
-            _barFields.Clear();
+            _inspectorBody.Clear();
             _barInputs.Clear();
-            _quick.Clear();
-            _quickInputs.Clear();
+            _applyButton = _revertButton = null;
 
-            bool one = inspection != null;
-            _applyButton.style.display = _revertButton.style.display = one ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!one)
+            bool one = inspection != null, none = !one && parts + wires == 0;
+            _barTitle = ShellTheme.Label("title", one ? inspection.Title : none ? "NOTHING SELECTED" : SelectedText(parts, wires), UiType.Label,
+                none ? palette.TextDim : palette.Text, TextAnchor.MiddleLeft, bold: true);
+            ShellTheme.Ellipsis(_barTitle);
+            _inspectorBody.Add(_barTitle);
+            // On the drawing of code a part or a wire is the code's, with nothing here to change (Part 15h-4): it says so,
+            // where it said to click one thing alone with one thing selected (the GATES browser check).
+            _barSays = ShellTheme.Label("says", one ? inspection.Says
+                : none ? InsideText() ?? "Click a part or a wire to change it here."
+                : _session.Locked ? WorkbenchSession.LockedRefusal
+                : _session.ShowsGatesOfCode ? WorkbenchSession.GatesRefusal
+                : "One thing at a time is inspected: click one alone to see it here.", UiType.Caption, palette.TextDim);
+            _barSays.style.whiteSpace = WhiteSpace.Normal;
+            _inspectorBody.Add(_barSays);
+
+            if (one)
             {
-                bool none = parts + wires == 0;
-                SetText(_barTitle, none ? "NOTHING SELECTED" : SelectedText(parts, wires));
-                // On the drawing of code a part or a wire is the code's, with nothing here to change (Part 15h-4): it says so,
-                // where it said to click one thing alone with one thing selected (the GATES browser check).
-                SetText(_barSays, none
-                    ? InsideText() ?? "Click a part or a wire to see it here and change it; a double-click on one, or Enter, starts typing."
-                    : _session.Locked ? WorkbenchSession.LockedRefusal
-                    : _session.ShowsGatesOfCode ? WorkbenchSession.GatesRefusal
-                    : "One thing at a time is inspected: click one alone to see it here.");
-                _barSays.style.color = palette.TextDim;
-                SetText(_quickTitle, none ? "Select a part or a wire." : SelectedText(parts, wires).ToLowerInvariant());
-                LayoutInspectorBar();
-                return;
+                foreach (InspectorField field in inspection.Fields)
+                {
+                    TextField input = ShellTheme.Field(InspectorFieldName(field.Key), field.Hint, palette, _ => InspectorApply(),
+                        submitOnLeave: false, type: UiType.Caption);
+                    input.SetValueWithoutNotify(field.Text);
+                    _inspectorBody.Add(ShellTheme.Label("label " + field.Key, field.Label, UiType.Micro, palette.TextDim));
+                    _inspectorBody.Add(input);
+                    _barInputs.Add((field, input));
+                }
+
+                _applyButton = ShellTheme.Button(InspectorApplyName, "APPLY", palette, InspectorApply, UiType.Caption);
+                _revertButton = ShellTheme.Button(InspectorRevertName, "REVERT", palette, InspectorRevert, UiType.Caption);
+                _inspectorBody.Add(_applyButton);
+                _inspectorBody.Add(_revertButton);
+
+                // A block's steps inside it, as a double-click on it does (Part 12a).
+                _stepInside = null;
+                if (IsBlock(inspection.Part))
+                {
+                    int part = inspection.Part;
+                    _stepInside = ShellTheme.Button(StepInsideName, "STEP INSIDE", palette, () => StepInto(part), UiType.Caption);
+                    _inspectorBody.Add(_stepInside);
+                }
             }
 
-            SetText(_barTitle, inspection.Title);
-            ShowSays();
-            SetText(_quickTitle, inspection.Title);
-
-            foreach (InspectorField field in inspection.Fields)
-            {
-                InspectorField shown = field;
-                TextField input = ShellTheme.Field(InspectorFieldName(field.Key), field.Hint, palette, _ => InspectorApply(),
-                    submitOnLeave: false, type: UiType.Caption);
-                input.SetValueWithoutNotify(field.Text);
-                Label label = ShellTheme.Label("label " + field.Key, field.Label, UiType.Micro, palette.TextDim);
-                _barFields.Add(label);
-                _barFields.Add(input);
-                _barInputs.Add((shown, input));
-            }
-
-            float y = 0f, inside = ShellLayout.SideWidth - 2f * PanelPad;
-            foreach (InspectorField field in inspection.Quick)
-            {
-                string key = field.Key;
-                Label label = ShellTheme.Label("label " + key, field.Label, UiType.Micro, palette.TextDim);
-                ShellTheme.Place(label, PanelPad, y, inside, QuickLabelHeight);
-                _quick.Add(label);
-                TextField input = ShellTheme.Field(QuickFieldName(key), field.Hint, palette, text => ApplyQuick(key, text), type: UiType.Caption);
-                input.SetValueWithoutNotify(field.Text);
-                ShellTheme.Place(input, PanelPad, y + QuickLabelHeight, inside, QuickFieldHeight);
-                _quick.Add(input);
-                _quickInputs.Add((field, input));
-                y += QuickLabelHeight + QuickFieldHeight + QuickGap;
-            }
-
-            // A block's quick panel steps inside it, as a double-click on it does (Part 12a).
-            if (IsBlock(inspection.Part))
-            {
-                int part = inspection.Part;
-                ShellButton step = ShellTheme.Button(StepInsideName, "STEP INSIDE", palette, () => StepInto(part), UiType.Caption);
-                ShellTheme.Place(step, PanelPad, y, inside, QuickFieldHeight);
-                _quick.Add(step);
-                y += QuickFieldHeight + QuickGap;
-            }
-
-            // What the fields mean, under them: the part's own line, as the bar reads it -- a gate's rise is Tpdlh, a change
-            // to 1, and its fall Tpdhl, a change to 0 (asked for 2026-10-26).
-            if (!string.IsNullOrEmpty(inspection.Says))
-            {
-                Label says = ShellTheme.Label(QuickSaysName, inspection.Says, UiType.Micro, palette.TextDim);
-                says.style.whiteSpace = WhiteSpace.Normal;
-                ShellTheme.Place(says, PanelPad, y, inside, -1f);
-                _quick.Add(says);
-            }
-
-            LayoutInspectorBar();
+            LayInspector();
+            PickCardSide();
+            PlaceInspector();
         }
+
+        private ShellButton _stepInside;
 
         private static string SelectedText(int parts, int wires)
         {
@@ -254,57 +212,167 @@ namespace BitSorter.View
             return Count(parts, "PART", "PARTS") + " AND " + Count(wires, "WIRE", "WIRES") + " SELECTED";
         }
 
-        /// <summary>The bar's line: what is inspected is, or the last refusal, in the text's colour, until the next thing is made.</summary>
+        /// <summary>The refusal under the title, in the text's colour, until the next thing is made; else what is inspected is, at the foot.</summary>
         private void ShowSays()
         {
             SchematicPalette palette = SchematicPalette.Current;
             SetText(_barSays, _refusal ?? _inspection?.Says ?? "");
             _barSays.style.color = _refusal != null ? palette.Text : palette.TextDim;
+            LayInspector();
+            PlaceInspector();
         }
 
         /// <summary>
-        /// The bar laid out across its width: APPLY and REVERT at its right, the fields in a row before them, and the title
-        /// and its line in what is left -- at least <see cref="BarLeast"/>, past which the fields give way at the right.
+        /// Everything in the inspector, down a column as wide as the side panel: the title, the fields two to a row -- a name
+        /// and a comment a row each -- the buttons, and the words. A refusal stands right under the title, where it is seen
+        /// however little of the panel is.
         /// </summary>
-        private void LayoutInspectorBar()
+        private void LayInspector()
         {
-            if (_inspectorBar == null)
-                return;
+            float inside = ShellLayout.SideWidth - 2f * PanelPad, half = (inside - FieldGap) * 0.5f, y = 8f;
+            ShellTheme.Place(_barTitle, PanelPad, y, inside, 24f);
+            y += 24f + 4f;
 
-            float width = _regions.Inspector.width, height = ShellLayout.InspectorHeight;
-            float buttons = _applyButton.style.display == DisplayStyle.None ? 0f : 2f * BarButtonWidth + BarFieldGap + BarPad;
-            ShellTheme.PlaceRight(_revertButton, BarPad, (height - BarButtonHeight) * 0.5f, BarButtonWidth, BarButtonHeight);
-            ShellTheme.PlaceRight(_applyButton, BarPad + BarButtonWidth + BarFieldGap, (height - BarButtonHeight) * 0.5f, BarButtonWidth,
-                BarButtonHeight);
-
-            float fields = 0f;
-            foreach ((InspectorField field, TextField _) in _barInputs)
-                fields += FieldWidth(field) + BarFieldGap;
-
-            float titleWidth = Mathf.Max(BarLeast, width - buttons - fields - 2f * BarPad);
-            ShellTheme.Place(_barTitle, BarPad, 6f, titleWidth, 26f);
-            ShellTheme.Place(_barSays, BarPad, 32f, titleWidth, 24f);
-
-            float x = 0f;
-            ShellTheme.Place(_barFields, BarPad + titleWidth + BarFieldGap, 0f, Mathf.Max(0f, width - buttons - titleWidth - 2f * BarPad), height);
-            for (int i = 0; i < _barInputs.Count; i++)
+            float says = UiTheme.Lines(_barSays.text, inside - 4f, UiType.Caption).Count * SaysLine;
+            bool saysFirst = _refusal != null || _inspection == null;
+            if (saysFirst)
             {
-                float w = FieldWidth(_barInputs[i].Field);
-                ShellTheme.Place(_barFields[2 * i], x, 6f, w, 18f);
-                ShellTheme.Place(_barInputs[i].Input, x, 24f, w, 32f);
-                x += w + BarFieldGap;
+                ShellTheme.Place(_barSays, PanelPad, y, inside, says);
+                y += says + FieldGap;
             }
 
-            _barFields.style.overflow = Overflow.Hidden;
+            bool right = false;
+            for (int i = 0; i < _barInputs.Count; i++)
+            {
+                (InspectorField field, TextField input) = _barInputs[i];
+                bool whole = field.Key == "name" || field.Key == "comment";
+                if (right && whole)
+                {
+                    y += FieldLabelHeight + FieldHeight + FieldGap;
+                    right = false;
+                }
+                float x = PanelPad + (right ? half + FieldGap : 0f), wide = whole ? inside : half;
+                ShellTheme.Place(_inspectorBody.Q<Label>("label " + field.Key), x, y, wide, FieldLabelHeight);
+                ShellTheme.Place(input, x, y + FieldLabelHeight, wide, FieldHeight);
+                right = !whole && !right;
+                if (!right)
+                    y += FieldLabelHeight + FieldHeight + FieldGap;
+            }
+            if (right)
+                y += FieldLabelHeight + FieldHeight + FieldGap;
+
+            if (_applyButton != null)
+            {
+                ShellTheme.Place(_applyButton, PanelPad, y, half, InspectorButtonHeight);
+                ShellTheme.Place(_revertButton, PanelPad + half + FieldGap, y, half, InspectorButtonHeight);
+                y += InspectorButtonHeight + FieldGap;
+                if (_stepInside != null)
+                {
+                    ShellTheme.Place(_stepInside, PanelPad, y, inside, InspectorButtonHeight);
+                    y += InspectorButtonHeight + FieldGap;
+                }
+            }
+
+            if (!saysFirst && !string.IsNullOrEmpty(_barSays.text))
+            {
+                ShellTheme.Place(_barSays, PanelPad, y, inside, says);
+                y += says + FieldGap;
+            }
+
+            _inspectorTall = y;
+            _inspectorBody.style.height = y;
         }
 
-        private static float FieldWidth(InspectorField field) => field.Key == "comment" || field.Key == "name" ? BarWideFieldWidth : BarFieldWidth;
+        // -----------------------------------------------------------------
+        // Where it stands: the side panel, or a card over the circuit
+        // -----------------------------------------------------------------
+
+        /// <summary>Whether the inspector is up as a card over the circuit, the side panel being folded.</summary>
+        public bool InspectorCardUp => _cardUp;
+
+        /// <summary>
+        /// Whether the card may be up: the side panel folded, one thing selected, and nothing under way on the circuit that a
+        /// card would be in the way of -- a press, a drag, a part in hand -- nor anything else shown in its window.
+        /// </summary>
+        private bool CardWanted() =>
+            _folds.Side && _inspection != null && !_canvasPointer.Held && _editor?.InHand == null && !ControllerShown && !PageShowing
+            && _session != null && !_session.ShowsCode;
+
+        /// <summary>The card put up or taken down as what is under way changes, asked once a frame.</summary>
+        private void TickInspectorCard()
+        {
+            if (_inspectorBody != null && (CardWanted() != _cardUp || _cardUp && !Mathf.Approximately(_cardFoot, LessonInset())))
+                PlaceInspector();   // a hint's strip along the foot comes and goes under it too
+        }
+
+        /// <summary>The circuit's window under its top strip and over what stands at its foot: the card's column, at the left or the right.</summary>
+        private Rect2 CardColumn(bool left)
+        {
+            Rect2 circuit = _regions.Circuit;
+            float foot = Mathf.Max(CardInset, LessonInset() + CardInset);
+            return new Rect2(left ? circuit.xMin + CardInset : circuit.xMax - CardInset - ShellLayout.SideWidth, circuit.yMin + CardTop,
+                ShellLayout.SideWidth, Mathf.Max(0f, circuit.height - CardTop - foot));
+        }
+
+        /// <summary>
+        /// The card's side for what is selected now: the right, or the left where the right would cover it -- the part, or the
+        /// place clicked, so a double-click's second click always lands on what the first one did.
+        /// </summary>
+        private void PickCardSide()
+        {
+            _cardLeft = false;
+            if (_inspection == null || !_folds.Side || _viewState == null)
+                return;
+
+            const float clear = 14f;
+            Rect2 card = CardColumn(left: false);
+            float from = card.xMin - _regions.Circuit.xMin - clear;   // in the circuit window's own units
+            UnityEngine.InputSystem.Mouse mouse = UnityEngine.InputSystem.Mouse.current;
+            bool pointed = mouse != null && InView(mouse.position.ReadValue(), out Vector2 at) && at.x > from;
+            bool covered = false;
+            if (_inspection.Part >= 0 && _session.DrawnProject.Find(_session.Module) is BitSorter.Board.Module m
+                && m.FindPart(_inspection.Part) is BitSorter.Board.Part part && _model.Layout.Board != null)
+            {
+                BitSorter.Board.PartOutline outline = BitSorter.Board.PartGeometry.Placed(_session.DrawnProject, part, m.Layout.PlacementOf(part.Id));
+                covered = _viewState.Offset.x + _viewState.Zoom * _model.Layout.Board.ToStage(new BoardPoint(outline.Right, outline.Top)).x > from;
+            }
+            _cardLeft = pointed || covered;
+        }
+
+        /// <summary>The side panel where it is: docked, or the card, opaque and taking its own clicks, as tall as what it shows and no taller than its room.</summary>
+        private void PlaceInspector()
+        {
+            if (_sidePanel == null || _inspectorBody == null)
+                return;
+
+            _cardUp = CardWanted();
+            SchematicPalette palette = SchematicPalette.Current;
+            Rect2 at = _regions.Side;
+            float tall = at.height - (_minimapTall > 0f ? _minimapTall + PanelPad : 0f);
+            if (_cardUp)
+            {
+                _cardFoot = LessonInset();
+                Rect2 column = CardColumn(_cardLeft);
+                at = new Rect2(column.x, column.y, column.width, Mathf.Min(column.height, _inspectorTall));
+                tall = at.height;
+            }
+
+            Shown(_sidePanel, _cardUp || !_folds.Side);
+            _sidePanel.pickingMode = _cardUp ? PickingMode.Position : PickingMode.Ignore;
+            if (_cardUp)
+                _sidePanel.AddToClassList(ShellTheme.ControlClass);
+            else
+                _sidePanel.RemoveFromClassList(ShellTheme.ControlClass);
+            _sidePanel.style.backgroundColor = _cardUp ? palette.Ground : Color.clear;
+            Place(_sidePanel, at);
+            _inspectorScroll.style.height = Mathf.Max(0f, tall);
+        }
 
         // -----------------------------------------------------------------
         // Making what is typed
         // -----------------------------------------------------------------
 
-        /// <summary>What the bar's fields say, made as one step, as Enter in any of them and APPLY do.</summary>
+        /// <summary>What its fields say, made as one step, as Enter in any of them and APPLY do.</summary>
         public void InspectorApply()
         {
             if (_inspection == null)
@@ -313,7 +381,7 @@ namespace BitSorter.View
             ShowSays();
         }
 
-        /// <summary>The bar's fields put back to what the part or the wire has.</summary>
+        /// <summary>The fields put back to what the part or the wire has.</summary>
         public void InspectorRevert()
         {
             foreach ((InspectorField field, TextField input) in _barInputs)
@@ -322,18 +390,8 @@ namespace BitSorter.View
             ShowSays();
         }
 
-        /// <summary>A quick field's <paramref name="text"/> made on its own, as Enter in it does: null when it was, or the words it was refused with.</summary>
-        public string ApplyQuick(string key, string text)
-        {
-            if (_inspection == null)
-                return "There is nothing to change.";
-            _refusal = ApplyInspector(_inspection, new Dictionary<string, string> { [key] = text });
-            ShowSays();
-            return _refusal;
-        }
-
         /// <summary>
-        /// The keyboard in the bar's first field, all of it chosen, as a double-click and Enter give it -- Enter's the frame
+        /// The keyboard in the first field, all of it chosen, as a double-click and Enter give it -- Enter's the frame
         /// after, so the Enter is not the field's as well (<see cref="ShellPanel.FocusAfterTheKey"/>).
         /// </summary>
         private void FocusInspector(bool afterTheKey = false)

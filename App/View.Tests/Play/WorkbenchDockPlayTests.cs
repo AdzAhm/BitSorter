@@ -261,11 +261,11 @@ namespace BitSorter.PlayMode.Tests
         }
 
         /// <summary>
-        /// H folds all three while any is open and opens them once all are folded (Ahmad, 2026-11-08), and the folds are
+        /// H folds the side panels, then the dock, then opens them all (Ahmad, 2026-11-08; the waves kept since 2026-12-25), and the folds are
         /// kept: BitSorter opened again opens on them.
         /// </summary>
         [UnityTest]
-        public IEnumerator H_FoldsAllThree_HAgainOpensThem_AndTheFoldsAreKept()
+        public IEnumerator H_FoldsTheSidePanels_ThenTheDock_ThenOpensThem_AndTheFoldsAreKept()
         {
             yield return OpenTheReference();
             WorkbenchPanel workbench = Find<WorkbenchPanel>();
@@ -273,7 +273,10 @@ namespace BitSorter.PlayMode.Tests
             yield return ClickOnArrow(WorkbenchPanel.SideFoldName);
             Assert.IsTrue(workbench.Folds.Side, "sanity: one folded");
             yield return Tap(_keyboard.hKey);
-            Assert.IsTrue(workbench.Folds.All, "one open or more: H folds all three");
+            Assert.AreEqual(new ShellFolds(true, true, false), workbench.Folds, "H folds the side panels and keeps the waves");
+            Assert.IsTrue(workbench.WavesWindow.gameObject.activeInHierarchy);
+            yield return Tap(_keyboard.hKey);
+            Assert.IsTrue(workbench.Folds.All, "H again: the dock too");
             yield return Tap(_keyboard.hKey);
             Assert.AreEqual(default(ShellFolds), workbench.Folds, "all folded: H opens them");
 
@@ -292,12 +295,13 @@ namespace BitSorter.PlayMode.Tests
                 "and the legend with them: its words drew on the strip in a browser");
         }
 
-        /// <summary>The guided tutorial opens every panel as it starts: its first step lights the NOT in PARTS, which a fold would hide.</summary>
+        /// <summary>The guided tutorial opens PARTS and the dock as it starts: its first step lights the NOT in PARTS, which a fold would hide.</summary>
         [UnityTest]
         public IEnumerator TheTutorial_OpensThePanels_SoTheNotItLightsIsSeen()
         {
             yield return OpenTheReference();
             WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            workbench.TogglePanels();
             workbench.TogglePanels();
             Assert.IsTrue(workbench.Folds.All, "sanity: all folded");
 
@@ -305,7 +309,7 @@ namespace BitSorter.PlayMode.Tests
             yield return null;
             yield return null;
             Assert.IsTrue(workbench.TutorialRunning, "sanity: the tutorial started");
-            Assert.AreEqual(default(ShellFolds), workbench.Folds, "every panel opened");
+            Assert.AreEqual(new ShellFolds(false, true, false), workbench.Folds, "PARTS and the dock opened, the side panel as it was");
             Assert.AreEqual(WorkbenchPanel.PartButtonName("not"), workbench.Lit?.name, "and the NOT lit in PARTS, drawn");
             Assert.IsTrue(Drawn(WorkbenchPanel.PartsPanelName));
         }

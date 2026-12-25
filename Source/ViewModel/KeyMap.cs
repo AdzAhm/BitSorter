@@ -206,9 +206,9 @@ namespace BitSorter.ViewModel
                     return "block:  drag to resize  ·  ? every key";
                 case PointerArea.Fold:
                     // A panel's arrow (Part 16d): what it does, and the key that does it for all three.
-                    return "panel:  click to hide it  ·  H hides or shows them all  ·  ? every key";
+                    return "panel:  click to hide it  ·  H hides the side ones, then the lower one, then shows them all  ·  ? every key";
                 case PointerArea.Unfold:
-                    return "panel:  click to show it  ·  H hides or shows them all  ·  ? every key";
+                    return "panel:  click to show it  ·  H hides the side ones, then the lower one, then shows them all  ·  ? every key";
                 case PointerArea.Circuit:
                     return "circuit:  drag from a pin to wire  ·  double-click to inspect  ·  right-click for its menu  ·  wheel to zoom  ·  ? every key";
                 case PointerArea.Names:

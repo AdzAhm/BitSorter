@@ -134,6 +134,9 @@ namespace BitSorter.PlayMode.Tests
             WorkbenchPanel workbench = Workbench;
             Exercise first = ExerciseCatalog.Run[0];
             Assert.IsTrue(workbench.StartPageShowing, "sanity: a fresh save opens on the start page");
+            Color accent = SchematicPalette.Current.Accent;
+            Assert.AreEqual(accent, ShellPanel.Find<VisualElement>(WorkbenchPanel.StartTutorialItem).style.color.value, "the one thing it asks a newcomer for");
+            Assert.AreNotEqual(accent, ShellPanel.Find<VisualElement>(WorkbenchPanel.StartContinueItem).style.color.value);
             StringAssert.StartsWith("START: 1  " + first.Title.ToUpperInvariant(), workbench.StartContinueCaption, "nothing solved: the first");
 
             yield return Click(WorkbenchPanel.StartExercisesItem);
@@ -219,6 +222,7 @@ namespace BitSorter.PlayMode.Tests
                 yield return null;
             Assert.AreEqual(failed.Failures.Count, FailLines(), "each failed check, at its moment, once");
             Assert.AreEqual(ExerciseRun.Verdict(workbench.ExerciseOpen, failed, "ns"), workbench.Transcript.Notes[0].Text, "the verdict at the head");
+            Assert.AreEqual(SchematicPalette.Current.Unknown, workbench.Chip.style.borderLeftColor.value, "the chip saying it edged as an error is");
             Assert.IsFalse(Store.IsComplete("half-adder"));
 
             BuildTheHalfAdder(workbench.Session);

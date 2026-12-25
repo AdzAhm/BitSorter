@@ -83,6 +83,15 @@ namespace BitSorter.View
                 element.AddToClassList(BoldClass);
         }
 
+        /// <summary>Text already made, in the bold face or the regular.</summary>
+        public static void Bold(VisualElement element, bool bold)
+        {
+            element.style.unityFontDefinition = bold ? ShellFonts.Bold : ShellFonts.Regular;
+            element.RemoveFromClassList(BoldClass);
+            if (bold)
+                element.AddToClassList(BoldClass);
+        }
+
         /// <summary>Cuts a line of text short with an ellipsis where it runs past its box.</summary>
         public static void Ellipsis(TextElement element)
         {
@@ -111,6 +120,17 @@ namespace BitSorter.View
             Text(button, type, palette.Text, TextAnchor.MiddleCenter);
             Outline(button, palette.Outline, palette.Ground);
             return button;
+        }
+
+        /// <summary>
+        /// The one thing a screen asks for next -- CHECK, where a new student begins on the start page -- edged and captioned in
+        /// the accent, the caption bold; or, not <paramref name="primary"/>, a button like the rest.
+        /// </summary>
+        public static void MarkPrimary(Button button, bool primary, SchematicPalette palette)
+        {
+            Outline(button, primary ? palette.Accent : palette.Outline, palette.Ground);
+            button.style.color = primary ? palette.Accent : palette.Text;
+            Bold(button, primary);
         }
 
         /// <summary>
@@ -185,12 +205,22 @@ namespace BitSorter.View
             return cap;
         }
 
-        /// <summary>A button's key in a cap just over it, as the 4.x HUD drew RUN's.</summary>
+        /// <summary>How tall a cap over a button is, and what is left between the two: the row over the buttons is 31 units off.</summary>
+        private const float CapOverHeight = 18f, CapOverGap = 6f;
+
+        /// <summary>
+        /// A button's key in a cap just over it, smaller than one beside a button: at that one's size it filled the room between
+        /// the header's buttons and the controls', and read as a third row squeezed between the two.
+        /// </summary>
         public static void KeyOver(VisualElement button, float buttonWidth, string key, SchematicPalette palette)
         {
             VisualElement cap = KeyCap(key, palette);
-            cap.style.left = (buttonWidth - UiTheme.KeyCapWidth(key)) * 0.5f - EdgeWidth;
-            cap.style.top = -(UiTheme.ControlsHeight + 4f) - EdgeWidth;
+            float width = UiTheme.TextWidth(key, UiType.Caption) + 2f * UiTheme.KeyCapPad;
+            cap.Q<Label>().style.fontSize = UiTheme.SizeOf(UiType.Caption);
+            cap.style.width = width;
+            cap.style.height = CapOverHeight;
+            cap.style.left = (buttonWidth - width) * 0.5f - EdgeWidth;
+            cap.style.top = -(CapOverHeight + CapOverGap) - EdgeWidth;
             button.Add(cap);
         }
 
@@ -341,6 +371,8 @@ namespace BitSorter.View
                     RecordOf(field).Frame = Time.frameCount;
                     cancelled = true;
                 }
+                else if (e.keyCode == KeyCode.Tab)
+                    RecordOf(field).Frame = Time.frameCount;   // the page moves on to the next control (App/page/keys.js): let go as by a click there
             }, TrickleDown.TrickleDown);
             return field;
         }
@@ -424,7 +456,7 @@ namespace BitSorter.View
 
         /// <summary>
         /// A field of many lines in the code's face, drawn as <see cref="Field"/> draws one line: Enter is a new line in it, the
-        /// page scrolls it and draws its caret, and what it holds is read from its value. Escape is its owner's to answer.
+        /// page scrolls it and draws its caret, and what it holds is read from its value. Tab lets it go; Escape is its owner's to answer.
         /// </summary>
         public static TextField Area(string name, SchematicPalette palette, UiType type = UiType.Body)
         {
@@ -450,6 +482,11 @@ namespace BitSorter.View
             }
             foreach (TextElement text in input.Query<TextElement>().ToList())
                 text.style.flexGrow = 1f;
+            field.RegisterCallback<KeyDownEvent>(e =>
+            {
+                if (e.keyCode == KeyCode.Tab)
+                    RecordOf(field).Frame = Time.frameCount;   // let go, as one line's is
+            }, TrickleDown.TrickleDown);
             return field;
         }
 

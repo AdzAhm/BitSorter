@@ -60,7 +60,7 @@ namespace BitSorter.View
         public Grade LastGrade { get; private set; }
 
         /// <summary>What the header's line says now: the goal of the exercise open, a sample's line, or a page's.</summary>
-        public string Description => _description?.text;
+        public string Description => _description != null ? _descriptionSays : null;
 
         /// <summary>Whether the EXERCISES page is up.</summary>
         public bool ExercisesShowing => _exercisesPage != null && _exercisesPage.style.display == DisplayStyle.Flex;
@@ -88,6 +88,27 @@ namespace BitSorter.View
 
         /// <summary>The header's line: the exercise's goal while one is open in place 0, or the sample's line.</summary>
         private string Says() => _sample == 0 && _exercise != null ? _exercise.Goal : WorkbenchSamples.Chip[_sample].Says;
+
+        /// <summary>CHECK's last verdict, which the chip wears its colour for while it says it.</summary>
+        private string _verdict;
+        private int _chipWears = -1;
+
+        /// <summary>
+        /// The chip's edge and words for what it says: CHECK's verdict bold, in the error's colour where it failed and the
+        /// accent where it is solved. A failed check was in the same small grey as "waiting", and went unseen.
+        /// </summary>
+        private void DressChip(string says)
+        {
+            int wears = _verdict == null || !ReferenceEquals(says, _verdict) ? 0 : LastGrade != null && LastGrade.Solved ? 1 : 2;
+            if (wears == _chipWears || Chip == null)
+                return;
+            _chipWears = wears;
+            SchematicPalette palette = SchematicPalette.Current;
+            Color colour = wears == 1 ? palette.Accent : palette.Unknown;
+            ShellTheme.Outline(Chip, wears == 0 ? palette.ChipEdge : colour, palette.Chip);
+            _chipLabel.style.color = wears == 0 ? palette.TextDim : palette.Legible(colour, palette.Chip);
+            ShellTheme.Bold(_chipLabel, wears != 0);
+        }
 
         /// <summary>How the exercise open is headed: its number in the run and its title.</summary>
         private string ExerciseHeading(Exercise exercise) => ExerciseRun.Heading(ExerciseRun.NumberOf(ExerciseCatalog.Run, exercise.Id), exercise);
@@ -287,7 +308,8 @@ namespace BitSorter.View
             _transcript.Notes = ExerciseRun.Lines(_exercise, grade, unit);
             _notesAbout = _session.Project;
             _transcriptDrawn = -1;
-            Notice(ExerciseRun.Verdict(_exercise, grade, unit));
+            _verdict = ExerciseRun.Verdict(_exercise, grade, unit);
+            Notice(_verdict);
             LessonsAfterCheck(grade);
 
             if (!grade.Solved)
@@ -352,7 +374,7 @@ namespace BitSorter.View
             _exercisesNotice.text = "";
             _exercisesPage.style.display = DisplayStyle.Flex;
             _exercisesPage.BringToFront();
-            SetText(_description, ExercisesSays);
+            Describe(ExercisesSays);
         }
 
         /// <summary>Takes EXERCISES down, back to what is under it: the start page, or what is open.</summary>
@@ -361,7 +383,7 @@ namespace BitSorter.View
             if (!ExercisesShowing)
                 return;
             _exercisesPage.style.display = DisplayStyle.None;
-            SetText(_description, StartPageShowing ? StartSays : Says());
+            Describe(StartPageShowing ? StartSays : Says());
         }
 
         private void BuildExercises(SchematicPalette palette)
@@ -470,8 +492,12 @@ namespace BitSorter.View
             if (_startContinue != null)
             {
                 _startContinue.text = next == null ? "EVERY ONE SOLVED"
-                    : UiTheme.Shortened((solved == 0 ? "START: " : "NEXT: ") + ExerciseHeading(next), HomeColumnWidth - 40f, UiType.Body);
+                    : UiTheme.Shortened((solved == 0 ? "START: " : "NEXT: ") + ExerciseHeading(next), _homeLook.Width - 40f, _homeLook.Item);
                 _startContinue.SetEnabled(next != null);
+                // One thing to do next, out of a page of buttons alike: the tutorial until an exercise is solved, then the next.
+                ShellTheme.MarkPrimary(_startTutorial, solved == 0, palette);
+                _startTutorial.text = solved == 0 ? "START HERE: TUTORIAL" : "TUTORIAL";
+                ShellTheme.MarkPrimary(_startContinue, solved > 0 && next != null, palette);
             }
         }
 
@@ -488,7 +514,7 @@ namespace BitSorter.View
             VisualElement column = Column(columns, "EXERCISES", palette, first: false);
             _startContinue = Item(column, StartContinueItem, "", ContinueExercises, palette);
             Item(column, StartExercisesItem, "ALL EXERCISES", ShowExercises, palette);
-            _startProgress = ShellTheme.Label("progress", "", UiType.Label, palette.Muted);
+            _startProgress = ShellTheme.Label("progress", "", _homeLook.Big ? UiType.Heading : UiType.Label, palette.Muted);
             column.Add(_startProgress);
             return column;
         }
@@ -516,8 +542,7 @@ namespace BitSorter.View
         private void BuildExerciseControls(SchematicPalette palette)
         {
             _checkButton = ShellTheme.Button(CheckButton, "CHECK", palette, Check);
-            ShellTheme.Outline(_checkButton, palette.Accent, palette.Ground);
-            ShellTheme.Text(_checkButton, UiType.Body, palette.Accent, TextAnchor.MiddleCenter, bold: true);
+            ShellTheme.MarkPrimary(_checkButton, true, palette);
             ShellTheme.PlaceRight(_checkButton, 0f, 0f, CheckWidth, UiTheme.ButtonHeight);
             _controls.Add(_checkButton);
 

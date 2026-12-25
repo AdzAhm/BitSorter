@@ -34,22 +34,16 @@ namespace BitSorter.ViewModel
         public override string ToString() => Key + "=" + Text;
     }
 
-    /// <summary>What the inspector shows of one part or one wire: a title, what it is, its fields in order, and the quick ones.</summary>
+    /// <summary>What the inspector shows of one part or one wire: a title, what it is, and its fields in order.</summary>
     public sealed class Inspection
     {
-        internal Inspection(string title, string says, int part, int wire, IReadOnlyList<InspectorField> fields, params string[] quick)
+        internal Inspection(string title, string says, int part, int wire, IReadOnlyList<InspectorField> fields)
         {
             Title = title;
             Says = says;
             Part = part;
             Wire = wire;
             Fields = fields;
-
-            var shown = new List<InspectorField>();
-            foreach (string key in quick)
-                if (Field(key) is InspectorField field)
-                    shown.Add(field);
-            Quick = shown;
         }
 
         /// <summary>The part's name and kind, or the wire's net: "AND g1", "WIRE n3".</summary>
@@ -65,14 +59,6 @@ namespace BitSorter.ViewModel
         public int Wire { get; }
 
         public IReadOnlyList<InspectorField> Fields { get; }
-
-        /// <summary>
-        /// The fields of its kind worth having at hand (Part 11b), in the side panel beside the circuit: a gate's rise and
-        /// fall, a port's name and width, a clock's period, a reset's release, a register's values, a constant's value, a
-        /// mux's, splitter's, joiner's or lamp's width, a block's name, a wire's net's name. Each is one of
-        /// <see cref="Fields"/>, which the bar over the circuit shows whole.
-        /// </summary>
-        public IReadOnlyList<InspectorField> Quick { get; }
 
         /// <summary>The field of this key, or null.</summary>
         public InspectorField Field(string key)
@@ -141,7 +127,7 @@ namespace BitSorter.ViewModel
             string says = port
                 ? $"This wire is on the port {netName}'s net, which keeps the port's name."
                 : "Every wire joined to this one is on the same net, and has its name.";
-            return new Inspection("WIRE " + netName, says, -1, wire.Id, fields, "name");
+            return new Inspection("WIRE " + netName, says, -1, wire.Id, fields);
         }
 
         private static Inspection OfPart(Project project, Module m, Part part, Func<int, string> describe = null, Func<int, int> lineOf = null,
@@ -151,7 +137,6 @@ namespace BitSorter.ViewModel
             string unit = project.Settings?.TimeUnit ?? TimeUnits.Default;
             string kind;
             string says;
-            string[] quick = { "width" };
 
             switch (part)
             {
@@ -166,12 +151,10 @@ namespace BitSorter.ViewModel
                     says = "Rise is Tpdlh, how long a change to 1 takes to come out; fall is Tpdhl, a change to 0.";
                     if (project.Settings?.Library?.CellFor(gate.Kind, gate.Inputs) is LibraryCell cell)
                         says += $" It is the library's {cell.Name}: a delay changed here is the cell's, and every {cell.Name} follows.";
-                    quick = new[] { "rise", "fall" };
                     break;
 
                 case PortPart port:
                     kind = port.Direction == PortDirection.Output ? "OUTPUT" : "INPUT";
-                    quick = new[] { "name", "width", "period", "release" };
                     fields.Add(new InspectorField("width", "WIDTH", Int(port.Width), "bits, 1 to " + BoardRules.MaxWidth));
                     says = port.Direction == PortDirection.Output
                         ? "What the circuit gives out, and a row in the waveform."
@@ -205,14 +188,12 @@ namespace BitSorter.ViewModel
                     fields.Add(new InspectorField("tcq", "CLOCK TO Q", Time(register.Tcq, unit), "a time, 0 or more"));
                     fields.Add(new InspectorField("tsetup", "SETUP", Time(register.Tsetup, unit), "a time, 0 or more"));
                     says = "Takes d on each rising edge of its clock. Clock to Q is Tcq, how long q takes to change after the edge; setup is Tsetup, how long d must be still before it.";
-                    quick = new[] { "resetvalue", "start", "tcq", "tsetup" };
                     break;
 
                 case ConstantPart constant:
                     kind = "CONSTANT";
                     fields.Add(new InspectorField("value", "VALUE", Value(constant.Value), "a value, as 4'b0101 or 8'hFF"));
                     says = "Its width is its value's: 4'b0101 is four bits.";
-                    quick = new[] { "value" };
                     break;
 
                 case MuxPart mux:
@@ -236,7 +217,6 @@ namespace BitSorter.ViewModel
                         fields.Add(new InspectorField("signed", "SIGNED", op.Signed ? "yes" : "no", "yes or no"));
                     string token = Operators.Token(op.Op);
                     says = unary ? "y = " + token + "a, as the code writes it." : "y = a " + token + " b, as the code writes it.";
-                    quick = new[] { "op", "width" };
                     break;
                 }
 
@@ -269,7 +249,6 @@ namespace BitSorter.ViewModel
                         : written
                             ? $"An instance of {block.Module}, written as SystemVerilog: what it does is its code. A double-click {inside}."
                             : $"An instance of {block.Module}: what it does is that module's. A double-click {inside}.";
-                    quick = new[] { "name", "copies" };
                     break;
 
                 default:
@@ -288,7 +267,7 @@ namespace BitSorter.ViewModel
                 says = (says.Length > 0 ? says + " " : "") + "From line " + line.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".";
             // A part the drawing of code makes up goes by what it is: OPERATOR, never OPERATOR $p4.
             string title = part.Name != null && part.Name.StartsWith("$", StringComparison.Ordinal) ? kind : kind + " " + part.Name;
-            return new Inspection(title, says, part.Id, -1, fields, quick);
+            return new Inspection(title, says, part.Id, -1, fields);
         }
 
         // -----------------------------------------------------------------

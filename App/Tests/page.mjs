@@ -14,7 +14,7 @@ const program = !/^http/.test(url);
 const begin = (folder) => new Promise((yes) => spawn(url, ['--no-window', '--folder', folder]).stdout.once('data', (d) => yes(String(d).trim())));
 
 async function open(size, scale = 1) {
-  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: scale, acceptDownloads: true });
+  const context = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: scale, acceptDownloads: true, hasTouch: size[0] < size[1] });
   const p = await context.newPage();
   p.wrong = [];
   p.folder = program && mkdtempSync(join(tmpdir(), 'bitsorter-'));
@@ -64,6 +64,9 @@ async function pipeline(p, name = 'pipeline') {
 }
 
 const only = process.env.ONLY;
+// The view answers a key a frame or two after it: counted in frames, since a machine with no graphics card draws a few a second.
+const answered = async (p) => p.waitForFunction((n) => window.bitSorter.frames > n + 3, await p.evaluate(() => window.bitSorter.frames));
+
 const tests = {
   // A save the Unity version made (unity-save.json), in the database it keeps, beside another game's on the same site.
   async 'a save from the Unity version is brought over'(p) {
@@ -105,7 +108,7 @@ const tests = {
     check('a part placed', await sees(p, /^NOT g1/), JSON.stringify((await words(p)).slice(10, 20)));
     await p.waitForTimeout(1500);
     await ready(p); // A circuit opened is fitted to its window, so the part now stands in the middle of it.
-    check('it is there after loading the page again', await sees(p, 'QUICK') && !(await find(p, 'SAMPLES')));
+    check('it is there after loading the page again', await sees(p, 'NOTHING SELECTED') && !(await find(p, 'SAMPLES')));
     await p.mouse.click(826, 464, { delay: 40 });
     check('and can be selected', await sees(p, /^NOT g1/));
     await p.waitForTimeout(900); // Past the double-click's own time, so the click above is not the first of it.
@@ -125,6 +128,73 @@ const tests = {
     await p.waitForTimeout(300);
     await p.mouse.click(826, 464, { delay: 40 });
     check('Ctrl+Z takes the name back', await sees(p, /^NOT g1/));
+  },
+  // The header's name of what is open lists the samples; it stepped to the next, away from the circuit whose name was clicked.
+  async 'the name of what is open'(p) {
+    await press(p, 'NEW CIRCUIT');
+    await p.keyboard.type('mine');
+    await p.keyboard.press('Enter');
+    check('a new circuit says how to begin', await sees(p, /^Nothing here yet/));
+    await picture(p, 'new-circuit');
+    await press(p, 'MINE');
+    check('its name opens a list, the circuit still open', await sees(p, 'OPEN ANOTHER CIRCUIT') && await sees(p, /^Nothing here yet/));
+    await picture(p, 'open-list');
+    await press(p, 'SAMPLE: COUNTER');
+    check('a sample chosen from it opens', await sees(p, /^A three-bit counter/) && !(await find(p, 'OPEN ANOTHER CIRCUIT')) && !(await find(p, /^Nothing here yet/)));
+    const says = (await find(p, /^A three-bit counter/)).text;
+    check('and is described in full', !says.endsWith('...'), says);
+  },
+  async 'a button under the pointer'(p) {
+    await press(p, 'REFERENCE');
+    await p.keyboard.press('Space');
+    const seen = async (text) => { const w = await find(p, text); await p.mouse.move(w.x, w.y); await p.waitForTimeout(200); return p.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y).closest('.t') || document.body).backgroundImage, [w.x, w.y]); };
+    await sees(p, 'PLAY');
+    check('shows it', /gradient/.test(await seen('PLAY')));
+    check('and a word that is no button does not', !/gradient/.test(await seen('RUN TO')));
+    await picture(p, 'hover');
+  },
+  async 'the keyboard alone'(p) {
+    const on = () => p.evaluate(() => { const e = document.activeElement.closest('.b, .i'); return e ? e._field ? e._field.getAttribute('aria-label') : e.getAttribute('aria-label') || e._line.textContent : ''; });
+    const to = async (text, back, most = 90) => { for (let i = 0; i < most; i++) { await p.keyboard.press(back ? 'Shift+Tab' : 'Tab'); await p.waitForTimeout(30); if ((await on()) === text) return true; } return false; };
+    await p.keyboard.press('Tab');
+    check('Tab goes to the first button', await on() === 'HOME', await on());
+    await p.keyboard.press('Tab');
+    check('and to the next', await on() === 'FILE', await on());
+    await p.keyboard.press('Shift+Tab');
+    check('Shift+Tab back', await on() === 'HOME', await on());
+    await picture(p, 'focus');
+    check('to a sample on the page', await to('REFERENCE'), await on());
+    await p.keyboard.press('Enter');
+    check('Enter opens it', await sees(p, 'NOTHING SELECTED') && await p.waitForFunction(() => ![...document.querySelectorAll('.x')].some((x) => x.textContent === 'SAMPLES' && x.checkVisibility())).then(() => true, () => false));
+    check('to PAUSE', await to('PAUSE'), await on());
+    await p.keyboard.press('Space');
+    await answered(p);
+    check('Space presses it, and does not play as well', await on() === 'PLAY', await on());
+    check('to a field', await to('run to'), await on());
+    await answered(p);
+    await p.keyboard.type('5');
+    await p.keyboard.press('Tab');
+    await answered(p);
+    check('and out of it, the keyboard the button\'s', await p.evaluate(() => document.activeElement.classList.contains('b')), await on());
+    await p.keyboard.press('e');
+    check('and the workbench has its keys back', await sees(p, /VCD/));
+    await p.keyboard.press('Escape');
+    check('to FILE', await to('FILE', true), await on());
+    await p.keyboard.press('Enter');
+    await sees(p, /^EXPORT PROJECT/);
+    await p.keyboard.press('Tab');
+    const item = await on();
+    check('in its menu', item !== 'HOME' && item !== 'EXERCISES' && item !== 'FILE', item);
+    for (let i = 0; i < 30; i++) await p.keyboard.press('Tab');
+    check('and round it, never behind it', !['HOME', 'EXERCISES', 'FILE', ''].includes(await on()), await on());
+    await p.keyboard.press('Escape');
+    for (const end = Date.now() + 5000; Date.now() < end && await find(p, /^EXPORT PROJECT/); await p.waitForTimeout(50));
+    await p.keyboard.press('Tab');
+    check('and with it closed, back to FILE', await on() === 'FILE', await on());
+    const bare = await p.evaluate(() => [...document.querySelectorAll('.b')].filter((b) => b.getAttribute('role') !== 'button' || !(b.getAttribute('aria-label') || b._line.textContent)).length);
+    check('every button is one to a screen reader, and has a name', bare === 0, bare);
+    await p.evaluate(() => [...document.querySelectorAll('.b')].find((b) => b._line.textContent === 'EXERCISES').click());
+    check('a screen reader\'s press opens a page', await sees(p, /^Pick an exercise/));
   },
   // A browser that will not write says so while there is still something to export, and a write that works later ends it.
   async 'a save the browser refuses is said'(p) {
@@ -178,6 +248,7 @@ const tests = {
     const next = await p.context().newPage();
     await p.close({ runBeforeUnload: true });
     await ready(Object.assign(next, { url: p.url }));
+    await answered(next); // fitted to its window
     await next.mouse.click(826, 464, { delay: 40 });
     check('the part placed as it closed is there', await sees(next, /^NOT g1/), JSON.stringify((await words(next)).map((x) => x.text).slice(0, 12)));
   },
@@ -189,6 +260,8 @@ const tests = {
     if (await find(p, 'START BUILDING')) await press(p, 'START BUILDING'); else await p.keyboard.press('Escape');
     await press(p, 'CHECK');
     await p.waitForTimeout(1200);
+    const verdict = await p.evaluate(() => { const x = [...document.querySelectorAll('#shell .x')].find((e) => /^CHECK: .* failed/.test(e.textContent) && e.checkVisibility()); return x && getComputedStyle(x).fontFamily; });
+    check('a failed CHECK is said in bold', /bs2/.test(verdict), verdict);
     await picture(p, 'exercise-check');
   },
   // A student's machine code typed into the window, a line that is wrong, a file in its place, and the run.
@@ -198,6 +271,13 @@ const tests = {
     await p.waitForFunction(() => document.activeElement.selectionEnd > 0); // All of it chosen, a frame after the window.
     await p.keyboard.type('00500513\naddi a0, a0, 1');
     check('typed over it, a line that is no machine code is said', await sees(p, /^Line 2: addi/));
+    const round = [];
+    for (let i = 0; i < 8; i++) {
+      await p.keyboard.press('Tab');
+      await answered(p);
+      round.push(await p.evaluate(() => { const e = document.activeElement; return e.tagName === 'TEXTAREA' ? 'the code' : e._line?.textContent; }));
+    }
+    check('Tab goes out of the code, round the window and into it again', round.includes('OPEN A FILE...') && round.includes('LOAD AND RUN') && round.indexOf('the code') > 0, round.join());
     const chooser = p.waitForEvent('filechooser');
     await press(p, 'OPEN A FILE...');
     await (await chooser).setFiles({ name: 'double.hex', mimeType: 'text/plain', buffer: Buffer.from('00500513\n00c000ef\n10a02023\n0000006f\n00a50533\n00008067\n') });
@@ -268,7 +348,7 @@ const tests = {
   async 'writing code'(p) {
     await press(p, 'WRITTEN ADDER');
     await p.waitForTimeout(400);
-    await p.mouse.click(1357, 271, { delay: 40 }); // CODE, which is drawn, over the circuit
+    await p.mouse.click(1357, 203, { delay: 40 }); // CODE, which is drawn, over the circuit
     const code = () => p.evaluate(() => window.BitSorterCode.getText());
     const line = p.locator('.cm-line');
     check('the code is shown to type into', await line.first().waitFor({ timeout: 5000 }).then(() => true, () => false));
@@ -324,15 +404,40 @@ const tests = {
     await pipeline(p);
   },
 };
+// Every word and field of the shell that shows past the window's right edge, in the dock's tab as it is.
+const cutOff = (p) => p.evaluate(() => [...document.querySelectorAll('#shell .x, #shell input')].filter((x) => (x.textContent || x.tagName === 'INPUT') && x.checkVisibility({ visibilityProperty: true })).map((x) => {
+  const r = (x.closest('.t') || x.parentElement).getBoundingClientRect();
+  return { text: x.textContent || x.placeholder || 'a field', left: r.left, right: r.right, wide: r.width };
+}).filter((w) => w.wide >= 1 && (w.right > innerWidth + 1 || w.left < -1)));
+// Upright, a tablet's or a phone's: the whole start page inside its sides, words that read, and the rest of it a swipe away.
+const upright = { 'phone': [390, 844], 'tablet': [768, 1024] };
+// A window nearer square, a 16 by 10 laptop's or an old monitor's: the dock is narrower than its tools beside wide tabs.
+const squarer = { '1440 by 900': [1440, 900], '1280 by 800': [1280, 800], '1024 by 768': [1024, 768] };
 const sizes = { 'laptop-1280': [[1280, 585], 1], 'laptop-1366': [[1366, 657], 1], 'laptop-1536': [[1536, 730], 1.25], 'sharp': [[1440, 790], 2] };
 const jobs = Object.entries(tests).filter(([n]) => !only || n.includes(only)).map(([n, run]) => () => test(n, run));
+for (const [n, size] of Object.entries(upright)) if (!only || 'upright'.includes(only)) jobs.push(() => test(n + ' upright', async (p) => {
+  check(n + ' upright says the workbench needs more room', await sees(p, /^The workbench needs a wider screen/));
+  const out = await p.evaluate(() => [...[...document.querySelectorAll('#shell .s')].find((s) => /START HERE/.test(s.textContent)).querySelectorAll('.x')].filter((x) => {
+    const r = x.getBoundingClientRect();
+    return x.textContent && r.left < -1 || r.right > innerWidth + 1;
+  }).map((x) => x.textContent));
+  check(n + ' upright has every word inside its sides', out.length === 0, out.join(' | '));
+  const last = await find(p, 'ISA'), swipe = await p.context().newCDPSession(p);
+  await picture(p, n + '-upright');
+  for (let y = 700; y >= 200; y -= 20) await swipe.send('Input.dispatchTouchEvent', { type: y === 700 ? 'touchStart' : 'touchMove', touchPoints: [{ x: size[0] / 2, y }] });
+  await swipe.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await p.waitForTimeout(300);
+  if (last.y > size[1]) check(n + ' upright is swiped down', (await find(p, 'ISA')).y < last.y - 300);
+  await p.mouse.click(...Object.values(await find(p, 'COUNTER')).slice(1), { delay: 40 });
+  check(n + ' upright opens what is pressed', await sees(p, 'SAMPLE: COUNTER') && await sees(p, 'RESTART'));
+}, size));
 if (!only) jobs.push(...Object.entries(sizes).map(([n, [size, scale]]) => () => test(n, async (p) => {
   await picture(p, n + '-home');
   await press(p, 'REFERENCE');
   await p.keyboard.press('Space');
   await p.waitForTimeout(500);
   await picture(p, n);
-  check(n + ' shows the workbench', await sees(p, 'QUICK'));
+  check(n + ' shows the workbench, its room the circuit\'s', await sees(p, 'RESTART') && !(await find(p, 'NOTHING SELECTED')));
   for (let i = 0; i < 50 && await find(p, 'SAMPLES'); i++) await p.waitForTimeout(100); // the start page goes a frame after the workbench comes
   // A laptop's window: words that read, and every one of them, and every button, inside the window.
   const out = await p.evaluate(() => [...document.querySelectorAll('#shell .x')].filter((x) => x.textContent && x.checkVisibility({ visibilityProperty: true })).map((x) => {
@@ -352,6 +457,25 @@ if (!only) jobs.push(...Object.entries(sizes).map(([n, [size, scale]]) => () => 
   await press(p, 'PIPELINED RISC-V');
   await pipeline(p, n + '-pipeline');
 }, size, scale)));
+if (!only || 'squarer'.includes(only)) jobs.push(...Object.entries(squarer).map(([n, size]) => () => test(n, async (p) => {
+  await press(p, 'REFERENCE');
+  await p.keyboard.press('Space');
+  for (const with_ of ['', ' with a processor']) {
+    if (with_) {
+      await press(p, 'HOME');
+      await press(p, 'PIPELINED RISC-V');
+      await sees(p, /^PROGRAM: SUM/, 20000);
+    }
+    for (const tab of ['WAVES', 'INPUTS', /^TRANSCRIPT/, 'TIMING', 'CODE']) {
+      const at = (await words(p)).filter((w) => (tab instanceof RegExp ? tab.test(w.text) : w.text === tab)).sort((a, b) => b.y - a.y)[0];
+      await p.mouse.click(at.x, at.y, { delay: 40 });
+      await p.waitForTimeout(400);
+      const cut = await cutOff(p);
+      check(`${n}: nothing of ${at.text}'s tools runs out of the window${with_}`, cut.length === 0, JSON.stringify(cut));
+      await picture(p, `${n} ${at.text}${with_}`.replace(/\W+/g, '-'));
+    }
+  }
+}, size)));
 // Three pages at a time: with no graphics card, more starve one another, and a click lands on a frame not yet drawn.
 await Promise.all([0, 1, 2].map(async () => { while (jobs.length) await jobs.shift()(); }));
 await browser.close();

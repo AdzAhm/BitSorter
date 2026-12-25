@@ -6,7 +6,7 @@ Unity, and it is still written against `UnityEngine`; that name is `Engine/` her
 - `Engine/`: the Unity types the view uses, written for this. No code of Unity's.
 - `View/`: builds the view against it. `AppScene.cs` makes the scene, and `PageCalls.cs` is what the view asks of the page.
 - `Browser/`: the program the page starts. `page/`: the page. `draw.js` draws the circuit and the waves (WebGL 2), `shell.js` the
-  panels and the text (HTML), `files.js` keeps the save (IndexedDB) and handles imports and exports.
+  panels and the text (HTML), `keys.js` the keyboard round them, `files.js` keeps the save (IndexedDB) and handles imports and exports.
   `unity.js` brings over, once, the save and settings of the Unity version on the same site, and leaves them there.
 - `logo/`: `make.mjs` draws the logo and writes every copy of it, the icons included.
 - `Native/`: the download, a program on the student's own computer behind the same page (`.10x/adrs/002-*`). `Program.cs` runs the
@@ -49,7 +49,10 @@ one however slow the frames between its two presses.
 - **In a laptop's window** (`Screen.UnitScale`) words stop shrinking with it: the smallest is about 11 pixels at 1366 by 657, where
   it was 8. The window then holds fewer units, and under 900 tall the workbench lays itself out for that
   (`WorkbenchPanel.Short.cs`, `ShellLayout.IsShort`): the time slider stands beside STEP, in one row; what the run is doing takes the
-  place of the circuit's description in the header; the dock's tabs stand closer and the dock is a little shorter; a fitted circuit
-  keeps clear of TIDY and CODE; a hint takes less room; and the keyboard map scrolls. A window of 1080 units is as it was.
+  place of the circuit's description in the header; the dock's tabs stand closer and the dock is a little shorter; a hint takes less room; and the keyboard map scrolls. A window of 1080 units is as it was, but that a
+  fitted circuit keeps clear of TIDY and CODE in every window, and the dock's tabs and tools stand closer in one too narrow for them.
+- **Tab, Enter and Space** go round the buttons and fields and press them (`page/keys.js`), a button lights under the pointer, and a
+  screen reader is told each one's name. The buttons drawn over the circuit are not reached this way yet.
+- The header's name of what is open lists the samples; S still steps to the next. A new, empty circuit says how to begin.
 - The browser keeps F5, F11, F12, Ctrl+R, T, W, N and L, and Ctrl with +, - or 0.
 - Nothing is ever reported, and Settings has no switch for it.

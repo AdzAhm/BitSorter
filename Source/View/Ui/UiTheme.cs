@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -116,6 +117,40 @@ namespace BitSorter.View
                     return shortened;
             }
             return text.Substring(0, 1) + "...";
+        }
+
+        /// <summary>
+        /// <paramref name="text"/> in lines of whole words, each at most <paramref name="width"/> wide in
+        /// <paramref name="type"/>; past <paramref name="most"/> lines the last ends in "...".
+        /// </summary>
+        public static List<string> Lines(string text, float width, UiType type, int most = int.MaxValue)
+        {
+            var lines = new List<string>();
+            string line = "";
+            string[] words = (text ?? "").Split(' ');
+            for (int i = 0; i < words.Length; i++)
+            {
+                string longer = line.Length == 0 ? words[i] : line + " " + words[i];
+                if (line.Length == 0 || TextWidth(longer, type) <= width)
+                {
+                    line = longer;
+                    continue;
+                }
+
+                if (lines.Count + 1 == most)
+                {
+                    while (line.IndexOf(' ') >= 0 && TextWidth(line + "...", type) > width)
+                        line = line.Substring(0, line.LastIndexOf(' '));
+                    lines.Add(line.TrimEnd(' ', ',', ':', ';', '-', '.') + "...");
+                    return lines;
+                }
+
+                lines.Add(line);
+                line = words[i];
+            }
+
+            lines.Add(line);
+            return lines;
         }
 
         private static TextMeshProUGUI Ruler(UiType type)

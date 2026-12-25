@@ -19,7 +19,7 @@ namespace BitSorter.View
         /// <summary>The object's name, which the tests look for.</summary>
         public const string RootName = "Workbench keys";
 
-        private const float Pad = 22f, TitleHeight = 44f, HeadingHeight = 34f, RowHeight = 26f, CapWidth = 150f, ColumnGap = 28f,
+        private const float Pad = 22f, TitleHeight = 44f, HeadingHeight = 34f, RowHeight = 26f, LineHeight = 17f, CapWidth = 150f, ColumnGap = 28f,
             MostWidth = 1800f;
 
         /// <summary>Which headings each column holds, by their place in <see cref="KeyMap.Groups"/>, as <see cref="KeyMap.Columns"/> names them.</summary>
@@ -45,7 +45,9 @@ namespace BitSorter.View
 
         private ShellPopup _popup;
         private VisualElement[] _columns;
-        private float _height;
+        private VisualElement _body;
+        private SchematicPalette _palette;
+        private float _height, _filledFor = -1f;
         private ScrollView _scroll;
 
         /// <summary>Whether it is up.</summary>
@@ -82,46 +84,67 @@ namespace BitSorter.View
             body.style.flexShrink = 0f;
             map._scroll.Add(body);
 
+            map._palette = palette;
+            map._body = body;
             map._columns = new VisualElement[Columns.Length];
-            float tallest = 0f;
             for (int c = 0; c < Columns.Length; c++)
             {
                 var column = new VisualElement { name = "column " + c, pickingMode = PickingMode.Ignore };
                 column.style.position = Position.Absolute;
+                body.Add(column);
+                map._columns[c] = column;
+            }
+
+            return map;
+        }
+
+        /// <summary>
+        /// The columns filled for ones <paramref name="wide"/> wide, a line's words on as many lines as they need: they ended
+        /// in "..." in a window too narrow for them, and nothing said the rest.
+        /// </summary>
+        private void Fill(float wide)
+        {
+            if (Mathf.Approximately(wide, _filledFor))
+                return;
+            _filledFor = wide;
+            float tallest = 0f;
+            for (int c = 0; c < Columns.Length; c++)
+            {
+                VisualElement column = _columns[c];
+                column.Clear();
                 float y = 0f;
                 foreach (int g in Columns[c])
                 {
                     KeyMapGroup group = KeyMap.Groups[g];
-                    Label heading = ShellTheme.Label("heading", group.Title, UiType.Caption, palette.TextDim, bold: true);
+                    Label heading = ShellTheme.Label("heading", group.Title, UiType.Caption, _palette.TextDim, bold: true);
                     ShellTheme.Place(heading, 0f, y + 8f, -1f, 22f);
                     column.Add(heading);
                     y += HeadingHeight;
 
                     foreach (KeyMapEntry entry in group.Entries)
                     {
-                        VisualElement cap = ShellTheme.KeyCap(entry.Cap, palette, always: true);
+                        int lines = UiTheme.Lines(entry.Says, wide - CapWidth - 6f, UiType.Caption).Count;
+                        VisualElement cap = ShellTheme.KeyCap(entry.Cap, _palette, always: true);
                         cap.style.top = y + (RowHeight - UiTheme.ControlsHeight) * 0.5f;
                         cap.style.left = 0f;
                         column.Add(cap);
-                        Label says = ShellTheme.Label("says", entry.Says, UiType.Caption, palette.Text);
-                        ShellTheme.Place(says, CapWidth, y, -1f, RowHeight);
+                        Label says = ShellTheme.Label("says", entry.Says, UiType.Caption, _palette.Text);
+                        says.style.whiteSpace = WhiteSpace.Normal;
+                        float tall = RowHeight + (lines - 1) * LineHeight;
+                        ShellTheme.Place(says, CapWidth, y, -1f, tall);
                         says.style.right = 0f;
-                        ShellTheme.Ellipsis(says);
                         column.Add(says);
-                        y += RowHeight;
+                        y += tall;
                     }
 
                     y += 6f;
                 }
 
                 tallest = Mathf.Max(tallest, y);
-                body.Add(column);
-                map._columns[c] = column;
             }
 
-            map._height = TitleHeight + tallest + Pad;
-            body.style.height = tallest + Pad;
-            return map;
+            _height = TitleHeight + tallest + Pad;
+            _body.style.height = tallest + Pad;
         }
 
         /// <summary>Opens it in the middle of the window, or shuts it if it is up: what <c>?</c> does.</summary>
@@ -137,6 +160,7 @@ namespace BitSorter.View
             float window = Screen.width / scale, tall = Screen.height / scale;
             float width = Mathf.Min(MostWidth, window - 2f * UiTheme.Margin);
             float column = (width - 2f * Pad - (Columns.Length - 1) * ColumnGap) / Columns.Length;
+            Fill(column);
             for (int c = 0; c < _columns.Length; c++)
                 ShellTheme.Place(_columns[c], Pad + c * (column + ColumnGap), 0f, column, _height - TitleHeight - Pad);
 

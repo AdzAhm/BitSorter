@@ -31,6 +31,7 @@ namespace BitSorter.View
             _circuitName = WaveRenameField.Build(_shell, transform, palette, CircuitNamed, WaveRenameField.CircuitNameName,
                 "NAME THE NEW CIRCUIT", "letters, digits and spaces");
             _openMenu = DocumentMenu.Build(_shell, transform, palette, OpenDocument);
+            _sampleMenu = SampleMenu.Build(_shell, transform, palette, ShowSample, OpenOpenMenu);
         }
 
         /// <summary>Every document's key the save holds, MY CIRCUIT's whether it has been kept yet or not.</summary>
@@ -119,6 +120,17 @@ namespace BitSorter.View
             ProgressStore store = Store();
             _openMenu?.Open(UnderTheFileChip(), Documents.InOrder(DocumentKeys(), store != null ? store.Recent : null), _sample == 0 ? _documentKey : null);
         }
+
+        /// <summary>
+        /// The header's name of what is open: a list to choose from, the circuit open, the samples and OPEN. A click on it stepped
+        /// to the next sample, so a student who clicked their own circuit's name found another circuit in its place.
+        /// </summary>
+        public void OpenSampleMenu() => _sampleMenu?.Open(UnderTheChip(SampleButton), DocumentCaption(), _sample);
+
+        /// <summary>The list under the header's name of what is open.</summary>
+        public SampleMenu SampleMenu => _sampleMenu;
+
+        private SampleMenu _sampleMenu;
 
         /// <summary>FILE, NEW: a name asked for, a free one offered.</summary>
         public void AskNewCircuit()

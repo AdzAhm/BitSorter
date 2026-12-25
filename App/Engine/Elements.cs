@@ -1055,6 +1055,7 @@ namespace UnityEngine.UIElements
     public class Button : TextElement
     {
         public event Action clicked;
+        internal override char Sort => 'b';
         public Button() : this(null) { }
         public Button(Action clicked) { this.clicked = clicked; focusable = true; }
 

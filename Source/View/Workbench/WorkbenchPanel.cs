@@ -1610,6 +1610,7 @@ namespace BitSorter.View
             }
             DrawOverlay();
             RefreshInspector();
+            TickInspectorCard();
             RefreshTranscript();
             RefreshHierarchy();
             RefreshPartsPanel();
@@ -1621,6 +1622,7 @@ namespace BitSorter.View
             TickLock();
             TickRewriteQuestion();
             TickFoot();
+            TickEmpty();
             TickZoomSliders();
             RefreshCode();
 
@@ -1717,6 +1719,7 @@ namespace BitSorter.View
             BuildInspector(palette);
             BuildPartsPanel(palette);
             BuildBreadcrumb();
+            BuildEmpty(palette);
             BuildLesson(palette);   // the tutorial's steps and the first-time hints, along the circuit window's foot (Part 15f)
             BuildZoomSliders(palette);
             Fit();
@@ -1948,7 +1951,7 @@ namespace BitSorter.View
             RebuildStage(keepViews: false);
             BuildPartsPanel(SchematicPalette.Current);
 
-            SetText(_description, Says());
+            Describe(Says());
             SetText(_sampleButton, ChipCaption(_sample));
             ShowExerciseControls();
             SliderEnd(_model.End);
@@ -1966,6 +1969,7 @@ namespace BitSorter.View
             _exportMenu.Close();
             _fileMenu.Close();
             _openMenu?.Close();
+            _sampleMenu?.Close();
             _choiceMenu?.Close();
             _programLoader?.Close();
             _circuitName?.Close();
@@ -2355,7 +2359,9 @@ namespace BitSorter.View
             _moment.Write(TimeText.Tenths(_model.Time, _model.End), _model.Unit);
             SetText(_timeLabel, _moment.Moment);
 
-            SetText(_chipLabel, ChipLine());
+            string chip = ChipLine();
+            SetText(_chipLabel, chip);
+            DressChip(chip);
 
             RefreshPlayLabel();
             PlaceDigits();
@@ -2557,10 +2563,30 @@ namespace BitSorter.View
             SchematicPalette palette)
         {
             Button button = UiTheme.Button_(name, parent, caption, out label, type, ButtonRole.Secondary);
-            Outline((Image)button.targetGraphic, palette.Outline, palette.Ground);
+            button.targetGraphic = Outline((Image)button.targetGraphic, palette.Outline, palette.Ground);
+            button.colors = Under(button.colors, palette);
             label.color = palette.Text;
             label.transform.SetAsLastSibling();
             return button;
+        }
+
+        /// <summary>
+        /// A drawn button's fill under the pointer and pressed, as the page's own stylesheet shows the shell's (App/page/style.css):
+        /// the text's colour over the ground at the same two shares. A tint multiplies, so each is a share of the ground.
+        /// </summary>
+        private static ColorBlock Under(ColorBlock colours, SchematicPalette palette)
+        {
+            Color Tint(float share)
+            {
+                Color wanted = Color.LerpUnclamped(palette.Ground, palette.Text, share);
+                float Of(float to, float from) => to / Mathf.Max(from, 0.01f);
+                return new Color(Of(wanted.r, palette.Ground.r), Of(wanted.g, palette.Ground.g), Of(wanted.b, palette.Ground.b));
+            }
+
+            colours.highlightedColor = Tint(0.13f);
+            colours.pressedColor = Tint(0.24f);
+            colours.selectedColor = Color.white;
+            return colours;
         }
 
         /// <summary>A button's key in a cap just left of it, for one with no room over it.</summary>
@@ -2595,7 +2621,7 @@ namespace BitSorter.View
         /// Makes <paramref name="image"/> a filled rounded shape in <paramref name="edge"/> with one a
         /// hair smaller in <paramref name="fill"/> over it: an outline that is the same on any ground.
         /// </summary>
-        private static void Outline(Image image, Color edge, Color fill)
+        private static Image Outline(Image image, Color edge, Color fill)
         {
             image.sprite = ProceduralSprites.Panel(PanelStyle.Filled);
             image.type = Image.Type.Sliced;
@@ -2605,6 +2631,7 @@ namespace BitSorter.View
             inside.sprite = ProceduralSprites.Panel(PanelStyle.Filled);
             inside.raycastTarget = false;
             UiTheme.Stretch(inside.rectTransform, EdgeWidth);
+            return inside;
         }
 
         /// <summary>A label on the stage, its pivot at <paramref name="at"/> (stage units, y down) as its alignment says.</summary>

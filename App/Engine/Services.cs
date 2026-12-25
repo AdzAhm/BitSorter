@@ -91,6 +91,9 @@ namespace UnityEngine
                 return MathF.Max(unity, MathF.Min(LeastScale * _density, MathF.Min(width / LeastWidth, height / LeastHeight)));
             }
         }
+
+        /// <summary>How many of the page's own pixels a unit is, however sharp the screen: what says whether words can be read.</summary>
+        public static float PagePixelsPerUnit => UnitScale / _density;
     }
 
     public enum FullScreenMode { ExclusiveFullScreen, FullScreenWindow, MaximizedWindow, Windowed }
