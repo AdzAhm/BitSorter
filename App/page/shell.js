@@ -1,4 +1,8 @@
 // The page's copy of the shell: each frame the view says what changed, a line a change, and asks where things came out.
+// The logo, which is the page's own drawing (index.html, by App/logo/make.mjs): what the view calls these shows it. Never on a
+// sheet of its own, as a line is drawn: Chromium left the strip round the header's undrawn over the start page in a picture of it.
+const LOGO = { 'logo mark': ['#bs-b', '0 0 128 128'], 'logo name': ['#bs-wm', '0 0 4078 732'] };
+const SVG = 'http://www.w3.org/2000/svg';
 const END = '\u001e', BAR = '\u001f';
 
 export class Shell {
@@ -48,6 +52,15 @@ export class Shell {
       e.append(f);
       e._first = 1;
     } else if (sort === 's') e.classList.add('s');
+    if (LOGO[name]) {
+      const s = document.createElementNS(SVG, 'svg'), use = document.createElementNS(SVG, 'use');
+      use.setAttribute('href', LOGO[name][0]);
+      s.setAttribute('viewBox', LOGO[name][1]);
+      s.style.cssText = 'display:block;width:100%;height:100%;fill:currentColor';
+      s.append(use);
+      e.append(s);
+      e._first = 1;
+    }
     this.byId.set(id, e);
     return e;
   }

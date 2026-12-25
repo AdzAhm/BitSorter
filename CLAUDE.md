@@ -503,6 +503,12 @@ stretch that way.
   order by depth and left a tie in depth to chance, which once made one 4.x
   capture in three differ where two bits' trails crossed.
 
+- **The logo is the sorted b** (Ahmad's choice, 2026-12-25): seven pieces in order round a face whose eyes are a 0 and a 1, the
+  last standing up as the b's stem, and the name in Outfit's letters beside it. `App/logo/make.mjs` draws it and writes every
+  copy -- `icon.svg`, `icon.png`, `favicon.ico` (the Windows program's icon too) and the page's own in `index.html` -- so change it
+  there and run it. The view only leaves room for it (`BrandView`), and the page puts its drawing there (`shell.js`). Its colours are
+  its own in every look; the name takes the look's text colour.
+
 - **SHORTCUT KEYS in Settings hides every key beside a button** (`KeyCaps`, asked
   2026-10-26): the caps beside the workbench's buttons -- the uGUI ones by their
   alpha (`KeyCapView`, never by switching themselves off), the shell's by
