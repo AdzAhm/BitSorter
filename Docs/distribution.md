@@ -4,14 +4,15 @@ How to publish BitSorter, and what each place needs from you.
 
 ## Where each version lives
 
-The current version is **6.0.0**, the SystemVerilog simulator. Its one source is
+The current version is **6.1.0**, the SystemVerilog simulator. Its one source is
 `BitSorterVersion` in `App/Carried.props`: the start page's version line and the credits read
 it, and a test holds the README and this file to it.
 
 | Version | Where |
 |---|---|
-| 6.0.0, in a browser | GitHub Pages, <https://adzahm.github.io/BitSorter/>, from 2026-12-25 |
-| 6.0.0, on Windows | A zip attached to its GitHub release, holding `BitSorter.exe` alone |
+| In a browser | GitHub Pages, <https://adzahm.github.io/BitSorter/>. It has all that 6.1.0 has since 2026-12-25, and says 6.0.0 until it is next published |
+| 6.1.0, on Windows | A zip attached to its GitHub release, holding `BitSorter.exe` alone |
+| 6.0.0, on Windows | The same. It has a security bug that 6.1.0 fixes (`Docs/release/6.1.0/notes.md`) |
 | 5.1.0, the last made with Unity | A zip attached to its GitHub release |
 | 4.0.0, the puzzle game | Unity Play, as it was released. It is not republished; its source is the `v4.0.0` tag |
 
@@ -74,7 +75,7 @@ gh release create v6.0.0 <zip> --verify-tag --latest --notes-file <notes>
 ```
 
 The program is not signed, so the notes give the SHA-256 of the zip and of `BitSorter.exe` (`Get-FileHash <file>`), under
-"Before you download": it is how someone handed a copy tells the real one from a fake.
+"Before you download" on the release page: it is how someone handed a copy tells the real one from a fake.
 
 `-a` stores an author and a date. `git push` on its own does not push tags. `--verify-tag`
 refuses to run unless the tag is already on GitHub, and `--latest` is what makes the README's

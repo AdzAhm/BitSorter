@@ -51,3 +51,7 @@ Debt: the download does not read the Unity version's Windows save, is not signed
 ## The DATA switch gone (2026-12-25)
 Ahmad's choice. With it went the PRIVACY section, whose line still said, wrongly since 5.1, that Settings reports which exercises people
 get stuck on, and the empty class the view called in place of Unity's analytics. 6.0.0 as released has the switch and the line.
+
+## 6.1.0 (2026-12-25)
+Ahmad's yes to the number and the Windows release: pull requests 187 to 197, the fix of 6.0.0's opened-file bug among them. The site
+already had all of it and says 6.0.0 until it is next published, which waits for a yes of its own.

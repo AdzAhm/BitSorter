@@ -2,7 +2,7 @@
 
   <!-- What a program that runs the view carries: the exercises and the version. -->
   <PropertyGroup>
-    <BitSorterVersion>6.0.0</BitSorterVersion>
+    <BitSorterVersion>6.1.0</BitSorterVersion>
   </PropertyGroup>
 
   <ItemGroup>
