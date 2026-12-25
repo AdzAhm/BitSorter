@@ -28,6 +28,21 @@ namespace BitSorter.View
         /// <summary>What a fitted circuit leaves at its window's top in a short window: the strip TIDY and CODE stand in.</summary>
         private float FitClear => ShellLayout.IsShort(Window) ? 36f : 0f;
 
+        /// <summary>
+        /// The fit made over the strip as a hint or the tutorial comes up, and as before once it is down -- but never under a
+        /// press or a part in hand, which would be let go somewhere else than they were aimed.
+        /// </summary>
+        private void TickFoot()
+        {
+            if (_viewState == null || _canvasPointer.Held || _editor?.InHand != null)
+                return;
+            float foot = LessonInset();
+            if (Mathf.Approximately(foot, _viewState.Foot))
+                return;
+            _viewState.Resize(_viewState.Window, FitClear, foot);
+            ApplyView();
+        }
+
         private bool? _tabsShort;
 
         /// <summary>The waves' buttons in their order, each with its width.</summary>

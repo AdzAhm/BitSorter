@@ -42,3 +42,9 @@ graphics card (the page already asks for it; Windows decides, and a launch flag 
 Tried before it went up in Firefox 162 and in WebKitGTK 2.52.6, Safari's engine on Linux, beside Chromium: a sample played, the wheel's
 zoom, RUN TO, the code editor, SETTINGS, the pipelined processor, and the page loaded again. Safari itself, a phone and a touch screen
 have not been tried. The Unity site is kept as the branch `gh-pages-5.1.0`.
+
+## A hint off the circuit, and the download released (2026-12-25)
+The first hint a new student met stood on the fitted circuit's last output. A fit now keeps clear of the strip where it would reach
+under it (`SchematicView.Foot`), and goes back when the strip does; a view moved by hand is left. The code, the zoom slider and the
+controller's diagram already kept clear. In a laptop's window the circuit is drawn smaller while a hint is up.
+Debt: the download does not read the Unity version's Windows save, is not signed, and has not run on macOS.

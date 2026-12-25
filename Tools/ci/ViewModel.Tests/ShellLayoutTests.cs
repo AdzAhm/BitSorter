@@ -278,6 +278,54 @@ namespace BitSorter.ViewModel.Tests
         }
 
         [Test]
+        public void AFitOverTheStripAtTheFoot_IsMadeOnlyWhereItWouldReachUnderIt()
+        {
+            Vec2 window = new Vec2(800f, 400f), home = new Vec2(16f, 10f);
+
+            var low = new SchematicView(window, home, new Vec2(300f, 100f));
+            Vec2 centred = low.Offset;
+            low.Resize(window, foot: 70f);
+            Assert.AreEqual(centred, low.Offset, "clear of the strip already, it does not move");
+
+            var tall = new SchematicView(window, home, new Vec2(300f, 300f));
+            tall.Resize(window, foot: 70f);
+            Assert.IsTrue(tall.IsFitted);
+            Assert.AreEqual(1f, tall.Zoom, "room over the strip at its own size: it moves up and stays as large");
+            Assert.LessOrEqual(tall.Offset.y + 300f, 330f + 1e-3f, "over the strip");
+            Assert.GreaterOrEqual(tall.Offset.y, 10f - 1e-3f, "and in the window");
+
+            var full = new SchematicView(window, home, new Vec2(300f, 380f));
+            Vec2 whole = full.Offset;
+            full.Resize(window, foot: 70f);
+            Assert.IsTrue(full.IsFitted);
+            Assert.Less(full.Zoom, 1f, "no room at its own size: smaller");
+            Assert.LessOrEqual(full.Offset.y + 380f * full.Zoom, 330f + 1e-3f, "and over the strip");
+            full.Resize(window);
+            Assert.AreEqual(1f, full.Zoom);
+            Assert.AreEqual(whole, full.Offset, "the strip down, the fit is as it was");
+        }
+
+        [Test]
+        public void TheStripAtTheFoot_MovesNothingTheStudentPlaced_NorFitsIntoASliver()
+        {
+            Vec2 window = new Vec2(800f, 400f), home = new Vec2(16f, 10f);
+            var zoomed = new SchematicView(window, home, new Vec2(760f, 380f));
+            zoomed.ZoomAbout(new Vec2(400f, 200f), 3);
+            float zoom = zoomed.Zoom;
+            Vec2 corner = zoomed.Offset;
+            zoomed.Resize(window, foot: 70f);
+            Assert.AreEqual(zoom, zoomed.Zoom);
+            Assert.AreEqual(corner, zoomed.Offset, "a view zoomed by hand stays where it was put");
+            zoomed.Fit();
+            Assert.LessOrEqual(zoomed.Offset.y + 380f * zoomed.Zoom, 330f + 1e-3f, "and FIT, pressed, fits over the strip");
+
+            var sliver = new SchematicView(new Vec2(800f, 120f), home, new Vec2(300f, 300f));
+            float before = sliver.Zoom;
+            sliver.Resize(new Vec2(800f, 120f), foot: 70f);
+            Assert.AreEqual(before, sliver.Zoom, "a window with next to nothing left over the strip fits as if there were none");
+        }
+
+        [Test]
         public void ABlankDrawing_StartsAtTheWindowsCorner_AsAPageDoes_AndOnceItHasPartsTheFitCentresIt()
         {
             var view = new SchematicView(new Vec2(800f, 400f), new Vec2(16f, 10f), new Vec2(60f, 60f), blank: true);
