@@ -94,7 +94,8 @@ namespace BitSorter.Board
                     placed[part.Id] = at;
                     outlines.Add(PartGeometry.Placed(_project, part, at));
                 }
-                return module with { Layout = module.Layout with { Parts = placed } };
+                Module laid = module with { Layout = module.Layout with { Parts = placed } };
+                return kept.Count == module.Parts.Count ? WithLanes(laid) : laid;
             }
 
             private string KeyFor(Module module, Part part, Dictionary<string, int> ordinals)

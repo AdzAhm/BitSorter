@@ -529,7 +529,7 @@ namespace BitSorter.View
             VisualElement one = wide ? columns : Stack(columns, first: true), other = wide ? columns : _homeLook.Columns == 1 ? one : Stack(columns, first: false);
 
             VisualElement start = Column(one, "START", palette, first: true);
-            Item(start, StartNewItem, "NEW CIRCUIT", AskNewCircuit, palette);
+            Item(start, StartNewItem, "NEW CIRCUIT", AskNewCircuitHere, palette);
             Item(start, StartOpenItem, "OPEN A CIRCUIT", OpenOpenMenu, palette);
             Item(start, StartImportItem, "IMPORT A PROJECT", () => FileChosen(FileImport.Picks ? FileAction.ImportFiles : FileAction.ImportPickedFolder), palette);
             Heading(start, "HELP", palette, 28f, _homeLook.Words);

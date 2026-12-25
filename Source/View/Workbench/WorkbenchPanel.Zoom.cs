@@ -9,7 +9,7 @@ namespace BitSorter.View
     /// The zoom controls (Part 15h-4d, asked 2026-10-29: "a small zoom slider ... not working on its own"), each the zoom its
     /// window already has, never one of its own, and so moved by the wheel, the keys, FIT, a step inside and a new run too:
     /// <list type="bullet">
-    /// <item>the circuit's, a slider at its window's lower right, its knob smaller than the time slider's -- a drag zooms
+    /// <item>the circuit's, a slider at its window's upper left, its knob smaller than the time slider's -- a drag zooms
     /// about the window's middle through <see cref="SchematicView.ZoomTo"/>, even in the zoom's ratio
     /// (<see cref="ZoomSlider"/>), from as far out as the wheel goes to as far in; down over code;</item>
     /// <item>the waves', a range bar at the right end of their legend's row (<see cref="WaveRangeBar"/>, Ahmad's drawing): a
@@ -31,7 +31,7 @@ namespace BitSorter.View
         private double _rangeFrom, _rangeTo;
         private bool _rangeHeld;
 
-        /// <summary>The circuit's zoom slider, at its window's lower right.</summary>
+        /// <summary>The circuit's zoom slider, at its window's upper left.</summary>
         public ShellSlider CircuitZoom => _circuitZoom;
 
         /// <summary>The waves' range bar, at the right end of their legend's row.</summary>
@@ -43,6 +43,7 @@ namespace BitSorter.View
             _circuitZoom.lowValue = 0f;
             _circuitZoom.highValue = 1f;
             Absolute(_circuitZoom, ZoomSliderWidth);
+            _circuitZoom.style.top = 8f + (CrumbHeight - ZoomSliderHeight) * 0.5f;
             _circuitPanel.Add(_circuitZoom);
             _circuitZoom.Changed += at =>
             {
@@ -96,13 +97,12 @@ namespace BitSorter.View
                 Shown(_circuitZoom, shown);
                 if (shown)
                 {
-                    // Clear of the strip along the window's foot while a hint or the tutorial is up.
-                    float bottom = 12f + LessonInset();
-                    if (!Mathf.Approximately(_circuitZoom.resolvedStyle.bottom, bottom))
-                    {
-                        _circuitZoom.style.right = 12f;
-                        _circuitZoom.style.bottom = bottom;
-                    }
+                    // In the strip a fitted circuit leaves at the top (FitClear), past the way back out of a block: at the lower
+                    // right it stood on the first exercise's output, and took the press that would have drawn a wire to it.
+                    float crumbs = _breadcrumb != null && _breadcrumb.style.display != DisplayStyle.None ? _breadcrumb.layout.xMax : 0f;
+                    float left = 12f + (float.IsNaN(crumbs) ? 0f : crumbs);
+                    if (!Mathf.Approximately(_circuitZoom.style.left.value.value, left))
+                        _circuitZoom.style.left = left;
                     if (!_circuitZoom.Dragging)   // derived from the drag, never a flag that a lost drag could leave set
                     {
                         float at = ZoomSlider.ToSlider(_viewState.Zoom, _viewState.Floor, SchematicView.MaxZoom);

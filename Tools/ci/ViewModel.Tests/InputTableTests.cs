@@ -177,8 +177,10 @@ namespace BitSorter.ViewModel.Tests
         {
             WorkbenchSession session = Session();
             InputTable table = InputTable.Of(session.Project);
-            Assert.IsFalse(table.TryAllCombinations(out _, out string none), "nothing chosen");
+            Assert.IsFalse(table.TryCount(out _, out string none), "nothing chosen");
             StringAssert.Contains("Choose", none);
+            Assert.IsTrue(table.TryAllCombinations(out Stimulus every, out string unchosen), unchosen);
+            Assert.AreEqual(32, every.Tracks.Max(t => t.Steps.Count), "with none chosen, every combination of every input");
 
             table = table.Choose(0).Choose(1);
             Assert.IsTrue(table.Columns.All(c => c.Chosen));

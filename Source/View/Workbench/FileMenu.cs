@@ -46,6 +46,12 @@ namespace BitSorter.View
         /// <summary>The written testbench turned into the stimulus, so the inputs are set on the waves (Part 13c, 13d).</summary>
         ConvertTestbench,
 
+        /// <summary>Everything the student has made, saved as one file.</summary>
+        BackUp,
+
+        /// <summary>Such a file brought back, added to what is here or in its place, as asked.</summary>
+        BringBack,
+
         /// <summary>The run held to ModelSim's dump of the exported project, the first difference shown (Part 15i-5).</summary>
         CompareModelSim,
     }
@@ -83,6 +89,8 @@ namespace BitSorter.View
             menu._importFiles = menu.Item(ActionItem + FileAction.ImportFiles, "IMPORT A PROJECT'S FILES", () => onChoose?.Invoke(FileAction.ImportFiles),
                 breakBefore: true);
             menu._importPicked = menu.Item(ActionItem + FileAction.ImportPickedFolder, "IMPORT A PROJECT'S FOLDER", () => onChoose?.Invoke(FileAction.ImportPickedFolder));
+            menu.Item(ActionItem + FileAction.BackUp, "BACK UP ALL MY WORK", () => onChoose?.Invoke(FileAction.BackUp), breakBefore: true);
+            menu.Item(ActionItem + FileAction.BringBack, "BRING BACK A BACKUP", () => onChoose?.Invoke(FileAction.BringBack));
             menu._convert = menu.Item(ActionItem + FileAction.ConvertTestbench, "CONVERT TESTBENCH TO STEPS ON THE WAVES",
                 () => onChoose?.Invoke(FileAction.ConvertTestbench), breakBefore: true);
             return menu;

@@ -1864,6 +1864,10 @@ namespace BitSorter.ViewModel
         public EditResult SetInput(string port, long from, long until, LogicVec value) =>
             Replayed(Editor.SetInput(port, from, until, value), from);
 
+        /// <summary>An input given <paramref name="value"/> over the stretch <paramref name="setting"/> found it in, and replayed; nothing, and no step, for the value it has.</summary>
+        public EditResult SetInput(InputSetting setting, LogicVec value) =>
+            setting.Value.HasValue && setting.Value.Value.Equals(value) ? EditResult.Ok() : SetInput(setting.Port, setting.From, setting.Until, value);
+
         /// <summary>A one-bit input flipped over the stretch <paramref name="at"/> is in (<see cref="BoardEditor.InvertInput(string, long, out long)"/>), and replayed.</summary>
         public EditResult InvertInput(string port, long at)
         {

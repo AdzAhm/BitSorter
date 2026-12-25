@@ -133,10 +133,15 @@ namespace BitSorter.View
         private SampleMenu _sampleMenu;
 
         /// <summary>FILE, NEW: a name asked for, a free one offered.</summary>
-        public void AskNewCircuit()
+        public void AskNewCircuit() => AskNewCircuit(UnderTheFileChip());
+
+        /// <summary>The start page's NEW CIRCUIT: the name asked for under the button pressed, not across the window under FILE.</summary>
+        private void AskNewCircuitHere() => AskNewCircuit(StartPageShowing ? UnderTheChip(StartNewItem) : UnderTheFileChip());
+
+        private void AskNewCircuit(UnityEngine.Vector2 at)
         {
             _renamingCircuit = false;
-            _circuitName?.Open(Documents.FreeName(DocumentKeys()), UnderTheFileChip(), "NAME THE NEW CIRCUIT");
+            _circuitName?.Open(Documents.FreeName(DocumentKeys()), at, "NAME THE NEW CIRCUIT", "CREATE");
         }
 
         /// <summary>FILE, RENAME: the circuit open's name asked for again; MY CIRCUIT's may not be.</summary>
@@ -149,7 +154,7 @@ namespace BitSorter.View
             }
 
             _renamingCircuit = true;
-            _circuitName?.Open(Documents.NameOf(_documentKey), UnderTheFileChip(), "RENAME THIS CIRCUIT");
+            _circuitName?.Open(Documents.NameOf(_documentKey), UnderTheFileChip(), "RENAME THIS CIRCUIT", "RENAME");
         }
 
         private void CircuitNamed(string name)

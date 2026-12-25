@@ -148,10 +148,13 @@ puts it back. A row in a group stays in its group, and a group's name carries th
 group. The order you make is kept while the circuit is open, through edits of the circuit
 too.
 
+**An input's value** is beside the circuit: click the input, then **0** or **1**, or type a
+bus's value. It holds for the stretch of time the playhead is in.
+
 **INPUTS,** beside WAVES, gives the inputs as a table you type in: a column per input,
 a bus one column in binary, hex or decimal, and a row per moment something changes.
-Choose columns by their names, then **ALL COMBINATIONS** fills in every combination of
-them, **COUNT** counts a bus up and **CLOCK** makes one a clock; **+ ROW**, **STEP** and
+**ALL COMBINATIONS** fills in every combination of the inputs, or of the columns you chose
+by their names; **COUNT** counts a bus up and **CLOCK** makes one a clock; **+ ROW**, **STEP** and
 **END** do the rest, and `Ctrl`+`Z` takes any of it back. A design imported with its
 testbench shows what the testbench applies, read only, with **CONVERT** beside it to turn
 that into rows you can edit.
@@ -335,9 +338,12 @@ The **FILE** menu keeps your circuits and takes a project's files in and gives t
   you wrote. Your testbench runs as written, `$display` and all. Anything the import could
   not read is listed in the TRANSCRIPT with its file and line. An import takes up to 200
   files, 4 MB a file and 16 MB in all, and up to 200 modules.
-- **Convert.** While your testbench drives the inputs, they cannot be set on the waves.
+- **Convert.** While your testbench drives the inputs, they cannot be set in INPUTS.
   CONVERT records what the testbench drove and makes it steps you can edit; it says first
   what it will not keep, and `Ctrl`+`Z` undoes it.
+- **Back up.** BACK UP ALL MY WORK saves every circuit and solved exercise as one file, and
+  BRING BACK A BACKUP opens one, on this computer or another: added to what is there, or in
+  its place. A browser keeps your work only until its site data is cleared.
 - **Export.** EXPORT PROJECT saves a zip of every file the project is, with a `run.do`:
   unzip it, and in ModelSim type `do run.do`.
 - **Compare with ModelSim.** The `run.do` also has ModelSim save every signal to

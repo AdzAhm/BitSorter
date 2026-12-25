@@ -24,6 +24,7 @@ namespace BitSorter.View
         private const float ItemHeight = 38f, Gap = 4f, Pad = 8f, NoteLine = 24f, NoteCharacter = 8.5f;
 
         private ShellPopup _popup;
+        private ShellPanel _shell;
         private SchematicPalette _palette;
         private float _itemWidth;
         private readonly List<ShellButton> _items = new List<ShellButton>();
@@ -50,6 +51,7 @@ namespace BitSorter.View
             var menu = host.AddComponent<T>();
             menu._popup = new ShellPopup(shell, name, palette);
             menu._palette = palette;
+            menu._shell = shell;
             menu._itemWidth = itemWidth;
             return menu;
         }
@@ -131,8 +133,19 @@ namespace BitSorter.View
             return new Vector2(_itemWidth + 2f * Pad, y - Gap + Pad);
         }
 
+        /// <summary>
+        /// Whether a press off the menu closes it and is still a press on what is under it. For a card that only says something,
+        /// where the press is meant for the button under it: CHECK pressed with an exercise's brief up only closed the brief.
+        /// </summary>
+        protected void LetPressesThrough(bool through) => _popup.TakesPresses = !through;
+
+        /// <summary>The button that puts the menu up, whose own press is left to it: it closes the menu it opened.</summary>
+        public VisualElement Opener { get; set; }
+
         /// <summary>Shuts it.</summary>
         public void Close() => _popup?.Close();
+
+        private static bool Within(VisualElement element, VisualElement of) => element != null && of != null && (element == of || of.Contains(element));
 
         private void Awake() => UiEscape.Join(this);
 
@@ -141,6 +154,12 @@ namespace BitSorter.View
         private void Update()
         {
             Keyboard keyboard = UiText.Keyboard;
+            if (IsOpen && !_popup.TakesPresses && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+            {
+                VisualElement under = _shell.PickAt(Mouse.current.position.ReadValue());
+                if (!Within(under, _popup.Panel) && !Within(under, Opener))
+                    Close();
+            }
             if (IsOpen && keyboard != null && keyboard.escapeKey.wasPressedThisFrame && UiEscape.TryTake(this))
                 Close();
         }

@@ -4,8 +4,7 @@
 
 module route_the_bit (
     input logic in,
-    output logic binOne,
-    output logic binZero
+    output logic out
 );
-    INV #(.Tpdlh(1), .Tpdhl(1)) g1 (.A(in), .Z(binOne));
+    INV #(.Tpdlh(1), .Tpdhl(1)) g1 (.A(in), .Z(out));
 endmodule

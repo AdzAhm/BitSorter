@@ -521,6 +521,40 @@ namespace BitSorter.PlayMode.Tests
         }
 
         /// <summary>
+        /// The pipelined processor fitted, its pins' names too small to read: each stage is named inside itself instead, whole
+        /// and full size on the screen; zoomed in, the pins' names are back.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AProcessorSeenWhole_NamesItsBlocksToRead_AndItsPinsCloseUp()
+        {
+            yield return TestScene.Load();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            workbench.ShowSample(System.Array.FindIndex(BitSorter.ViewModel.WorkbenchSamples.Chip.ToArray(), s => s.Name == "Pipelined RISC-V"));
+            workbench.Pause();
+            yield return null;
+            yield return null;
+
+            TextMeshProUGUI[] Shown() => Object.FindObjectsByType<TextMeshProUGUI>(FindObjectsSortMode.None)
+                .Where(l => l.isActiveAndEnabled && l.transform.parent?.name is "schematic" or "words").ToArray();
+            string[] stages = { "fetch", "imem", "if_id", "decode", "id_ex", "execute", "ex_mem", "dmem", "mem_wb" };
+            TextMeshProUGUI[] whole = Shown();
+            foreach (string stage in stages)
+            {
+                TextMeshProUGUI name = whole.SingleOrDefault(l => l.text == stage);
+                Assert.IsNotNull(name, $"{stage} is named, at {workbench.Zoom}: {string.Join(" ", whole.Select(l => l.text).Take(40))}");
+                Assert.AreEqual(1f, name.rectTransform.localScale.x * workbench.Zoom, 1e-3f, stage + " is full size, whatever the zoom");
+            }
+            Assert.IsFalse(whole.Any(l => l.text == "stall"), "no pin's name, too small to read");
+
+            workbench.CircuitZoom.value = 1f;
+            yield return null;
+            yield return null;
+            TextMeshProUGUI[] close = Shown();
+            Assert.IsTrue(close.Any(l => l.text == "stall"), "the pins named close up");
+            Assert.IsFalse(close.Any(l => l.text == "imem"), "and the block by its module, over it");
+        }
+
+        /// <summary>
         /// A block's port names are written inside its box, each beside its pin -- its outputs' as well
         /// as its inputs'. Read from what TextMeshPro laid out, against the part's outline.
         /// </summary>
@@ -541,10 +575,10 @@ namespace BitSorter.PlayMode.Tests
             yield return null;
 
             TextMeshProUGUI[] labels = Object.FindObjectsByType<TextMeshProUGUI>(FindObjectsSortMode.None)
-                .Where(label => label.transform.parent != null && label.transform.parent.name == "schematic")
+                .Where(label => label.transform.parent != null && label.transform.parent.name is "schematic" or "words")
                 .ToArray();
             Assert.IsNotEmpty(labels, "sanity: the circuit's labels are under its drawing");
-            RectTransform schematic = (RectTransform)labels[0].transform.parent;
+            RectTransform schematic = (RectTransform)labels.First(l => l.transform.parent.name == "schematic").transform.parent;
 
             // Where a point of a label is in the drawing's own units, y down.
             Vec2 InDrawing(TextMeshProUGUI label, Vector3 local)

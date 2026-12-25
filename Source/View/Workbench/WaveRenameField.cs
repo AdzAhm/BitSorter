@@ -32,11 +32,15 @@ namespace BitSorter.View
         /// <summary>The field a circuit's name is asked in, by FILE, NEW and RENAME (Part 15a).</summary>
         public const string CircuitNameName = "Workbench circuit name";
 
+        /// <summary>What the name of the button under a field ends with, after the field's own.</summary>
+        public const string DoesSuffix = " does";
+
         private const float Width = 320f, Pad = 12f, TitleHeight = 24f, FieldHeight = 38f;
 
         private ShellPopup _popup;
         private Label _title;
         private TextField _field;
+        private UnityEngine.UIElements.Button _does;
         private Action<string> _onRename;
 
         /// <summary>Whether it is up.</summary>
@@ -74,18 +78,26 @@ namespace BitSorter.View
                     rename.Close();
             });
             rename._popup.Panel.Add(rename._field);
+
+            rename._does = ShellTheme.Button(name + DoesSuffix, "", palette, () => rename.Confirm(rename._field.value), UiType.Caption);
+            ShellTheme.MarkPrimary(rename._does, true, palette);
+            ShellTheme.Place(rename._does, Pad, Pad + 30f + FieldHeight + 8f, Width - 2f * Pad, FieldHeight);
+            rename._popup.Panel.Add(rename._does);
             return rename;
         }
 
         /// <summary>
         /// Opens the field holding <paramref name="name"/>, its corner at <paramref name="screenPoint"/>, with
-        /// the keyboard -- titled <paramref name="title"/> when it says what it is for each time, as SET does.
+        /// the keyboard -- titled <paramref name="title"/> when it says what it is for each time, as SET does, and with a button
+        /// under it saying <paramref name="does"/>, which does what Enter does, when that is given.
         /// </summary>
-        public void Open(string name, Vector2 screenPoint, string title = null)
+        public void Open(string name, Vector2 screenPoint, string title = null, string does = null)
         {
             if (title != null)
                 _title.text = title;
-            _popup.Open(screenPoint, new Vector2(Width, Pad + 30f + FieldHeight + Pad));
+            _popup.Open(screenPoint, new Vector2(Width, Pad + 30f + FieldHeight + (does != null ? 8f + FieldHeight : 0f) + Pad));
+            _does.text = does ?? "";
+            _does.style.display = does != null ? DisplayStyle.Flex : DisplayStyle.None;
             _field.SetValueWithoutNotify(name ?? "");
             // The frame after, its text all chosen: + CODE and MAKE BLOCK open it under the pointer, on their own click.
             ShellPanel.FocusAfterTheKey(_field, selectAll: true);

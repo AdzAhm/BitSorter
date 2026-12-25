@@ -158,7 +158,10 @@ namespace BitSorter.ViewModel
                     fields.Add(new InspectorField("width", "WIDTH", Int(port.Width), "bits, 1 to " + BoardRules.MaxWidth));
                     says = port.Direction == PortDirection.Output
                         ? "What the circuit gives out, and a row in the waveform."
-                        : "What the testbench drives: change its values on the waveform.";
+                        : m.Name != project.Top ? "Its value comes from what the block is wired to."
+                        : project.Settings?.Exercise != null ? "The exercise's test gives it its values; the INPUTS tab lists them."
+                        : project.Bench != null ? "The written testbench gives it its values."
+                        : "Set its value here, or one for each moment in the INPUTS tab.";
                     if (m.Name == project.Top && port.Direction == PortDirection.Input && project.Stimulus != null)
                     {
                         ClockTrack clock = ClockOf(project.Stimulus, port.Name);
@@ -610,10 +613,10 @@ namespace BitSorter.ViewModel
             return last == '.' || last == '!' || last == '?' || last == ':' || last == ')' ? s : s + ".";
         }
 
-        private static string Time(long value, string unit) => value.ToString(CultureInfo.InvariantCulture) + " " + unit;
+        internal static string Time(long value, string unit) => value.ToString(CultureInfo.InvariantCulture) + " " + unit;
 
         /// <summary>A value as it would be typed: its width and its bits, as 4'b0101; empty for none.</summary>
-        private static string Value(LogicVec? value) =>
+        internal static string Value(LogicVec? value) =>
             value is LogicVec v ? v.Width.ToString(CultureInfo.InvariantCulture) + "'b" + v.Format(Radix.Binary) : "";
 
         private static string Primitive(EngineGate kind) => kind.ToString().ToUpperInvariant();
@@ -622,7 +625,7 @@ namespace BitSorter.ViewModel
         // The stimulus an input has
         // -----------------------------------------------------------------
 
-        private static ClockTrack ClockOf(Stimulus stimulus, string port)
+        internal static ClockTrack ClockOf(Stimulus stimulus, string port)
         {
             foreach (ClockTrack clock in stimulus.Clocks)
                 if (clock.Port == port)
@@ -631,7 +634,7 @@ namespace BitSorter.ViewModel
         }
 
         /// <summary>Whether <paramref name="port"/>'s steps are a reset's: 1 from the start, and 0 from one time on.</summary>
-        private static bool TryRelease(Stimulus stimulus, string port, out long release)
+        internal static bool TryRelease(Stimulus stimulus, string port, out long release)
         {
             release = 0;
             foreach (Track track in stimulus.Tracks)

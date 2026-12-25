@@ -3,14 +3,13 @@
   "title": "Route the bit",
   "order": 110,
   "chapter": 1,
-  "goal": "binOne must read 1 while in is 0. binZero is free: leave it alone.",
-  "hint": "in is the opposite of what binOne wants.",
+  "goal": "out must always be the opposite of in: 1 while in is 0, and 0 while in is 1.",
+  "hint": "joining them straight across would copy the value. Something between has to turn it over.",
   "inputs": [
-    {"name": "in", "values": "0"}
+    {"name": "in", "values": "01"}
   ],
   "outputs": [
-    {"name": "binOne", "values": "1"},
-    {"name": "binZero", "values": "x"}
+    {"name": "out", "values": "10"}
   ],
   "parts": [
     {"kind": "Not", "count": 1}

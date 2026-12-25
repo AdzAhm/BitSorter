@@ -18,7 +18,7 @@ namespace BitSorter.ViewModel
         public const string ExerciseId = "route-the-bit";
 
         /// <summary>The ports it names, as the exercise has them.</summary>
-        public const string In = "in", Out = "binOne";
+        public const string In = "in", Out = "out";
 
         public enum Step { TakeTheNot, PutItDown, WireIn, WireOut, Check, Done }
 
@@ -28,10 +28,10 @@ namespace BitSorter.ViewModel
             switch (step)
             {
                 case Step.TakeTheNot: return "Take the NOT: click it in PARTS, on the left.";
-                case Step.PutItDown: return "Click the canvas between in and binOne to put it down there.";
+                case Step.PutItDown: return "Click the canvas between in and out to put it down there.";
                 case Step.WireIn: return "Draw a wire: press on in's pin, and let go on the NOT's input pin.";
-                case Step.WireOut: return "Now one from the NOT's output pin to binOne's pin.";
-                case Step.Check: return "Press CHECK, at the top right, to grade the circuit.";
+                case Step.WireOut: return "Now one from the NOT's output pin to the pin of out.";
+                case Step.Check: return "Press CHECK, at the top right. It tries in at 0 and then at 1.";
                 default: return "Solved. EXERCISES has the rest of them, one after another.";
             }
         }

@@ -1308,6 +1308,110 @@ namespace BitSorter.PlayMode.Tests
             StimulusEdits.ValueAt(workbench.Session.Project.Stimulus, port, time)?.Format(Radix.Binary);
 
         /// <summary>
+        /// CHECK pressed with an exercise's brief up checks at once, as the brief goes: the first press only closed it, and a new
+        /// student pressed CHECK and saw nothing checked. GOAL's own press puts the brief up and takes it down.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator CheckPressedUnderTheBrief_Checks()
+        {
+            yield return TestScene.LoadSimulator();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            workbench.OpenExercise("half-adder");
+            for (int frame = 0; frame < 10 && !workbench.ExerciseCard.IsOpen; frame++)
+                yield return null;
+            yield return null;
+            Assert.IsTrue(workbench.ExerciseCard.IsOpen, "sanity: its brief is up");
+
+            Vector2 At(string name) => ShellPanel.ScreenPointOf(ShellPanel.Find<UnityEngine.UIElements.VisualElement>(name));
+            yield return ClickAtScreen(At(ExerciseCard.GoalName));
+            Assert.IsTrue(workbench.ExerciseCard.IsOpen, "a press on the brief is the brief's");
+            yield return ClickAtScreen(At(WorkbenchPanel.GoalButton));
+            Assert.IsFalse(workbench.ExerciseCard.IsOpen, "GOAL takes it down");
+            yield return ClickAtScreen(At(WorkbenchPanel.GoalButton));
+            Assert.IsTrue(workbench.ExerciseCard.IsOpen, "and puts it up");
+
+            Assert.IsNull(workbench.LastGrade, "sanity: nothing checked yet");
+            yield return ClickAtScreen(At(WorkbenchPanel.CheckButton));
+            Assert.IsNotNull(workbench.LastGrade, "one press checks");
+            Assert.IsFalse(workbench.ExerciseCard.IsOpen, "and the brief is gone");
+        }
+
+        /// <summary>The start page's NEW CIRCUIT asks the name under itself, with a CREATE to press: it was asked under FILE, across the window, for Enter alone.</summary>
+        [UnityTest]
+        public IEnumerator NewCircuit_OnTheStartPage_AsksItsNameThere_AndCreateMakesIt()
+        {
+            yield return TestScene.LoadSimulator();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            workbench.ShowHome();
+            yield return null;
+            yield return null;
+            var button = ShellPanel.Find<UnityEngine.UIElements.VisualElement>(WorkbenchPanel.StartNewItem);
+            yield return ClickAtScreen(ShellPanel.ScreenPointOf(button));
+            yield return null;
+            Rect pressed = ShellPanel.ScreenRectOf(button), field = ShellPanel.ScreenRectOf(workbench.CircuitNameField.Field);
+            Assert.IsTrue(workbench.CircuitNameField.IsOpen);
+            Assert.Less(Mathf.Abs(field.xMin - pressed.xMin), pressed.width, "beside the button pressed");
+            Assert.Less(field.yMax, pressed.yMin, "and under it");
+
+            yield return ClickAtScreen(ShellPanel.ScreenPointOf(ShellPanel.Find<UnityEngine.UIElements.VisualElement>(
+                WaveRenameField.CircuitNameName + WaveRenameField.DoesSuffix)));
+            yield return null;
+            Assert.IsFalse(workbench.StartPageShowing);
+            Assert.AreEqual(Documents.KeyOf("circuit1"), workbench.DocumentKey, "the name offered, taken");
+        }
+
+        /// <summary>
+        /// An input selected on the circuit is set beside it, 0 or 1, and the circuit answers at the moment shown; a bus is typed;
+        /// a gate, and an exercise's input, have no such control.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AnInputSelected_IsSetBesideTheCircuit()
+        {
+            yield return TestScene.LoadSimulator();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            workbench.ShowSample(1);   // the reference: a, b, s[3:0], d and en
+            yield return null;
+            workbench.Pause();
+            workbench.Session.Finish();
+            workbench.Seek(0.0);
+            yield return null;
+            Module top = workbench.Session.Project.TopModule;
+            CanvasTarget Input(string name) => new CanvasTarget(CanvasTargetKind.Part, part: top.Parts.First(p => p.Name == name).Id);
+
+            workbench.Editor.Selection.Pick(Input("a"), extend: false, toggle: false);
+            yield return null;
+            yield return null;
+            Assert.IsNotNull(workbench.InputSetting, "a can be set");
+            string to = workbench.InputSetting.Is(true) ? "0" : "1";
+            ShellPanel.Submit(ShellPanel.Find<UnityEngine.UIElements.Button>(to == "1" ? WorkbenchPanel.InputOneName : WorkbenchPanel.InputZeroName));
+            yield return null;
+            yield return null;
+            Assert.AreEqual(to, InputAt(workbench, "a", 0));
+            Assert.IsTrue(workbench.InputSetting.Is(to == "1"), "and the control says so");
+
+            workbench.Editor.Selection.Pick(Input("s"), extend: false, toggle: false);
+            yield return null;
+            yield return null;
+            UnityEngine.UIElements.TextField typed = ShellPanel.Find<UnityEngine.UIElements.TextField>(WorkbenchPanel.InputValueName);
+            Assert.IsNotNull(typed, "a bus is typed");
+            workbench.SetSelectedInput("9");
+            yield return null;
+            Assert.AreEqual("1001", InputAt(workbench, "s", 0));
+            workbench.SetSelectedInput("8'd77");
+            Assert.AreEqual("1001", InputAt(workbench, "s", 0), "a value too wide changes nothing");
+            Assert.IsNotEmpty(workbench.ChipText, "and is said");
+
+            workbench.OpenExercise("half-adder");
+            yield return null;
+            workbench.ExerciseCard.Close();
+            top = workbench.Session.Project.TopModule;
+            workbench.Editor.Selection.Pick(Input("a"), extend: false, toggle: false);
+            yield return null;
+            yield return null;
+            Assert.IsNull(workbench.InputSetting, "an exercise's test gives its inputs their values");
+        }
+
+        /// <summary>
         /// The INPUTS tab (Part 15g): a bus value typed into its cell in hex, ALL COMBINATIONS of two inputs chosen by their
         /// columns' names, Ctrl+Z taking that back in one step -- and in an exercise, the table refusing an edit in the
         /// document's words, as SET does.
@@ -4003,6 +4107,7 @@ namespace BitSorter.PlayMode.Tests
 
             var circuit = workbench.CircuitZoom;
             Assert.AreEqual(UnityEngine.UIElements.DisplayStyle.Flex, circuit.resolvedStyle.display, "up over a circuit");
+            Assert.Less(circuit.layout.yMax, 36f, "in the strip a fitted circuit leaves at the top, on no part");
             float fitted = circuit.value;
             workbench.ZoomAboutTheMiddleForTests(3);
             yield return null;

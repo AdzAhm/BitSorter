@@ -151,6 +151,8 @@ namespace BitSorter.View
             _inspection = inspection;
             _inspectorBody.Clear();
             _barInputs.Clear();
+            _setting = null;
+            _settingControl = null;
             _applyButton = _revertButton = null;
 
             bool one = inspection != null, none = !one && parts + wires == 0;
@@ -170,6 +172,11 @@ namespace BitSorter.View
 
             if (one)
             {
+                // An input's value comes first: what a student selects one to change.
+                _settingControl = InputControl(inspection.Part, ShellLayout.SideWidth - 2f * PanelPad);
+                if (_settingControl != null)
+                    _inspectorBody.Add(_settingControl);
+
                 foreach (InspectorField field in inspection.Fields)
                 {
                     TextField input = ShellTheme.Field(InspectorFieldName(field.Key), field.Hint, palette, _ => InspectorApply(),
@@ -239,6 +246,12 @@ namespace BitSorter.View
             {
                 ShellTheme.Place(_barSays, PanelPad, y, inside, says);
                 y += says + FieldGap;
+            }
+
+            if (_settingControl != null)
+            {
+                ShellTheme.Place(_settingControl, PanelPad, y, inside, InputControlHeight);
+                y += InputControlHeight + FieldGap;
             }
 
             bool right = false;

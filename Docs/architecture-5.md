@@ -1796,6 +1796,9 @@ re-hosted in them, 11b-3 the popups moved into the shell.
 that panel is folded, as a laptop's window opens; H folds the side panels, then the dock, then opens them all
 (`ShellFolds.Next`). What follows is how it was first built.
 
+An input's own value stands first in it (`WorkbenchPanel.InputValue.cs`, 2026-12-25): 0 and 1, or a field for a bus, over the
+stretch the playhead is in, which its label says; never on a clock, in an exercise or under a written testbench.
+
 **As built in Part 11b-2**: the inspector, docked (`WorkbenchPanel.Inspector.cs`). The popover of Part 10c is gone.
 
 - **Two places, always there, as Ahmad chose**: the **bar** under the toolbar holds all of it -- the title, the line
@@ -3001,10 +3004,9 @@ Assets/Resources/Exercises, so its progress and its migrated board carry over (1
 - **Its words are new**: an input or an output, never a source or a bin; nanoseconds, never ticks; the K-map exercises
   say their function, as there is no truth-table panel to point at. Each goal of a first time says so -- a time limit
   and the TIMING tab, the clock, a register, a circuit to open on, a block.
-  - **Route the bit keeps its ports' names**, `binOne` and `binZero`, which the save's migration gave the level's board,
-    so the board a student left there opens again in it. Its second output was the one `-` of the thirty -- a 4.x bin
-    that had to stay empty -- and is free (`x`) now: an output nothing drives reads z, not "empty", and leaving it
-    alone is what the goal asks.
+  - **Route the bit is `in` and `out`**, and `out` the opposite of `in` at both its values (2026-12-25). It had kept the
+    level's bins, `binOne` and `binZero`, the second free and to be left alone, and gave `in` one value, so a new
+    student's first circuit was graded without ever changing.
   - **Two time limits could not be missed with the parts given**: the slow lane's and balance the paths', whose stock
     had no more gates than the limit had nanoseconds. Part 15g made both matter (see "As built in Part 15g-1"); out of
     step's and the long way round's could always be missed.
@@ -3146,7 +3148,7 @@ the board's own editor and printed.
   is up, marked seen in `hintsSeen` as it goes up (ids ending in 5, beside 4.x's), and taken down with GOT IT. The
   #90 review found the glitch rule firing on a narrow pulse, and the glitch and z hints never coming on code.
 - **The guided tutorial** (`GuidedTutorial`): on route the bit, from the start page's TUTORIAL and HELP's. Take the NOT,
-  put it down, wire in to it and it to binOne, CHECK. Its step is read off the document and what is in hand every frame,
+  put it down, wire in to it and it to out, CHECK. Its step is read off the document and what is in hand every frame,
   so nothing blocks input and deleting the NOT or an undo goes back by itself; it lights the NOT in PARTS and then
   CHECK, the steps between being on the canvas, and SKIP stops it. It has the strip while it runs.
 - **The three kinds of teaching** -- an exercise's goal and hint, the first-time hints, the tutorial -- are held apart by
@@ -3279,7 +3281,8 @@ without code, for buses as well as bits (2026-10-28): a double-click on the wave
   output it checks. An edit is refused in the document's words -- `BoardEditor.ExerciseDrivesTheInputs`, now one constant
   for SET and the table -- and with a written testbench, `BoardRules.BenchDrivesTheInputs`.
 - **The tab** (`WorkbenchPanel.Inputs.cs`) sits beside WAVES, the other tabs a tab further right. Its header has + ROW,
-  STEP, ALL COMBINATIONS, COUNT, CLOCK and END; a column's name chooses it, its radix under the name changes that. The
+  STEP, ALL COMBINATIONS (every input but clocks and resets, with no column chosen, since 2026-12-25: it refused, and a
+  new student had chosen none), COUNT, CLOCK and END; a column's name chooses it, its radix under the name changes that. The
   wheel scrolls the rows, Shift with it the columns. An edit that changes nothing -- a field let go as it was, a value the
   input already holds, the end it has -- commits nothing and is no undo step (`StimulusEdits.Same`), and a value the input
   holds already says so. A cell finds its row by its moment and its column by its port, and the table is made again before
@@ -3938,7 +3941,8 @@ compatible with everything and not working on its own"; for the waves, Ahmad dre
 zoom/unzoom and move it to move through the wave").
 - **Never a zoom of their own.** Each moves its window's own view through the calls the wheel makes, and reads it back
   every frame it is not held, so the wheel, + and -, FIT, F, a step inside, a new run and the minimap all move it.
-- **The circuit's slider** (`WorkbenchPanel.Zoom.cs`), a shell slider at the window's lower right with a knob smaller
+- **The circuit's slider** (`WorkbenchPanel.Zoom.cs`), a shell slider at the window's upper left since 2026-12-25 (its
+  lower right until then, over an exercise's last output) with a knob smaller
   than the time slider's (`ShellSlider`'s knob is a parameter now): a drag zooms about the window's middle with
   `SchematicView.ZoomTo`, which `ZoomAbout`'s notches now go through, its scale even in the zoom's ratio
   (`ZoomSlider`) from `SchematicView.Floor` -- as far out as the wheel goes -- to `MaxZoom`. Clear of the strip along
@@ -4075,6 +4079,18 @@ samples in 15h-6"; the program, 2026-11-01: "all of these examples").
   pipelined top, then 207 parts and 384 wires in one tall column no fit could read, 8 ms; the
   single-cycle datapath 100 parts, 2 ms; with GATES, the multicycle controller -- the most any opens, 1,004 parts and
   1,709 wires -- 333 ms, the single-cycle's 468 parts 104 ms. Nothing on the desktop wants a cap.
+
+**As built 2026-12-25: the pipelined processor to read** (the council's seventh, ahmad's "do all 7"). Fitted in a laptop's
+window its words were two pixels tall and its stages in no order.
+- **Laid out by hand** (`WorkbenchProcessors.Arranged`, `pcpu`): the stages and the registers between them in a row, each at
+  the height that runs its wires straight out of the one before.
+- **Lanes** (`RtlLanes.cs`): a drawing laid out wholly by hand gives each wire that would run through a part, or along
+  another net's wire, a way round -- a column, a clear height, a column -- kept as its bends. The automatic route turns
+  once, so what was fed back ran through every stage between; 17 wires of the single-cycle datapath and 25 of the
+  multicycle one ran through parts, and none and one do now. No other drawing is routed differently. 40 to 150 ms each.
+- **A block named from afar** (`WorkbenchPanel.BlockNames.cs`): once a pin's name would be under six units tall on the
+  screen, a block shows one name inside it, twelve units at any zoom -- its module's without the beginning they all share,
+  its own where a module is used twice -- if it fits; closer, its pins' names and its module over it are back.
 
 **As built in Part 15h-6b: tall drawings wrap, and GATES capped in a browser** (Ahmad's choices, 2026-11-01: wrap "now,
 in 15h-6"; the cap "with a small addition that it gives a hint/warning to download the desktop version for the bigger

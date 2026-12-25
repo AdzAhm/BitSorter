@@ -454,7 +454,9 @@ namespace BitSorter.ViewModel
             return StimulusEdits.TryRemoveRow(_stimulus, at.Time, out edited, out refusal);
         }
 
-        /// <summary>ALL COMBINATIONS: every combination of the chosen inputs, a <see cref="Step"/> apart from 0, the first chosen the most significant.</summary>
+        /// <summary>ALL COMBINATIONS: every combination of the chosen inputs, a <see cref="Step"/> apart from 0, the first the most significant.
+        /// With none chosen it is of every input there is, which is what a truth table wants -- but a clock, whose values are its
+        /// period's, and beside a clock a reset, whose pulse starts the registers.</summary>
         public bool TryAllCombinations(out Stimulus edited, out string refusal)
         {
             edited = null;
@@ -464,6 +466,17 @@ namespace BitSorter.ViewModel
             foreach (InputColumn column in Columns)
                 if (column.Chosen)
                     ports.Add((column.Port, column.Width));
+            if (ports.Count == 0)
+            {
+                foreach (InputColumn column in Columns)
+                    if (column.IsInput && !column.IsClock && !(_stimulus.Clocks.Count > 0 && Inspector.TryRelease(_stimulus, column.Port, out long _)))
+                        ports.Add((column.Port, column.Width));
+                if (ports.Count == 0)
+                {
+                    refusal = "There is no input here to fill in but a clock or a reset: click a column's name to choose it anyway.";
+                    return false;
+                }
+            }
             return Changes(StimulusEdits.TryFillCombinations(_stimulus, ports, 0, Step, out edited, out refusal), ref edited);
         }
 

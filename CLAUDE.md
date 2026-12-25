@@ -205,7 +205,7 @@ assembler here.
   rejected there because the edits that remove things take wires with them, so
   their inverses are snapshots of part of the board anyway.
 
-- **The save is `progress.json`, `format: 5`** (`ProgressStore`): the documents
+- **The save is `progress.json`, `format: 5`** (`ProgressStore`; FILE's backup is that same file, `ProgressStore.Backup.cs`): the documents
   under `projects`, what is open and recent, the solves and first-time hints by
   name, the bests, the locked and the imported, each sample's program, and the
   code typed into a document's written modules and not applied, by module
@@ -361,7 +361,9 @@ assembler here.
   testbench gives the inputs as a vector table to type in -- a column per input,
   a bus one column in its own radix, BIN, HEX or DEC; a row per moment something
   changes, an empty cell no change -- with + ROW, STEP, ALL COMBINATIONS, COUNT
-  and CLOCK on the columns chosen by their names, and END; each edit one undo
+  and CLOCK on the columns chosen by their names (ALL COMBINATIONS with none chosen: every input but clocks and, beside
+  one, resets), and END; an input selected on the circuit is set in the inspector too, over the stretch the playhead is in
+  (`InputSetting`, `WorkbenchPanel.InputValue.cs`); each edit one undo
   step, replayed as SET's is; read only in an exercise, its test's rows and the
   values it wants shown, an edit refused in the document's words; and read only under
   a written testbench, what it applies as CONVERT would record it from a run of it, its
@@ -672,7 +674,7 @@ assembler here.
   a rename, gone with a delete): it asks first, is one undo step, and locks it again --
   not refused by the lock, since it puts the circuit back rather than changing it by
   hand; unlocked, Ctrl+Z brings the changes back. **Each window's zoom has a control of its own, never a
-  zoom of its own** (Part 15h-4d): the circuit's a slider at its window's lower right,
+  zoom of its own** (Part 15h-4d): the circuit's a slider at its window's upper left,
   even in the zoom's ratio (`ZoomSlider`), down over code; the waves' a range bar at
   the legend row's right end (`WaveRangeBar`, `WaveRange`, in the shape Ahmad drew from a
   scrollbar, on its side) -- a trough for the whole run and a thumb as long as the share

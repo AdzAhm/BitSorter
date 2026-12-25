@@ -32,11 +32,11 @@ namespace BitSorter.View
         /// <summary>What the chip says while the browser refuses to write the save, which the page tries again (BrowserSave.Trouble).</summary>
         public const string BrowserRefusesTheSave =
             "The browser could not save, so what you do now is held only in this window. Its storage may be full. " +
-            "FILE, EXPORT keeps a copy.";
+            "FILE, BACK UP ALL MY WORK keeps a copy.";
 
         /// <summary>What the chip says in a browser that keeps nothing for this page.</summary>
         public const string BrowserKeepsNothing =
-            "This browser saves nothing here, so your circuits go when this page closes. FILE, EXPORT keeps a copy.";
+            "This browser saves nothing here, so your circuits go when this page closes. FILE, BACK UP ALL MY WORK keeps a copy.";
 
         /// <summary>The question to reload, as the save is found held: after another window's save, or after a save not read.</summary>
         public const string ReloadQuestion =
