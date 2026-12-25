@@ -229,7 +229,7 @@ namespace UnityEngine.UIElements
         {
             Out.Append(what).Append(id);
             if (rest != null)
-                Out.Append('\u001f').Append(rest);
+                Out.Append('\u001f').Append(rest.Replace('\u001e', '\ufffd'));   // a file's own words may have one, which would end this change and begin another
             Out.Append('\u001e');
             _laid = false;
             _pickedFrame = -1;
