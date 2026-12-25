@@ -170,6 +170,7 @@ namespace BitSorter.View
             _barInputs.Clear();
             _quick.Clear();
             _quickInputs.Clear();
+            _setting = null;
 
             bool one = inspection != null;
             _applyButton.style.display = _revertButton.style.display = one ? DisplayStyle.Flex : DisplayStyle.None;
@@ -207,6 +208,12 @@ namespace BitSorter.View
             }
 
             float y = 0f, inside = ShellLayout.SideWidth - 2f * PanelPad;
+            if (InputControl(inspection.Part, inside) is VisualElement set)
+            {
+                ShellTheme.Place(set, PanelPad, y, inside, InputControlHeight);
+                _quick.Add(set);
+                y += InputControlHeight + QuickGap;
+            }
             foreach (InspectorField field in inspection.Quick)
             {
                 string key = field.Key;

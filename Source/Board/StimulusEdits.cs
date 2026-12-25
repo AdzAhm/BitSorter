@@ -400,7 +400,7 @@ namespace BitSorter.Board
                 bits += width;
             if (bits > MaxCombinationBits)
             {
-                refusal = $"Those inputs are {bits} bits between them: every combination of more than {MaxCombinationBits} is over a thousand rows.";
+                refusal = $"Those inputs are {bits} bits between them: every combination of more than {MaxCombinationBits} is over a thousand rows. Click the names of fewer columns.";
                 return false;
             }
 

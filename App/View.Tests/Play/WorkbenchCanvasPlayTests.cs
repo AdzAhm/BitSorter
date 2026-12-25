@@ -1309,6 +1309,57 @@ namespace BitSorter.PlayMode.Tests
             StimulusEdits.ValueAt(workbench.Session.Project.Stimulus, port, time)?.Format(Radix.Binary);
 
         /// <summary>
+        /// An input selected on the circuit is set beside it, 0 or 1, and the circuit answers at the moment shown; a bus is typed;
+        /// a gate, and an exercise's input, have no such control.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AnInputSelected_IsSetBesideTheCircuit()
+        {
+            yield return TestScene.LoadSimulator();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            workbench.ShowSample(1);   // the reference: a, b, s[3:0], d and en
+            yield return null;
+            workbench.Pause();
+            workbench.Session.Finish();
+            workbench.Seek(0.0);
+            yield return null;
+            Module top = workbench.Session.Project.TopModule;
+            CanvasTarget Input(string name) => new CanvasTarget(CanvasTargetKind.Part, part: top.Parts.First(p => p.Name == name).Id);
+
+            workbench.Editor.Selection.Pick(Input("a"), extend: false, toggle: false);
+            yield return null;
+            yield return null;
+            Assert.IsNotNull(workbench.InputSetting, "a can be set");
+            string to = workbench.InputSetting.Is(true) ? "0" : "1";
+            ShellPanel.Submit(ShellPanel.Find<UnityEngine.UIElements.Button>(to == "1" ? WorkbenchPanel.InputOneName : WorkbenchPanel.InputZeroName));
+            yield return null;
+            yield return null;
+            Assert.AreEqual(to, InputAt(workbench, "a", 0));
+            Assert.IsTrue(workbench.InputSetting.Is(to == "1"), "and the control says so");
+
+            workbench.Editor.Selection.Pick(Input("s"), extend: false, toggle: false);
+            yield return null;
+            yield return null;
+            UnityEngine.UIElements.TextField typed = ShellPanel.Find<UnityEngine.UIElements.TextField>(WorkbenchPanel.InputValueName);
+            Assert.IsNotNull(typed, "a bus is typed");
+            workbench.SetSelectedInput("9");
+            yield return null;
+            Assert.AreEqual("1001", InputAt(workbench, "s", 0));
+            workbench.SetSelectedInput("8'd77");
+            Assert.AreEqual("1001", InputAt(workbench, "s", 0), "a value too wide changes nothing");
+            Assert.IsNotEmpty(workbench.ChipText, "and is said");
+
+            workbench.OpenExercise("half-adder");
+            yield return null;
+            workbench.ExerciseCard.Close();
+            top = workbench.Session.Project.TopModule;
+            workbench.Editor.Selection.Pick(Input("a"), extend: false, toggle: false);
+            yield return null;
+            yield return null;
+            Assert.IsNull(workbench.InputSetting, "an exercise's test gives its inputs their values");
+        }
+
+        /// <summary>
         /// The INPUTS tab (Part 15g): a bus value typed into its cell in hex, ALL COMBINATIONS of two inputs chosen by their
         /// columns' names, Ctrl+Z taking that back in one step -- and in an exercise, the table refusing an edit in the
         /// document's words, as SET does.
