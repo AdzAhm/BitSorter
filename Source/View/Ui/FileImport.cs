@@ -225,6 +225,9 @@ namespace BitSorter.View
             BitSorterPickFiles(0, 1, (int)MaxDumpSize, (int)MaxDumpSize);
         }
 
+        /// <summary>Opens the page's picker for one backup, far larger than any file a project has.</summary>
+        public static void PickBackup() => BitSorterPickFiles(0, 1, (int)ProgressStore.MostBackup, (int)ProgressStore.MostBackup);
+
         /// <summary>
         /// The newest .vcd in the Import folder or a folder in it, or null: where a desktop finds ModelSim's dump. Too large a
         /// one is still the newest, for COMPARE to say so rather than reach past it to an older one.

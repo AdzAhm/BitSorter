@@ -182,7 +182,7 @@ namespace BitSorter.View
     /// kept beside it first, as <c>progress.json.unreadable</c>, for anyone who wants to recover it by
     /// hand. And a save is never written over the file it replaces: see <see cref="Save"/>.
     /// </remarks>
-    public sealed class ProgressStore
+    public sealed partial class ProgressStore
     {
         private readonly string _path;
         private readonly HashSet<string> _completed = new HashSet<string>(StringComparer.Ordinal);
@@ -383,35 +383,6 @@ namespace BitSorter.View
                 if (file == null)
                     return;
 
-                // Null rather than empty when the key is absent, which is the JsonUtility trap this
-                // format was shaped around. Each array is guarded on its own.
-                if (file.completed != null)
-                {
-                    foreach (string name in file.completed)
-                    {
-                        if (!string.IsNullOrEmpty(name))
-                            _completed.Add(name);
-                    }
-                }
-
-                if (file.hintsSeen != null)
-                {
-                    foreach (string id in file.hintsSeen)
-                    {
-                        if (!string.IsNullOrEmpty(id))
-                            _hintsSeen.Add(id);
-                    }
-                }
-
-                if (file.milestones != null)
-                {
-                    foreach (string id in file.milestones)
-                    {
-                        if (!string.IsNullOrEmpty(id))
-                            _milestones.Add(id);
-                    }
-                }
-
                 LoadedFormat = file.format;
 
                 // A newer BitSorter's -- its format past this one's, or a key this one would drop as it writes -- is said as
@@ -420,42 +391,7 @@ namespace BitSorter.View
                 // written back is one string no longer than the file, as every write makes (BrowserMemoryPlayTests).
                 FromANewerVersion = BitSorter.ViewModel.SaveFile.Newer(file.format, ProjectRecord.Format, json, JsonUtility.ToJson(file));
                 _newerFrom = FromANewerVersion != null ? source : null;
-
-                // Absent in every 4.x file, so null; guarded like every key before it.
-                if (file.projects != null)
-                {
-                    foreach (SavedProject saved in file.projects)
-                    {
-                        if (saved != null && !string.IsNullOrEmpty(saved.key) && saved.project != null)
-                            Put(saved.key, saved.project);
-                    }
-                }
-
-                if (file.recent != null)
-                    foreach (string key in file.recent)
-                        if (!string.IsNullOrEmpty(key) && !_recent.Contains(key))
-                            _recent.Add(key);
-                if (file.locked != null)
-                    foreach (string key in file.locked)
-                        if (!string.IsNullOrEmpty(key) && !_locked.Contains(key))
-                            _locked.Add(key);
-                if (file.imported != null)
-                    foreach (SavedProject saved in file.imported)
-                        if (saved != null && !string.IsNullOrEmpty(saved.key) && saved.project != null && IndexOfImported(saved.key) < 0)
-                            _imported.Add(saved);
-                _lastOpen = file.lastOpen ?? "";
-                if (file.exerciseBests != null)
-                    foreach (ExerciseBestRecord best in file.exerciseBests)
-                        if (best != null && !string.IsNullOrEmpty(best.id))
-                            _exerciseBests[best.id] = (best.gates, best.settle >= 0 ? best.settle : (long?)null);
-                if (file.samplePrograms != null)
-                    foreach (SampleProgramRecord chosen in file.samplePrograms)
-                        if (chosen != null)
-                            SetSampleProgram(chosen.sample, chosen.parameter, chosen.member);
-                if (file.drafts != null)
-                    foreach (DraftRecord draft in file.drafts)
-                        if (draft != null && !string.IsNullOrEmpty(draft.key) && !string.IsNullOrEmpty(draft.module) && draft.text != null)
-                            _drafts.Add(draft);
+                Take(file);
             }
             catch (Exception exception)
             {
@@ -471,6 +407,75 @@ namespace BitSorter.View
 
                 KeepAside(source);
             }
+        }
+
+        /// <summary>What <paramref name="file"/> holds, put on what is held: nothing, as a load begins.</summary>
+        private void Take(ProgressFile file)
+        {
+            // Null rather than empty when the key is absent, which is the JsonUtility trap this
+            // format was shaped around. Each array is guarded on its own.
+            if (file.completed != null)
+            {
+                foreach (string name in file.completed)
+                {
+                    if (!string.IsNullOrEmpty(name))
+                        _completed.Add(name);
+                }
+            }
+
+            if (file.hintsSeen != null)
+            {
+                foreach (string id in file.hintsSeen)
+                {
+                    if (!string.IsNullOrEmpty(id))
+                        _hintsSeen.Add(id);
+                }
+            }
+
+            if (file.milestones != null)
+            {
+                foreach (string id in file.milestones)
+                {
+                    if (!string.IsNullOrEmpty(id))
+                        _milestones.Add(id);
+                }
+            }
+
+            // Absent in every 4.x file, so null; guarded like every key before it.
+            if (file.projects != null)
+            {
+                foreach (SavedProject saved in file.projects)
+                {
+                    if (saved != null && !string.IsNullOrEmpty(saved.key) && saved.project != null)
+                        Put(saved.key, saved.project);
+                }
+            }
+
+            if (file.recent != null)
+                foreach (string key in file.recent)
+                    if (!string.IsNullOrEmpty(key) && !_recent.Contains(key))
+                        _recent.Add(key);
+            if (file.locked != null)
+                foreach (string key in file.locked)
+                    if (!string.IsNullOrEmpty(key) && !_locked.Contains(key))
+                        _locked.Add(key);
+            if (file.imported != null)
+                foreach (SavedProject saved in file.imported)
+                    if (saved != null && !string.IsNullOrEmpty(saved.key) && saved.project != null && IndexOfImported(saved.key) < 0)
+                        _imported.Add(saved);
+            _lastOpen = file.lastOpen ?? "";
+            if (file.exerciseBests != null)
+                foreach (ExerciseBestRecord best in file.exerciseBests)
+                    if (best != null && !string.IsNullOrEmpty(best.id))
+                        _exerciseBests[best.id] = (best.gates, best.settle >= 0 ? best.settle : (long?)null);
+            if (file.samplePrograms != null)
+                foreach (SampleProgramRecord chosen in file.samplePrograms)
+                    if (chosen != null)
+                        SetSampleProgram(chosen.sample, chosen.parameter, chosen.member);
+            if (file.drafts != null)
+                foreach (DraftRecord draft in file.drafts)
+                    if (draft != null && !string.IsNullOrEmpty(draft.key) && !string.IsNullOrEmpty(draft.module) && draft.text != null)
+                        _drafts.Add(draft);
         }
 
         /// <summary>
@@ -516,6 +521,32 @@ namespace BitSorter.View
             }
         }
 
+        /// <summary>Everything held, as the save file has it, stamped <paramref name="stamp"/>.</summary>
+        private ProgressFile ToFile(string stamp)
+        {
+            var file = new ProgressFile
+            {
+                stamp = stamp,
+                completed = new string[_completed.Count],
+                hintsSeen = new string[_hintsSeen.Count],
+                milestones = new string[_milestones.Count],
+                format = ProjectRecord.Format,
+                projects = _projects.ToArray(),
+                recent = _recent.ToArray(),
+                locked = _locked.ToArray(),
+                imported = _imported.ToArray(),
+                lastOpen = _lastOpen,
+                exerciseBests = ExerciseBestRecords(),
+                samplePrograms = _samplePrograms.ToArray(),
+                drafts = _drafts.ToArray(),
+            };
+
+            _completed.CopyTo(file.completed);
+            _hintsSeen.CopyTo(file.hintsSeen);
+            _milestones.CopyTo(file.milestones);
+            return file;
+        }
+
         /// <summary>Writes the file, and says nothing if it cannot.</summary>
         /// <remarks>
         /// Never written in place. Writing over the real file empties it first, so a crash part way
@@ -547,26 +578,7 @@ namespace BitSorter.View
             try
             {
                 string stamp = Guid.NewGuid().ToString("N");
-                var file = new ProgressFile
-                {
-                    stamp = stamp,
-                    completed = new string[_completed.Count],
-                    hintsSeen = new string[_hintsSeen.Count],
-                    milestones = new string[_milestones.Count],
-                    format = ProjectRecord.Format,
-                    projects = _projects.ToArray(),
-                    recent = _recent.ToArray(),
-                    locked = _locked.ToArray(),
-                    imported = _imported.ToArray(),
-                    lastOpen = _lastOpen,
-                    exerciseBests = ExerciseBestRecords(),
-                    samplePrograms = _samplePrograms.ToArray(),
-                    drafts = _drafts.ToArray(),
-                };
-
-                _completed.CopyTo(file.completed);
-                _hintsSeen.CopyTo(file.hintsSeen);
-                _milestones.CopyTo(file.milestones);
+                ProgressFile file = ToFile(stamp);
 
                 string directory = Path.GetDirectoryName(_path);
 
@@ -646,6 +658,12 @@ namespace BitSorter.View
         /// <summary>Forgets everything, on disk as well as in memory.</summary>
         public void Clear()
         {
+            Forget();
+            Save();
+        }
+
+        private void Forget()
+        {
             _completed.Clear();
             _hintsSeen.Clear();
             _milestones.Clear();
@@ -657,7 +675,6 @@ namespace BitSorter.View
             _samplePrograms.Clear();
             _drafts.Clear();
             _exerciseBests.Clear();
-            Save();
         }
 
         /// <summary>

@@ -88,6 +88,12 @@ namespace BitSorter.View
                 case FileAction.ConvertTestbench:
                     AskConvert();
                     break;
+                case FileAction.BackUp:
+                    BackUp();
+                    break;
+                case FileAction.BringBack:
+                    PickBackup();
+                    break;
                 case FileAction.CompareModelSim:
                     CompareWithModelSim();
                     break;
@@ -112,6 +118,7 @@ namespace BitSorter.View
             if (FileImport.Picks)
             {
                 _comparing = true;
+                _bringingBack = false;
                 FileImport.PickDump();
                 return;
             }
@@ -197,6 +204,12 @@ namespace BitSorter.View
         /// <summary>Files the page has read: a dump to compare with when COMPARE asked for them, else a project to import.</summary>
         private void Picked(List<SourceFile> files)
         {
+            if (_bringingBack)
+            {
+                _bringingBack = false;
+                BringBack(files);
+                return;
+            }
             if (!_comparing)
             {
                 Import(files);
@@ -239,6 +252,7 @@ namespace BitSorter.View
         /// </summary>
         private void ChooseAndImport(bool folder)
         {
+            _bringingBack = false;
             _comparing = false;   // a COMPARE whose picker was cancelled never said so (the 15i-5 review)
             if (FileImport.Picks)
             {
