@@ -91,24 +91,47 @@ namespace BitSorter.View
             left = MenuChip(SettingsButton, "SETTINGS", left, OpenSettings, palette);
             _headerFree = left + 12f;
 
-            // SAMPLE, at the header's right, with its key beside it.
+            // What is open, at the header's right: a click lists the samples, and its key, beside it, steps to the next.
             float sampleWidth = 0f;
             for (int i = 0; i < WorkbenchSamples.Chip.Count; i++)
                 sampleWidth = Mathf.Max(sampleWidth, UiTheme.TextWidth(SampleCaption(i), UiType.Body));
             float width = sampleWidth + 40f;
             _chipTextWidth = sampleWidth;
-            _sampleButton = ShellTheme.Button(SampleButton, ChipCaption(_sample), palette, () => ShowSample(_sample + 1));
+            _sampleButton = ShellTheme.Button(SampleButton, ChipCaption(_sample), palette, OpenSampleMenu);
             ShellTheme.PlaceRight(_sampleButton, 0f, (HeaderHeight - SampleHeight) * 0.5f, width, SampleHeight);
             ShellTheme.KeyBeside(_sampleButton, SampleHeight, "S", palette);
             _header.Add(_sampleButton);
 
-            // The line describing the sample, past the menus, as far as SAMPLE's key; cut short where it runs longer.
-            _description = ShellTheme.Label("description", Says(), UiType.Label, palette.TextDim);
+            // What describes the sample, past the menus, as far as SAMPLE's key: two lines of it, cut short where it runs longer.
+            _description = ShellTheme.Label("description", "", UiType.Caption, palette.TextDim);
             ShellTheme.Place(_description, left + 12f, 0f, -1f, HeaderHeight);
             _headerEnd = width + KeyRoom + 16f;
             _description.style.right = _headerEnd;
-            ShellTheme.Ellipsis(_description);
             _header.Add(_description);
+            Describe(Says());
+        }
+
+        private string _descriptionSays = "";
+
+        /// <summary>
+        /// The header describes what is open in <paramref name="says"/>, on two lines, as many of its words as they hold. One
+        /// line held some seventy characters and most samples' and exercises' run to twice that, so nearly every one was cut.
+        /// </summary>
+        private void Describe(string says)
+        {
+            _descriptionSays = says ?? "";
+            FitDescription();
+        }
+
+        /// <summary>The description cut into its lines for the header's width as it is.</summary>
+        private void FitDescription()
+        {
+            if (_description == null)
+                return;
+            float room = Window.x - 2f * UiTheme.Margin - _headerFree - _headerEnd;
+            string fitted = string.Join("\n", UiTheme.Lines(_descriptionSays, room, UiType.Caption, most: 2));
+            if (_description.text != fitted)
+                _description.text = fitted;
         }
 
         /// <summary>How tall the header's row is: the title, its line and SAMPLE.</summary>

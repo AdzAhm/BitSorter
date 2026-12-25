@@ -1,6 +1,7 @@
 import { connect } from './core.js'; // wasm.js, or in the download native.js
 import { Drawings } from './draw.js';
 import { Shell } from './shell.js';
+import { Keys } from './keys.js';
 import * as files from './files.js';
 
 const canvas = document.getElementById('drawings'), over = document.getElementById('over'), root = document.getElementById('shell');
@@ -82,7 +83,7 @@ async function start() {
   const numbers = await app.Start(...start, regular, bold, mono);
   if (numbers !== '1,2,3') throw new Error('The faces are numbered ' + numbers);
 
-  listen(app);
+  listen(app, new Keys(root, app));
   window.bitSorter = { app, shell, drawings, frames: 0, worst: 0, spent: 0 };
   let first = true, busy = false;
   const frame = async (now) => {
@@ -101,7 +102,7 @@ async function start() {
   requestAnimationFrame(frame);
 }
 
-function listen(app) {
+function listen(app, keys) {
   const at = (e) => [e.clientX * devicePixelRatio, e.clientY * devicePixelRatio];
   let held = 0;
   addEventListener('pointermove', (e) => { if (held || !inCode(e.target)) app.Moved(...at(e), modifiers(e)); }, true);
@@ -115,6 +116,7 @@ function listen(app) {
     if (inCode(e.target)) return;
     // The keyboard is the view's to give, so a press moves it nowhere by itself; in a field it also puts the caret.
     if (e.target.tagName !== 'INPUT') e.preventDefault();
+    keys.leave();
     held |= 1 << e.button;
     app.Pressed(...at(e), e.button === 1 ? 2 : e.button === 2 ? 1 : e.button, e.detail || 1, modifiers(e));
   }, true);
@@ -160,15 +162,18 @@ function listen(app) {
   addEventListener('keydown', (e) => {
     if (inCode(document.activeElement) || browsers(e)) return;
     const field = document.activeElement?.tagName === 'INPUT';
+    if (keys.down(e, () => { app.KeyPressed('Tab', true, 0); app.KeyPressed('Tab', false, 0); })) return; // a field is let go by its Tab
     if (!field || e.code === 'Tab' || e.code === 'Enter' || e.code === 'NumpadEnter') e.preventDefault();
     if (!e.repeat || field) app.KeyPressed(named(e.code), true, modifiers(e));
   }, true);
-  addEventListener('keyup', (e) => app.KeyPressed(named(e.code), false, modifiers(e)), true);
+  addEventListener('keyup', (e) => keys.up(e) || app.KeyPressed(named(e.code), false, modifiers(e)), true);
   const lost = () => { held = 0; app.Lost(); };
   addEventListener('blur', lost);
   // Closed or put behind another tab, the page may get no more frames: what waits to be saved is saved now.
   addEventListener('pagehide', lost);
   document.addEventListener('visibilitychange', () => { if (document.hidden) lost(); });
+  // A screen reader presses a button, or goes into a field, with no mouse and no key.
+  addEventListener('click', (e) => { if (e.detail === 0 && !inCode(e.target)) keys.press(e.target.closest?.('.b')); }, true);
 }
 
 canvas.addEventListener('webglcontextlost', () => location.reload());

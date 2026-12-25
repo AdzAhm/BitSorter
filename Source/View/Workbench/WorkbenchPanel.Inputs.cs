@@ -65,11 +65,13 @@ namespace BitSorter.View
             _inputsTools.style.right = 0f;
             header.Add(_inputsTools);
 
+            _inputToolPlaces.Clear();
             float x = ToolsLeft;
             void Add(VisualElement element, float width)
             {
                 ShellTheme.Place(element, x, 5f, width, 34f);
                 _inputsTools.Add(element);
+                _inputToolPlaces.Add((element, x, width));
                 x += width + 12f;
             }
             void Caption(string text, float width)
@@ -77,6 +79,7 @@ namespace BitSorter.View
                 Label label = ShellTheme.Label("caption", text, UiType.Caption, palette.TextDim);
                 ShellTheme.Place(label, x, 0f, width, ShellLayout.DockHeaderHeight);
                 _inputsTools.Add(label);
+                _inputToolPlaces.Add((label, x, width));
                 x += width;
             }
 
@@ -104,6 +107,9 @@ namespace BitSorter.View
             ShellTheme.Ellipsis(_inputsSays);
             _inputsTools.Add(_inputsSays);
         }
+
+        /// <summary>The editing tools with where each stands and how wide it is, given the room (<see cref="LayDockTabs"/>).</summary>
+        private readonly List<(VisualElement Tool, float Left, float Width)> _inputToolPlaces = new List<(VisualElement, float, float)>();
 
         /// <summary>Where CONVERT's question goes up from INPUTS: under its button.</summary>
         private Vector2 UnderTheConvertButton()

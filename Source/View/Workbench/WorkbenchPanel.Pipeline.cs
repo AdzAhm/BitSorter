@@ -41,7 +41,7 @@ namespace BitSorter.View
         public PipelineTrace Pipeline => _pipeline;
 
         /// <summary>How much further right the dock's tools stand for the tab.</summary>
-        private float PipelineRoom => _pipeline == null ? 0f : ShellLayout.IsShort(Window) ? PipelineTabNarrow + ShortTabGap : PipelineTabWidth + 4f;
+        private float PipelineRoom => _pipeline == null ? 0f : NarrowTabs ? PipelineTabNarrow + ShortTabGap : PipelineTabWidth + 4f;
 
         /// <summary>Shows PIPELINE, as its tab does; nothing for a circuit without one.</summary>
         public void ShowPipeline()
@@ -133,7 +133,6 @@ namespace BitSorter.View
                     _pipelineTabButton.style.display = _pipeline == null ? DisplayStyle.None : DisplayStyle.Flex;
                     if (_pipeline == null && PipelineShown)
                         _dockTab = DockTab.Waves;
-                    _tabsShort = null;
                     LayDockTabs();
                 }
             }

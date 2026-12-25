@@ -342,8 +342,10 @@ stretch that way.
   (`ShellRulesTests`, which also refuses a colour literal under View/Shell and a
   value made by reflection anywhere the game runs). **A window under 900 units tall is a laptop's**
   (`ShellLayout.IsShort`, `WorkbenchPanel.Short.cs`; Ahmad's list, 2026-12-24: small words, a small circuit): the timeline
-  goes beside STEP, the run's chip into the header in the description's place, the dock's tabs closer, the dock's share 0.42,
-  and a fit keeps clear of TIDY and CODE. Only App makes one so far, by holding words to a size that reads
+  goes beside STEP, the run's chip into the header in the description's place, the dock's tabs closer and the dock's share 0.42.
+  **A window nearer square, 1440 by 900, is tall and narrow**, and its dock's tools are laid out for their room too
+  (`LayDockTabs`, by the dock's width: the tabs closer, then the waves' buttons, then no keys beside them; EXPORT ran off the
+  edge). A fit keeps clear of TIDY and CODE in every window. Only App makes one so far, by holding words to a size that reads
   (`Screen.UnitScale`): Unity's canvas makes a 16 by 9 window 1080 units tall at any size. **PARTS, the side panel and the
   dock each fold away** (Part 16d; Ahmad, 2026-11-08, "a larger view of the map"):
   an arrow on the edge facing the circuit folds its panel to a strip at the window's
@@ -561,7 +563,8 @@ stretch that way.
   either up is `PageShowing`. **The start page gives the three RISC-V processors a section
   of their own** (Part 15h-6c, Ahmad, 2026-11-02): RISC-V PROCESSORS under EXERCISES, a card each
   with its name, a line on what it shows, and SUM, FIBONACCI and ISA, each opening it on that
-  program; they are not rows of SAMPLES, though the S chip still steps through them. Each opens
+  program; they are not rows of SAMPLES, though the S key still steps through them -- a click on the chip itself, which
+  names what is open, lists the samples (`SampleMenu`): it stepped too, and a click on your own circuit's name lost it from sight. Each opens
   its waves on the rows that show it working after clk and rst, the only ports of its top
   (`WorkbenchSamples.StartingRows`, 5.1). **A
   testbench with a parameter of an enum type has a PROGRAM chip** (Part 15h-6c) at the controls'
@@ -885,7 +888,12 @@ stretch that way.
   browser's game read their click's press after the field had opened on it, as a
   press off the field, and let it go. **A shell field is not the
   event system's selection**, so `UiText.Typing` asks the shell as well
-  (`ShellPanel.Typing`). **No key moves the focus round the shell** (Part 14g): a
+  (`ShellPanel.Typing`). **Tab goes from one shell control to the next, and Enter or
+  Space presses it** (2026-12-25; `App/page/keys.js`): the page's own to do, since what stands where and what covers it is the
+  page's to say, and the view is told a mouse's press in the control's middle. Every shell `Button` is a `role=button` named by its
+  words, or by its element's name where it has none; a field lets go on its Tab (`ShellTheme.Field`); under a popup Tab goes round
+  the popup. The uGUI buttons over the circuit (TIDY, GATES, CODE, the padlock) and the code's box are not reached. **The view
+  itself moves no focus** (Part 14g): a
   click on it makes it the event system's selection, and an arrow after that was UI
   Toolkit's navigation, putting the keyboard in a field where every workbench key
   was the field's -- Left stepped no time back, Alt+Up stepped out of nothing. Its
