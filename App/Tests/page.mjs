@@ -126,6 +126,61 @@ const tests = {
     await p.mouse.click(826, 464, { delay: 40 });
     check('Ctrl+Z takes the name back', await sees(p, /^NOT g1/));
   },
+  // A browser that will not write says so while there is still something to export, and a write that works later ends it.
+  async 'a save the browser refuses is said'(p) {
+    if (program) return;
+    const card = (await words(p)).find((w) => w.text === 'MY CIRCUIT' && w.y > 200);
+    await p.mouse.click(card.x, card.y, { delay: 40 });
+    await p.waitForTimeout(400);
+    check('nothing is said while saving works', !(await find(p, /could not save/i)));
+    await p.evaluate(() => {
+      window.told = 0;
+      const put = IDBObjectStore.prototype.put, tell = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (...a) { window.told++; return tell.apply(this, a); };
+      IDBObjectStore.prototype.put = function () { throw new DOMException('full', 'QuotaExceededError'); };
+      window.allowSaves = () => { IDBObjectStore.prototype.put = put; };
+    });
+    await press(p, 'NOT');
+    await p.mouse.click(700, 400, { delay: 40 });
+    await p.keyboard.press('Escape');
+    check('a save refused is said', await sees(p, /could not save/i, 4000), JSON.stringify((await words(p)).map((w) => w.text).slice(0, 25)));
+    await picture(p, 'save-refused');
+    check('and no other tab is told of it', await p.evaluate(() => window.told) === 0);
+    await p.evaluate(() => window.allowSaves());
+    let still = true;
+    for (const end = Date.now() + 9000; still && Date.now() < end; await p.waitForTimeout(100)) still = !!(await find(p, /could not save/i));
+    check('it is tried again, and no longer said once written', !still);
+    check('and the other tabs are told then', await p.evaluate(() => window.told) === 1);
+    await ready(p);
+    await p.mouse.click(826, 464, { delay: 40 });
+    check('the part is there after loading the page again', await sees(p, /^NOT g1/));
+  },
+  async 'a browser that keeps nothing is said'(p) {
+    if (program) return;
+    await p.addInitScript(() => { IDBFactory.prototype.open = () => { throw new DOMException('denied', 'SecurityError'); }; });
+    await ready(p);
+    const card = (await words(p)).find((w) => w.text === 'MY CIRCUIT' && w.y > 200);
+    await p.mouse.click(card.x, card.y, { delay: 40 });
+    check('it is said as a circuit is opened', await sees(p, /saves nothing here/i), JSON.stringify((await words(p)).map((w) => w.text).slice(0, 25)));
+    await picture(p, 'no-storage');
+  },
+  // Closed inside the half second an edit waits to be written: the page writes it as it goes.
+  async 'an edit is kept as the page is closed'(p) {
+    if (program) return;
+    const card = (await words(p)).find((w) => w.text === 'MY CIRCUIT' && w.y > 200);
+    await p.mouse.click(card.x, card.y, { delay: 40 });
+    await p.waitForTimeout(1500);
+    const w = await find(p, 'NOT');
+    await p.mouse.click(w.x, w.y, { delay: 40 });
+    await p.waitForTimeout(200);
+    await p.mouse.click(700, 400, { delay: 40 });
+    await p.waitForFunction((n) => window.bitSorter.frames > n + 1, await p.evaluate(() => window.bitSorter.frames));
+    const next = await p.context().newPage();
+    await p.close({ runBeforeUnload: true });
+    await ready(Object.assign(next, { url: p.url }));
+    await next.mouse.click(826, 464, { delay: 40 });
+    check('the part placed as it closed is there', await sees(next, /^NOT g1/), JSON.stringify((await words(next)).map((x) => x.text).slice(0, 12)));
+  },
   async 'an exercise'(p) {
     await press(p, /^START: 1/);
     await picture(p, 'exercise');

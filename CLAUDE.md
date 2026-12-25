@@ -211,8 +211,8 @@ assembler here.
   code typed into a document's written modules and not applied, by module
   (`drafts`; Ahmad, 2026-11-03: code typed with an error is kept as a draft,
   shown back marked not applied, never lost on stepping out, another circuit,
-  a sample or quitting -- but a browser runs nothing as its tab closes, so there
-  the typing of the two seconds before it closes can be) --
+  a sample or quitting; a browser's page writes what waits as it is closed or put
+  behind another tab, though a page loaded again at once may not get to) --
   `Docs/architecture-5.md`, section 8. Every key added
   later is read as absent by an older file. 4.x had no version field, and its boards, free play and
   blocks are no longer read -- its solves and hints still are, being the same

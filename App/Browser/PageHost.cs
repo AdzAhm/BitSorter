@@ -32,6 +32,7 @@ namespace BitSorter.Browser
         [JSImport("savedElsewhere", From)] internal static partial int SavedElsewhere();
         [JSImport("keep", From)] internal static partial void Keep(string name, string text);
         [JSImport("tellSave", From)] internal static partial void TellSave(string stamp, string path);
+        [JSImport("saveTrouble", From)] internal static partial int SaveTrouble();
         [JSImport("reload", From)] internal static partial void Reload();
         [JSImport("download", From)] internal static partial void Download(string name, byte[] bytes, string mime);
         [JSImport("pickFiles", From)] internal static partial void PickFiles(int folder, int maxFiles, int maxFileSize, int maxTotalSize);
@@ -109,6 +110,7 @@ namespace BitSorter.Browser
         public override void CodeSetReadOnly(int on) => Page.Code("setReadOnly", null, on, 0, 0, 0, 0);
         public override void SaveRead(string stamp, string path) => Page.HearSaves(stamp, path);
         public override int SaveWrittenElsewhere() => Page.SavedElsewhere();
+        public override int SaveTrouble() => Page.SaveTrouble();
         public override void SaveReload() => Page.Reload();
         public override void Download(string name, byte[] bytes, string mime) => Page.Download(name, bytes, mime);
         public override void PickFiles(int folder, int maxFiles, int maxFileSize, int maxTotalSize) => Page.PickFiles(folder, maxFiles, maxFileSize, maxTotalSize);
