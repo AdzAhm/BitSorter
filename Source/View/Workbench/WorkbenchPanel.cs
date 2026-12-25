@@ -1620,6 +1620,7 @@ namespace BitSorter.View
             RefreshProgramChip();
             TickLock();
             TickRewriteQuestion();
+            TickFoot();
             TickZoomSliders();
             RefreshCode();
 
@@ -2040,7 +2041,7 @@ namespace BitSorter.View
             var window = new Vec2(circuit.width, circuit.height);
             _viewState = keepView ?? new SchematicView(window, CircuitHome, layout.Size, Blank(layout));
             _viewState.Blank = Blank(layout);
-            _viewState.Resize(window, FitClear);
+            _viewState.Resize(window, FitClear, LessonInset());
 
             _schematic = UiTheme.Rect("schematic", _view);
             TopLeft(_schematic, _viewState.Offset.ToUnity(), layout.Size.ToUnity());
@@ -2119,7 +2120,7 @@ namespace BitSorter.View
         {
             Rect2 circuit = _regions.Circuit, waves = _regions.Waves, legend = _regions.Legend;
             TopLeft(_view, CornerOf(circuit), SizeOf(circuit));
-            _viewState.Resize(new Vec2(circuit.width, circuit.height), FitClear);
+            _viewState.Resize(new Vec2(circuit.width, circuit.height), FitClear, LessonInset());
             TopLeft(_wavesClip, OnPixels(CornerOf(waves)), SizeOf(waves));
             TopLeft((RectTransform)_legend.transform, CornerOf(legend), SizeOf(legend));
             PlaceCodeView();

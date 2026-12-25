@@ -65,8 +65,32 @@ namespace BitSorter.ViewModel
         /// </summary>
         public float Clear { get; private set; }
 
-        /// <summary>The room the window keeps for the drawing.</summary>
-        private Vec2 FitRoom => Window - Home * 2f - new Vec2(0f, Clear);
+        /// <summary>
+        /// How much of the window's foot is under the strip a hint or the tutorial stands in; 0 while there is none. A fit that
+        /// would reach under it is made over it, and one that is clear of it stays as it was, so a hint that covers nothing
+        /// moves nothing.
+        /// </summary>
+        public float Foot { get; private set; }
+
+        /// <summary>The room the window keeps for the drawing, all of it but its edges and what <see cref="Clear"/> leaves.</summary>
+        private Vec2 WholeRoom => Window - Home * 2f - new Vec2(0f, Clear);
+
+        /// <summary>That room, less what the strip at the foot takes where the fit would reach under it.</summary>
+        private Vec2 FitRoom
+        {
+            get
+            {
+                Vec2 whole = WholeRoom;
+                float over = Foot - Home.y;   // the strip is that much deeper than the edge already kept
+                if (over <= 0f || whole.y - over < LeastRoom)
+                    return whole;
+                float tall = Drawing.y * ZoomIn(whole);
+                return (whole.y + tall) * 0.5f <= whole.y - over ? whole : new Vec2(whole.x, whole.y - over);
+            }
+        }
+
+        /// <summary>The least height worth fitting a circuit in: a window lower than that over the strip fits it as if there were none.</summary>
+        private const float LeastRoom = 60f;
 
         /// <summary>The drawing's own size, unzoomed.</summary>
         public Vec2 Drawing { get; private set; }
@@ -83,15 +107,13 @@ namespace BitSorter.ViewModel
         /// the drawing, the fit holds all of it** (Part 15h-4d): it stopped at a sixteenth, and a 64-bit ALU's column of
         /// instances, which needs far less, could never be seen whole nor zoomed out to (Ahmad, 2026-10-29).
         /// </summary>
-        public float FitZoom
+        public float FitZoom => ZoomIn(FitRoom);
+
+        private float ZoomIn(Vec2 room)
         {
-            get
-            {
-                Vec2 room = FitRoom;
-                if (room.x >= Drawing.x - 1e-3f && room.y >= Drawing.y - 1e-3f)
-                    return 1f;
-                return Arith.Max(1e-4f, Arith.Min(room.x / Arith.Max(Drawing.x, 1f), room.y / Arith.Max(Drawing.y, 1f)));
-            }
+            if (room.x >= Drawing.x - 1e-3f && room.y >= Drawing.y - 1e-3f)
+                return 1f;
+            return Arith.Max(1e-4f, Arith.Min(room.x / Arith.Max(Drawing.x, 1f), room.y / Arith.Max(Drawing.y, 1f)));
         }
 
         /// <summary>
@@ -149,11 +171,12 @@ namespace BitSorter.ViewModel
         /// The window made <paramref name="window"/> (Part 11b): the zoom and the drawing's corner stay where they were,
         /// as far as the window's middle stays on the drawing -- or, a view that was the fit, is the new window's fit.
         /// </summary>
-        public void Resize(Vec2 window, float clear = 0f)
+        public void Resize(Vec2 window, float clear = 0f, float foot = 0f)
         {
             bool fitted = IsFitted;
             Window = window;
             Clear = clear;
+            Foot = foot;
             if (fitted)
                 Fit();
             else
