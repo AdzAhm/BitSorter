@@ -14,19 +14,18 @@ back out again. It runs in a browser and as a download.
 
 https://github.com/user-attachments/assets/6a1562a4-2837-4ba8-ade4-51901979df2e
 
-Version 6.0.0.
+Version 6.1.0.
 
-**New in 6.0:** the same simulator, with no Unity in it. A five-stage processor has a
-PIPELINE tab, each instruction a row and each cycle a column; a laptop's window has more
-room for the circuit and larger words; and circuits and progress kept in the browser by 5.1
-are brought over the first time it opens.
+**New in 6.1:** the RISC-V processors run your own machine code; all your work backs up to one
+file; an input is set beside the circuit; big circuits open much faster; and a security bug
+in 6.0.0 is fixed, so replace that download.
 
 ## Where to run it
 
 | Version | Where |
 | --- | --- |
-| **BitSorter 6.0, in a browser** | [GitHub Pages](https://adzahm.github.io/BitSorter/). Nothing to install, no account. |
-| **BitSorter 6.0, on Windows** | [The latest release](https://github.com/AdzAhm/BitSorter/releases/latest), one program in a zip. Faster than the browser, and for bigger designs. |
+| **BitSorter, in a browser** | [GitHub Pages](https://adzahm.github.io/BitSorter/). Nothing to install, no account. |
+| **BitSorter 6.1, on Windows** | [The latest release](https://github.com/AdzAhm/BitSorter/releases/latest), one program in a zip. Faster than the browser, and for bigger designs. |
 
 **Want to help?** Bug reports, exercise ideas and code are all welcome.
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to open an issue, fork the project
