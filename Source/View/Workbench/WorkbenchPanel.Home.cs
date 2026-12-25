@@ -433,7 +433,7 @@ namespace BitSorter.View
             _home.Add(columns);
 
             VisualElement start = Column(columns, "START", palette, first: true);
-            Item(start, StartNewItem, "NEW CIRCUIT", AskNewCircuit, palette);
+            Item(start, StartNewItem, "NEW CIRCUIT", AskNewCircuitHere, palette);
             Item(start, StartOpenItem, "OPEN A CIRCUIT", OpenOpenMenu, palette);
             Item(start, StartImportItem, "IMPORT A PROJECT", () => FileChosen(FileImport.Picks ? FileAction.ImportFiles : FileAction.ImportPickedFolder), palette);
             Heading(start, "HELP", palette, 28f);

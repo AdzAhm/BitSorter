@@ -88,8 +88,8 @@ namespace BitSorter.ViewModel.Tests
             Module written = chain.Written(opened);
             string header = written.Source.Substring(0, written.Source.IndexOf("module "));
             Project project = opened.WithModule(written with { Source = header +
-                "module " + opened.Top + " (input logic in, output logic binOne, output logic binZero);\n" +
-                "    logic n1, n2;\n    not #1 g1 (n1, in);\n    not #1 g2 (n2, n1);\n    not #1 g3 (binOne, n2);\nendmodule\n" });
+                "module " + opened.Top + " (input logic in, output logic out);\n" +
+                "    logic n1, n2;\n    not #1 g1 (n1, in);\n    not #1 g2 (n2, n1);\n    not #1 g3 (out, n2);\nendmodule\n" });
             var steps = new[]
             {
                 new Board.Step(0, SystemVerilog.LogicVec.FromBinary("0")),

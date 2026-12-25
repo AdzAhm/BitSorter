@@ -1337,6 +1337,30 @@ namespace BitSorter.PlayMode.Tests
             Assert.IsFalse(workbench.ExerciseCard.IsOpen, "and the brief is gone");
         }
 
+        /// <summary>The start page's NEW CIRCUIT asks the name under itself, with a CREATE to press: it was asked under FILE, across the window, for Enter alone.</summary>
+        [UnityTest]
+        public IEnumerator NewCircuit_OnTheStartPage_AsksItsNameThere_AndCreateMakesIt()
+        {
+            yield return TestScene.LoadSimulator();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            workbench.ShowHome();
+            yield return null;
+            yield return null;
+            var button = ShellPanel.Find<UnityEngine.UIElements.VisualElement>(WorkbenchPanel.StartNewItem);
+            yield return ClickAtScreen(ShellPanel.ScreenPointOf(button));
+            yield return null;
+            Rect pressed = ShellPanel.ScreenRectOf(button), field = ShellPanel.ScreenRectOf(workbench.CircuitNameField.Field);
+            Assert.IsTrue(workbench.CircuitNameField.IsOpen);
+            Assert.Less(Mathf.Abs(field.xMin - pressed.xMin), pressed.width, "beside the button pressed");
+            Assert.Less(field.yMax, pressed.yMin, "and under it");
+
+            yield return ClickAtScreen(ShellPanel.ScreenPointOf(ShellPanel.Find<UnityEngine.UIElements.VisualElement>(
+                WaveRenameField.CircuitNameName + WaveRenameField.DoesSuffix)));
+            yield return null;
+            Assert.IsFalse(workbench.StartPageShowing);
+            Assert.AreEqual(Documents.KeyOf("circuit1"), workbench.DocumentKey, "the name offered, taken");
+        }
+
         /// <summary>
         /// An input selected on the circuit is set beside it, 0 or 1, and the circuit answers at the moment shown; a bus is typed;
         /// a gate, and an exercise's input, have no such control.
@@ -4050,6 +4074,7 @@ namespace BitSorter.PlayMode.Tests
 
             var circuit = workbench.CircuitZoom;
             Assert.AreEqual(UnityEngine.UIElements.DisplayStyle.Flex, circuit.resolvedStyle.display, "up over a circuit");
+            Assert.Less(circuit.layout.yMax, 36f, "in the strip a fitted circuit leaves at the top, on no part");
             float fitted = circuit.value;
             workbench.ZoomAboutTheMiddleForTests(3);
             yield return null;

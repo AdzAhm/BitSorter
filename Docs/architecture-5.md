@@ -2997,10 +2997,9 @@ Assets/Resources/Exercises, so its progress and its migrated board carry over (1
 - **Its words are new**: an input or an output, never a source or a bin; nanoseconds, never ticks; the K-map exercises
   say their function, as there is no truth-table panel to point at. Each goal of a first time says so -- a time limit
   and the TIMING tab, the clock, a register, a circuit to open on, a block.
-  - **Route the bit keeps its ports' names**, `binOne` and `binZero`, which the save's migration gave the level's board,
-    so the board a student left there opens again in it. Its second output was the one `-` of the thirty -- a 4.x bin
-    that had to stay empty -- and is free (`x`) now: an output nothing drives reads z, not "empty", and leaving it
-    alone is what the goal asks.
+  - **Route the bit is `in` and `out`**, and `out` the opposite of `in` at both its values (2026-12-25). It had kept the
+    level's bins, `binOne` and `binZero`, the second free and to be left alone, and gave `in` one value, so a new
+    student's first circuit was graded without ever changing.
   - **Two time limits could not be missed with the parts given**: the slow lane's and balance the paths', whose stock
     had no more gates than the limit had nanoseconds. Part 15g made both matter (see "As built in Part 15g-1"); out of
     step's and the long way round's could always be missed.
@@ -3141,7 +3140,7 @@ the board's own editor and printed.
   is up, marked seen in `hintsSeen` as it goes up (ids ending in 5, beside 4.x's), and taken down with GOT IT. The
   #90 review found the glitch rule firing on a narrow pulse, and the glitch and z hints never coming on code.
 - **The guided tutorial** (`GuidedTutorial`): on route the bit, from the start page's TUTORIAL and HELP's. Take the NOT,
-  put it down, wire in to it and it to binOne, CHECK. Its step is read off the document and what is in hand every frame,
+  put it down, wire in to it and it to out, CHECK. Its step is read off the document and what is in hand every frame,
   so nothing blocks input and deleting the NOT or an undo goes back by itself; it lights the NOT in PARTS and then
   CHECK, the steps between being on the canvas, and SKIP stops it. It has the strip while it runs.
 - **The three kinds of teaching** -- an exercise's goal and hint, the first-time hints, the tutorial -- are held apart by

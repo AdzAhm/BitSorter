@@ -275,7 +275,17 @@ namespace BitSorter.View
             }
 
             _goalPending = false;
+            _exerciseCard.Opener = _goalButton;
             _exerciseCard.Brief(UnderTheChip(GoalButton), ExerciseHeading(_exercise), _exercise.Goal, _exercise.Hint);
+        }
+
+        /// <summary>GOAL: the brief put up, or taken down again.</summary>
+        private void GoalPressed()
+        {
+            if (_exerciseCard != null && _exerciseCard.IsOpen && !_exerciseCard.Solved)
+                _exerciseCard.Close();
+            else
+                OpenGoal();
         }
 
         /// <summary>The brief asked for before GOAL had its place, up once it has; dropped if the exercise was left meanwhile.</summary>
@@ -558,7 +568,7 @@ namespace BitSorter.View
             ShellTheme.PlaceRight(_checkButton, 0f, 0f, CheckWidth, UiTheme.ButtonHeight);
             _controls.Add(_checkButton);
 
-            _goalButton = ShellTheme.Button(GoalButton, "GOAL", palette, OpenGoal);
+            _goalButton = ShellTheme.Button(GoalButton, "GOAL", palette, GoalPressed);
             ShellTheme.PlaceRight(_goalButton, CheckWidth + RowGap, 0f, GoalWidth, UiTheme.ButtonHeight);
             _controls.Add(_goalButton);
 

@@ -30,6 +30,16 @@ namespace BitSorter.View
         /// <summary>The frame it last closed in, or -1: a popup holds Escape for the rest of that frame (<see cref="IHoldsEscape"/>).</summary>
         public int ClosedFrame { get; private set; } = -1;
 
+        /// <summary>
+        /// Whether a press off the panel is the layer's, which closes it and does no more; or, false, falls through to what is
+        /// under it, for its owner to close it by (<see cref="WaveMenu.LetPressesThrough"/>).
+        /// </summary>
+        public bool TakesPresses
+        {
+            get => Layer.pickingMode == PickingMode.Position;
+            set => Layer.pickingMode = value ? PickingMode.Position : PickingMode.Ignore;
+        }
+
         /// <summary>Called once a press off the panel has closed it.</summary>
         public event Action Dismissed;
 

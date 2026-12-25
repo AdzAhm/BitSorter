@@ -70,6 +70,7 @@ namespace BitSorter.View
             Offer(_next, false);
             Offer(_list, false);
             _close.text = "CLOSE";
+            LetPressesThrough(true);
             Show(screenPoint);
         }
 
@@ -99,6 +100,7 @@ namespace BitSorter.View
             Offer(_next, !string.IsNullOrEmpty(next) && onNext != null);
             Offer(_list, onList != null);
             _close.text = "STAY HERE";
+            LetPressesThrough(false);
             Show(screenPoint);
         }
     }

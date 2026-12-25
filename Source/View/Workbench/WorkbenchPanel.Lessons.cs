@@ -29,6 +29,16 @@ namespace BitSorter.View
         /// <summary>How many frames apart a run is looked at for a first-time hint it has earned.</summary>
         private const int HintEvery = 30;
 
+        /// <summary>
+        /// How long after an edit a first-time hint waits, in seconds. The first gate wired in earned the hint about its delay,
+        /// which came up over the circuit between its first wire and its second.
+        /// </summary>
+        public const float HandsRest = 3f;
+
+        private float _handsRestAt;
+        private Project _hintProject;
+        private WorkbenchSession _hintSession;
+
         private VisualElement _lesson;
         private Label _lessonText;
         private ShellButton _lessonButton;
@@ -236,7 +246,17 @@ namespace BitSorter.View
                 return;
             }
 
+            if (_session != null && !ReferenceEquals(_session.Project, _hintProject))
+            {
+                // An edit, not another circuit opened: the hint waits for the student's hands to rest.
+                if (ReferenceEquals(_session, _hintSession))
+                    _handsRestAt = UnityEngine.Time.unscaledTime + HandsRest;
+                _hintProject = _session.Project;
+                _hintSession = _session;
+            }
             if (_hintShown != null || PageShowing || _session == null || _model == null || ++_hintTick % HintEvery != 0)
+                return;
+            if (_canvasPointer.Held || _editor?.InHand != null || UnityEngine.Time.unscaledTime < _handsRestAt)
                 return;
 
             // The save and the two questions asked of it are found and made once, not every half second (Part 16e): the
