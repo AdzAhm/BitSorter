@@ -252,8 +252,7 @@ const tests = {
     await picture(p, 'exercise');
     check('it opens with GOAL and CHECK', await sees(p, 'CHECK') && await sees(p, 'GOAL'));
     await p.waitForTimeout(500);
-    if (await find(p, 'START BUILDING')) await press(p, 'START BUILDING'); else await p.keyboard.press('Escape');
-    await press(p, 'CHECK');
+    await press(p, 'CHECK'); // with the brief still up: one press checks
     await p.waitForTimeout(1200);
     const verdict = await p.evaluate(() => { const x = [...document.querySelectorAll('#shell .x')].find((e) => /^CHECK: .* failed/.test(e.textContent) && e.checkVisibility()); return x && getComputedStyle(x).fontFamily; });
     check('a failed CHECK is said in bold', /bs2/.test(verdict), verdict);
@@ -275,6 +274,65 @@ const tests = {
     let lit = await over();
     for (const end = Date.now() + 15000; !(lit > 20 && lit < 20000) && Date.now() < end; lit = await over()) await p.waitForTimeout(100);
     check('the frame-rate counter is over it', lit > 20 && lit < 20000, lit);
+  },
+  // An input found where a student looks for it, beside the input.
+  async 'an input set beside the circuit'(p) {
+    await press(p, 'NEW CIRCUIT');
+    await picture(p, 'name-box');
+    await press(p, 'CREATE');
+    await press(p, 'INPUT');
+    await p.mouse.click(700, 400, { delay: 40 });
+    await p.keyboard.press('Escape');
+    await p.mouse.click(700, 400, { delay: 40 });
+    check('an input says when its value holds', await sees(p, 'VALUE FOR THE WHOLE RUN'), JSON.stringify((await words(p)).map((w) => w.text)));
+    await picture(p, 'input-0');
+    const one = (await words(p)).filter((w) => w.text === '1' && w.x > 1300).sort((a, b) => a.y - b.y)[0];
+    await p.mouse.click(one.x, one.y, { delay: 40 });
+    await p.waitForTimeout(500);
+    await picture(p, 'input-1');
+    await press(p, 'INPUTS');
+    await press(p, 'ALL COMBINATIONS');
+    await p.waitForTimeout(500);
+    check('ALL COMBINATIONS needs nothing chosen', !(await find(p, /Choose the inputs/)));
+    await picture(p, 'all-combinations');
+  },
+  // Everything in one file, brought back after it is gone from here.
+  async 'a backup'(p) {
+    await press(p, 'NEW CIRCUIT');
+    await p.keyboard.type('mine');
+    await press(p, 'CREATE');
+    await press(p, 'NOT');
+    await p.mouse.click(700, 400, { delay: 40 });
+    await p.keyboard.press('Escape');
+    await press(p, 'FILE');
+    await picture(p, 'file-menu');
+    const item = await find(p, 'BACK UP ALL MY WORK');
+    const [down] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.mouse.click(item.x, item.y, { delay: 40 })]);
+    check('everything is saved as one file', /^BitSorter backup .*\.json$/.test(down.suggestedFilename()), down.suggestedFilename());
+    const text = readFileSync(await down.path());
+    const bring = async (buffer) => {
+      await press(p, 'FILE');
+      const at = await find(p, 'BRING BACK A BACKUP');
+      const [chooser] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), p.mouse.click(at.x, at.y, { delay: 40 })]);
+      await chooser.setFiles([{ name: 'backup.json', mimeType: 'application/json', buffer }]);
+      await p.waitForTimeout(500);
+    };
+    await bring(Buffer.from('{"some":"other file"}'));
+    check('a file that is no backup is refused', await sees(p, /not a BitSorter backup/));
+    await press(p, 'FILE');
+    await press(p, 'DELETE THIS CIRCUIT');
+    await press(p, 'DELETE MINE');
+    await bring(text);
+    check('it asks what to do with it', await sees(p, /^This backup holds 1 circuit/), JSON.stringify((await words(p)).map((w) => w.text).slice(-8)));
+    await picture(p, 'backup-asks');
+    await press(p, 'ADD IT TO WHAT IS HERE');
+    check('and says what came', await sees(p, /^added 1 circuit/));
+    await picture(p, 'backup-added');
+    await bring(text);
+    await press(p, 'REPLACE WHAT IS HERE');
+    await p.waitForTimeout(2500);
+    check('or opens afresh on what it holds', await sees(p, 'MINE', 8000), JSON.stringify((await words(p)).map((w) => w.text).slice(0, 12)));
+    await picture(p, 'backup-replaced');
   },
   async 'code and files'(p) {
     await press(p, 'WRITTEN ADDER');
