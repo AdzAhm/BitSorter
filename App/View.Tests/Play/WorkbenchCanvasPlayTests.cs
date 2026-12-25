@@ -4475,6 +4475,39 @@ namespace BitSorter.PlayMode.Tests
             Assert.IsFalse(workbench.Session.Undo(), "nothing to take back");
         }
 
+        /// <summary>
+        /// The run holds still under the program window and goes on from there once it is cancelled: on a slow computer its frames
+        /// were so long that OPEN A FILE reached the page after the browser had stopped counting the click, and nothing opened.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheRun_HoldsStillUnderTheProgramWindow()
+        {
+            yield return TestScene.LoadSimulator();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            workbench.ShowSample(SampleIndex("Single-cycle RISC-V") + 1);
+            yield return null;
+            yield return null;
+            workbench.Session.Finish();
+            yield return null;
+            Assert.IsTrue(workbench.Playing, "a sample plays as it opens");
+            double before = workbench.Time;
+            for (int i = 0; i < 10; i++)
+                yield return null;
+            Assert.Greater(workbench.Time, before, "sanity: it plays");
+
+            workbench.OpenProgramLoader();
+            yield return null;
+            double held = workbench.Time;
+            for (int i = 0; i < 10; i++)
+                yield return null;
+            Assert.AreEqual(held, workbench.Time, "still while the window is open");
+
+            yield return Click(ProgramLoader.CancelButton);
+            for (int i = 0; i < 10; i++)
+                yield return null;
+            Assert.Greater(workbench.Time, held, "and on from there once it is shut");
+        }
+
         private static int SampleIndex(string name)
         {
             for (int i = 0; i < WorkbenchSamples.All.Count; i++)
