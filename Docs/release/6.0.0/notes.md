@@ -35,6 +35,9 @@ zip below: one program, `BitSorter.exe`, with nothing to install either.
   anyway".
 - It has been tried on Windows and Linux, in Chromium, which Chrome and Edge are built on, and in Firefox. Safari, phones
   and macOS have not been tried.
+- **To check that your copy is the real one**, compare its SHA-256 with these. In PowerShell: `Get-FileHash BitSorter-6.0.0-Windows.zip`
+  - `BitSorter-6.0.0-Windows.zip`: `50ab8729051a70d36ae78a91a3f4b212a829f12b2655cac2295507a76a92ca06`
+  - `BitSorter.exe`: `d4e002ab931222bcafd96fcf909f743d604e7c436f28e729ae0d6625e128b185`
 
 ---
 

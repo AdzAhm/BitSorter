@@ -73,6 +73,9 @@ git push origin v6.0.0
 gh release create v6.0.0 <zip> --verify-tag --latest --notes-file <notes>
 ```
 
+The program is not signed, so the notes give the SHA-256 of the zip and of `BitSorter.exe` (`Get-FileHash <file>`), under
+"Before you download": it is how someone handed a copy tells the real one from a fake.
+
 `-a` stores an author and a date. `git push` on its own does not push tags. `--verify-tag`
 refuses to run unless the tag is already on GitHub, and `--latest` is what makes the README's
 link resolve.
