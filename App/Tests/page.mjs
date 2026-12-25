@@ -252,6 +252,25 @@ const tests = {
     await next.mouse.click(826, 464, { delay: 40 });
     check('the part placed as it closed is there', await sees(next, /^NOT g1/), JSON.stringify((await words(next)).map((x) => x.text).slice(0, 12)));
   },
+  // A browser drops a write still open when its page goes, so each is asked for and committed in the one step, which the test above
+  // meets only on a busy machine: six closes in forty lost the edit (2026-12-25).
+  async 'a save is handed over whole at once'(p) {
+    if (program) return;
+    await p.evaluate(() => {
+      window.writes = [];
+      const { put } = IDBObjectStore.prototype, { commit } = IDBTransaction.prototype;
+      IDBObjectStore.prototype.put = function (...all) { window.writes.push({ name: all[1], of: this.transaction, whole: false }); return put.apply(this, all); };
+      IDBTransaction.prototype.commit = function () { for (const w of window.writes) if (w.of === this) w.whole = true; return commit.call(this); };
+    });
+    const card = (await words(p)).find((w) => w.text === 'MY CIRCUIT' && w.y > 200);
+    await p.mouse.click(card.x, card.y, { delay: 40 });
+    await p.waitForTimeout(1500);
+    await press(p, 'NOT');
+    await p.mouse.click(700, 400, { delay: 40 });
+    await p.waitForFunction((n) => window.bitSorter.frames > n + 1, await p.evaluate(() => window.bitSorter.frames));
+    const writes = await p.evaluate(() => { dispatchEvent(new Event('pagehide')); return window.writes.map(({ name, whole }) => ({ name, whole })); });
+    check('the edit is written as the page goes, and committed', writes.some((w) => w.name === 'progress.json') && writes.every((w) => w.whole), JSON.stringify(writes));
+  },
   async 'an exercise'(p) {
     await press(p, /^START: 1/);
     await picture(p, 'exercise');

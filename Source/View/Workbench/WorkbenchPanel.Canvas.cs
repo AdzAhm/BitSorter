@@ -248,6 +248,7 @@ namespace BitSorter.View
         {
             if (focus)
                 return;
+            UnmarkTheLaunch();
             if (CodeDocument.AppliedAsTheFocusGoes(Application.isEditor, Application.platform == RuntimePlatform.WebGLPlayer))
                 KeepTheTypedCode();
             KeepMyCircuit(now: true);

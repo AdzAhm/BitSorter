@@ -365,6 +365,29 @@ namespace BitSorter.PlayMode.Tests
         }
 
         /// <summary>
+        /// A window closed before what it opened had stayed up long enough did not stop: its mark goes as it closes, or on a slow
+        /// computer the next launch says that it stopped and opens the start page (2026-12-25). One that only lost the focus is
+        /// marked again on its next frame, since it is still opening.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AWindowClosedSoonAfterItOpened_IsNoStop()
+        {
+            Plant(store => store.LastOpen = Documents.SampleKey(WorkbenchSamples.All[2].Name));
+            yield return TestScene.LoadSimulator();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            Assert.AreEqual(WorkbenchPanel.OpeningOther, Preferences.GetInt(WorkbenchPanel.OpeningKey, 0), "sanity: marked while it opens");
+
+            workbench.SendMessage("OnApplicationFocus", false, SendMessageOptions.DontRequireReceiver);   // all a closing tab hears
+            Assert.AreEqual(0, Preferences.GetInt(WorkbenchPanel.OpeningKey, 0), "closed, not stopped");
+
+            yield return null;
+            Assert.AreEqual(WorkbenchPanel.OpeningOther, Preferences.GetInt(WorkbenchPanel.OpeningKey, 0), "not closed after all: still opening");
+            for (int frame = 0; frame < 300 && Preferences.GetInt(WorkbenchPanel.OpeningKey, 0) != 0; frame++)
+                yield return null;
+            Assert.AreEqual(0, Preferences.GetInt(WorkbenchPanel.OpeningKey, 0), "and off once it has stayed up");
+        }
+
+        /// <summary>
         /// The launch after one that stopped while opening anything but MY CIRCUIT -- a sample, an exercise, a circuit of the
         /// student's -- opens the start page over MY CIRCUIT, as it did before save-6, and Escape takes it down onto MY
         /// CIRCUIT: only a stop while MY CIRCUIT opened puts the reference under it (the save-6 fix's review: every
