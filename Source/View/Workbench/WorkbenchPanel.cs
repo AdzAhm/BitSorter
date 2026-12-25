@@ -2379,6 +2379,8 @@ namespace BitSorter.View
                 return held;   // until the save is read again (Ahmad's decisions, 2026-11-03)
             if (_saveTrouble != null)
                 return _saveTrouble;
+            if (_browserTrouble != null)
+                return _browserTrouble;
 
             PauseReason reason = _playback.Reason;
             if (reason != PauseReason.None && reason != PauseReason.End)

@@ -38,6 +38,12 @@ namespace BitSorter.View
         /// <summary>This tab's save at <paramref name="path"/> written, with <paramref name="stamp"/>: told to the other tabs once it is in IndexedDB.</summary>
         public static void Written(string stamp, string path) => BitSorterSaveWritten(stamp ?? "", path ?? "");
 
+        /// <summary>
+        /// What is wrong with the browser's own storage, where the page puts what was saved after the save itself has returned:
+        /// 0 for nothing, 1 while it refuses a write, which the page tries again, 2 where it keeps nothing for this page.
+        /// </summary>
+        public static int Trouble() => PageCalls.BitSorterSaveTrouble();
+
         /// <summary>The page loaded again, and so the save read again from IndexedDB, as another tab left it.</summary>
         public static void ReloadPage() => BitSorterSaveReload();
     }

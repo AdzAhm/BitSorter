@@ -29,7 +29,9 @@ Give the version a number of its own before publishing: it is written on the sta
 
 - **In a browser** the save is in IndexedDB, for the address the page is served at. Private
   windows and "block site storage" settings make BitSorter run fine but forget. That is the
-  browser's policy, not something the build can fix.
+  browser's policy, not something the build can fix. Where the browser keeps nothing, or refuses
+  a write -- its storage full -- the chip says so, and a write refused is tried again every five
+  seconds (`App/page/files.js`).
 - **The save of the Unity version on the same site is brought over once** (`App/page/unity.js`),
   and left where it was. It is found by the address, so this only happens where the new site
   takes the old one's place.

@@ -12,16 +12,18 @@ function ask(kind, run) {
   });
 }
 
+const open = () => new Promise((yes, no) => {
+  const r = indexedDB.open('BitSorter', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+  r.onsuccess = () => yes(r.result);
+  r.onerror = () => no(r.error);
+  r.onblocked = () => no(new Error('blocked'));
+});
+
 /** Every kept file, as [name, text] pairs; none where the browser keeps nothing for this page. */
 export async function read() {
   try {
-    base = await new Promise((yes, no) => {
-      const r = indexedDB.open('BitSorter', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore(STORE);
-      r.onsuccess = () => yes(r.result);
-      r.onerror = () => no(r.error);
-      r.onblocked = () => no(new Error('blocked'));
-    });
+    base = await open();
     const names = await ask('readonly', (s) => s.getAllKeys()), texts = await ask('readonly', (s) => s.getAll());
     if (!names.includes('progress.json')) {
       const older = await fromUnity().catch((e) => { console.warn('The Unity version\'s save was not read:', e); return []; });
@@ -35,10 +37,35 @@ export async function read() {
   }
 }
 
-let last = Promise.resolve();
+// Writes go one after another. One the browser refuses -- its storage full, say -- is held here, said by the view (saveTrouble), and
+// tried again every few seconds until it is written or a later write of the same file is.
+const SAVE = 'progress.json', AGAIN = 5000, refused = new Map();
+let last = Promise.resolve(), waiting = 0;
 export function keep(name, text) {
-  if (base) last = last.then(() => ask('readwrite', (s) => (text === null ? s.delete(name) : s.put(text, name)))).catch((e) => console.error('Not kept:', name, e));
+  if (base) last = last.then(() => write(name, text));
 }
+async function write(name, text) {
+  try {
+    await ask('readwrite', (s) => (text === null ? s.delete(name) : s.put(text, name)));
+    refused.delete(name);
+  } catch (e) {
+    console.warn('Not kept, and tried again soon:', name, e);
+    refused.set(name, text);
+    waiting ||= setTimeout(() => { waiting = 0; last = last.then(again); }, AGAIN);
+  }
+}
+async function again() {
+  // The database itself may be what went, its site's data cleared, so it is opened afresh.
+  try { const fresh = await open(); base.close(); base = fresh; } catch { /* the writes say so again */ }
+  for (const [name, text] of [...refused]) {
+    if (name === SAVE && save.elsewhere) refused.delete(name); // another tab's is newer, and never written over
+    else await write(name, text);
+  }
+  tell();
+}
+
+/** What the view says of saving: 0 for nothing, 1 while a write is refused, 2 where this browser keeps nothing for the page. */
+export const saveTrouble = () => (!base ? 2 : refused.size ? 1 : 0);
 
 const save = { own: '', path: '', elsewhere: false, hearing: false };
 export function hearSaves(stamp, path) {
@@ -56,7 +83,17 @@ export function hearSaves(stamp, path) {
 export const savedElsewhere = () => (save.elsewhere ? 1 : 0);
 export function tellSave(stamp, path) {
   Object.assign(save, { own: stamp, path });
-  last = last.then(() => { try { localStorage.setItem(KEY, JSON.stringify({ path, stamp })); } catch { /* no other tab hears */ } });
+  if (!base) return;
+  last = last.then(() => { untold = { path, stamp }; tell(); });
+}
+
+// The other tabs hear of a save only once it is in IndexedDB, where they would read it.
+let untold = null;
+function tell() {
+  if (untold === null || refused.has(SAVE)) return;
+  const { path, stamp } = untold;
+  try { localStorage.setItem(KEY, JSON.stringify({ path, stamp })); } catch { /* no other tab hears */ }
+  untold = null;
 }
 
 // A page inside another site may not start a download itself: whoever hosts it there gives window.saveFile.
