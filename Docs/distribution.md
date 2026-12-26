@@ -4,14 +4,15 @@ How to publish BitSorter, and what each place needs from you.
 
 ## Where each version lives
 
-The current version is **6.2.0**, the SystemVerilog simulator. Its one source is
+The current version is **6.3.0**, the SystemVerilog simulator. Its one source is
 `BitSorterVersion` in `App/Carried.props`: the start page's version line and the credits read
 it, and a test holds the README and this file to it.
 
 | Version | Where |
 |---|---|
 | In a browser | GitHub Pages, <https://adzahm.github.io/BitSorter/>, published with the Windows download of the same version |
-| 6.2.0, on Windows | A zip attached to its GitHub release, holding `BitSorter.exe` alone |
+| 6.3.0, on Windows | A zip attached to its GitHub release, holding `BitSorter.exe` alone |
+| 6.2.0, on Windows | The same |
 | 6.1.0, on Windows | The same |
 | 6.0.0, on Windows | The same. It has a security bug that 6.1.0 fixes (`Docs/release/6.1.0/notes.md`) |
 | 5.1.0, the last made with Unity | A zip attached to its GitHub release |
