@@ -78,6 +78,10 @@ namespace BitSorter.SystemVerilog
                 return _width <= 64 ? new LogicVec(_width, false, planes[0], planes[1]) : new LogicVec(_width, false, planes);
             }
 
+            /// <summary>What the pieces make so far, unsigned, in words of its own: more may be put in after.</summary>
+            public LogicVec Copy() =>
+                _width <= 64 ? new LogicVec(_width, false, _planes[0], _planes[1]) : new LogicVec(_width, false, (ulong[])_planes.Clone());
+
             private void Take(int lowest, LogicVec part, bool resolve)
             {
                 Require(part);

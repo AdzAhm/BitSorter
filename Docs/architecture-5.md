@@ -296,6 +296,12 @@ VCD           written for export, read for the oracle comparison
   back read them. Once its arrays have grown, a run with recording off allocates nothing (a test holds
   it), and recording grows its buffers by doubling. On the development machine a 64-bit ripple adder of
   320 gates ran at about 1.4 million events a second.
+- **Pairs of words** (2026-12-26, `.10x/adrs/006-*`, `Packed.cs`, `PackedDesign.cs`). A signal of up to 64 bits is two words
+  (`Planes`) and an expression on such values a list of steps, made for a design's first run and kept with it. What is wider,
+  calls a function, or is a real or a string is worked out on `LogicVec`s and `Expr` trees as before; `Simulator.Values` is
+  brought up to date only when one of those asks. Nothing in an event, a change or a transition is a reference. The order of
+  everything is as it was: old and new gave the same history, to the delta, on 7,400 generated designs, and
+  `PackedExpressionTests` holds steps and trees to one answer. A long run takes a quarter to an eighth of the time it did in a browser.
 - **Checked.** The probe circuits' waveforms by hand and against Icarus's VCD, signal by signal
   (`Docs/oracle-notes.md`); wire resolution and every primitive by table; replay, slicing and VCD
   round trips; the zero-delay loop; allocation and throughput floors (`Tools/ci/Sim.Tests`).
@@ -315,8 +321,8 @@ VCD           written for export, read for the oracle comparison
 
 - **A process is instructions and a counter** (ADR-5): a blocking write, a nonblocking write, a jump
   (`if`, `case`, the loops), a delay, an event control, `wait`, `$finish`, the end. Expressions are the
-  same `Expr` trees continuous assignments evaluate, so a process allocates nothing either once warm (a
-  test holds it). A select worked out as the process runs (`y[i] = a`) writes where it lands, and nothing
+  same `Expr` trees continuous assignments evaluate, as steps where they can be (`.10x/adrs/006-*`), so a process
+  allocates nothing either once warm (a test holds it). A select worked out as the process runs (`y[i] = a`) writes where it lands, and nothing
   if that is unknown or outside the variable.
 - **A third phase each delta.** Drivers are evaluated first, then every process woken runs, in a fixed
   order, until it waits or ends. A blocking write is seen at once by the process and the processes after
@@ -485,8 +491,8 @@ VCD           written for export, read for the oracle comparison
     (`WorkbenchModel.ReadOn`), and until it has read the end the run counts as still being made. A testbench that runs
     out of things to do is made again, since its run stands far past the end it is shown to.
 
-  **Memory.** The history keeps about 80 bytes an entry -- a value change, a transition or a line printed
-  -- and this run keeps about 230,000, 19 MB; the page's whole managed heap after six runs was 46 MB. A
+  **Memory.** The history keeps 32 bytes a value change and 56 a transition (about 80 for either until 2026-12-26)
+  -- and this run keeps about 230,000, 19 MB then; the page's whole managed heap after six runs was 46 MB. A
   browser build may have 2 GB, and a testbench with no `$finish` run to a far-off time would fill it and
   take the page down. **`SimOptions.MaxRecorded`** stops a run that has kept more than 4 million entries,
   or more than 80 bytes for each of them -- about 320 MB either way, weighed by `History.RecordedBytes`, since a

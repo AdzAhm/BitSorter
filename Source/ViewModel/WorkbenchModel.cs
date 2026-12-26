@@ -108,8 +108,11 @@ namespace BitSorter.ViewModel
         /// <summary>The settled changes of each signal the layout reads, by signal index; null for the rest.</summary>
         private readonly SignalTrack[] _tracks;
 
-        /// <summary>Each recorded transition's value as its ring shows it.</summary>
-        private readonly List<string> _transitionText = new List<string>(64);
+        /// <summary>
+        /// A transition's value as its ring shows it, for the ones a ring has shown: most of a long run's are never looked at,
+        /// and writing each out as it was read took longer than reading it.
+        /// </summary>
+        private readonly Dictionary<int, string> _transitionText = new Dictionary<int, string>();
 
         /// <summary>Which net each signal is drawn as, or -1.</summary>
         private readonly int[] _netOfSignal;
@@ -288,9 +291,8 @@ namespace BitSorter.ViewModel
             // Every change swallowed so far, marked on the rows that show its node.
             for (int i = 0; i < _transitionsRead; i++)
             {
-                Transition t = _history.TransitionAt(i);
-                if (t.Outcome == TransitionOutcome.Swallowed)
-                    Swallowed(i, t);
+                if (_history.OutcomeOf(i, out _, out _) == TransitionOutcome.Swallowed)
+                    Swallowed(i, _history.TransitionAt(i));
             }
 
             _netRadix = new WaveRadix[_netSignals.Length];
@@ -529,20 +531,19 @@ namespace BitSorter.ViewModel
             for (; read < count; read++)
             {
                 int i = read;
-                Transition t = _history.TransitionAt(i);
-                if (t.ScheduledAt > _readTo)
+                TransitionOutcome outcome = _history.OutcomeOf(i, out long scheduledAt, out long dueAt);
+                if (scheduledAt > _readTo)
                     break;
-                _transitionText.Add(TextOf(t.Value));
 
-                if (i > 0 && t.ScheduledAt < _history.TransitionAt(i - 1).ScheduledAt)
+                if (i > 0 && scheduledAt < _history.ScheduledAt(i - 1))
                     _inOrder = false;
-                if (t.DueAt > t.ScheduledAt)
-                    _longestSpan = Math.Max(_longestSpan, t.DueAt - t.ScheduledAt);
+                if (dueAt > scheduledAt)
+                    _longestSpan = Math.Max(_longestSpan, dueAt - scheduledAt);
 
-                if (t.Outcome == TransitionOutcome.Pending)
+                if (outcome == TransitionOutcome.Pending)
                     _pending.Add(i);
-                else if (t.Outcome == TransitionOutcome.Swallowed)
-                    Swallowed(i, t);
+                else if (outcome == TransitionOutcome.Swallowed)
+                    Swallowed(i, _history.TransitionAt(i));
 
                 grew = true;
             }
@@ -983,7 +984,12 @@ namespace BitSorter.ViewModel
             WaveRadix radix = _netRadix[net];
             int signal = _netSignals[net];
             if (radix == DefaultRadix(signal) && (signal < 0 || Session.Design.Signals[signal].Enum == null))
-                return _transitionText[transition];
+            {
+                if (!_transitionText.TryGetValue(transition, out string text))
+                    _transitionText[transition] = text = TextOf(value);
+                return text;
+            }
+
             return _texts.Get(-1 - net, transition, value, radix, signal >= 0 ? Session.Design.Signals[signal].Enum : null);
         }
 
@@ -1044,7 +1050,7 @@ namespace BitSorter.ViewModel
             while (low < high)
             {
                 int mid = (low + high) >> 1;
-                if (_history.TransitionAt(mid).ScheduledAt < earliest) low = mid + 1;
+                if (_history.ScheduledAt(mid) < earliest) low = mid + 1;
                 else high = mid;
             }
 
@@ -1054,7 +1060,7 @@ namespace BitSorter.ViewModel
             while (low < high)
             {
                 int mid = (low + high) >> 1;
-                if (_history.TransitionAt(mid).ScheduledAt <= Time) low = mid + 1;
+                if (_history.ScheduledAt(mid) <= Time) low = mid + 1;
                 else high = mid;
             }
 
@@ -1124,20 +1130,9 @@ namespace BitSorter.ViewModel
             Design design = Session.Design;
 
             for (int i = 0; i < design.Signals.Count; i++)
-            {
-                List<ValueChange> changes = _history.SettledChanges(design.SignalAt(i));
-                if (changes.Count > 0)
-                    last = Math.Max(last, changes[changes.Count - 1].Time);
-            }
+                last = Math.Max(last, _history.LastSettledChange(design.SignalAt(i)));
 
-            for (int i = 0; i < _history.TransitionCount; i++)
-            {
-                Transition t = _history.TransitionAt(i);
-                if (t.Outcome != TransitionOutcome.Pending)
-                    last = Math.Max(last, t.EndedAt);
-            }
-
-            return last;
+            return Math.Max(last, _history.LastTransitionEnd());
         }
     }
 
