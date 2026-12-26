@@ -45,6 +45,14 @@ function layOut() {
   state.host.style.fontSize = Math.max(1, p.font * sy) + "px";
 }
 
+/** Whether the editor has the keyboard and its caret is where it can be seen. */
+function caretInSight() {
+  if (!state.view || !state.view.hasFocus)
+    return false;
+  const caret = state.view.coordsAtPos(state.view.state.selection.main.head), room = state.view.scrollDOM.getBoundingClientRect();
+  return !!caret && caret.bottom > room.top && caret.top < room.bottom;
+}
+
 const api = {
   /** Makes the editor, hidden, its colours the game's: a JSON object of CSS colours, and whether the ground is dark. */
   create(coloursJson) {
@@ -126,7 +134,11 @@ const api = {
       state.watched = canvas;
       new ResizeObserver(layOut).observe(canvas);
     }
+    const kept = caretInSight();
     layOut();
+    // Made shorter, as by a fault listed under it, the box went over the line being typed (2026-12-26).
+    if (kept)
+      state.view.dispatch({ effects: EditorView.scrollIntoView(state.view.state.selection.main.head) });
   },
 
   show(shown) {
