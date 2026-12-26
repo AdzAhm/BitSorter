@@ -394,12 +394,6 @@ namespace BitSorter.View
             }
         }
 
-        /// <summary>How tall a slider's track is drawn; its handle and hit area are taller.</summary>
-        public const float SliderTrack = 6f;
-
-        /// <summary>A slider's handle, across.</summary>
-        public const float SliderHandle = 20f;
-
         /// <summary>
         /// Puts a panel in front of its siblings.
         /// </summary>

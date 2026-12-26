@@ -169,6 +169,41 @@ namespace BitSorter.PlayMode.Tests
             Assert.AreEqual(palette.Zero, Drawn("y"), "the glitch is over by 13");
         }
 
+        /// <summary>
+        /// The pointer on the time slider shows the moment a press there goes to, and moves nothing until it presses
+        /// (2026-12-26); a drag's tip is the moment shown, and it goes with the pointer.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ThePointerOnTheSlider_ShowsTheMomentAPressGoesTo()
+        {
+            yield return TestScene.Load();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            workbench.Pause();
+            ShellSlider slider = ShellPanel.Find<ShellSlider>(WorkbenchPanel.TimeSlider);
+            Assert.IsNull(slider.TipShown, "no tip with the pointer elsewhere");
+            Assert.Greater(slider.Stretches, 0, "sanity: laid out");
+
+            double before = workbench.Time;
+            Mouse mouse = Mouse.current;
+            Move(mouse.position, ShellPanel.ScreenPointOf(slider));
+            yield return null;
+            yield return null;
+            string tip = slider.TipShown;
+            Assert.IsNotNull(tip, "a tip under the pointer");
+            Assert.AreEqual(before, workbench.Time, "and the moment shown is as it was");
+
+            Press(mouse.leftButton);
+            yield return null;
+            yield return null;
+            Assert.AreEqual("t = " + tip, workbench.MomentText, "a press goes to the moment the tip said");
+            Assert.AreEqual(tip, slider.TipShown);
+            Release(mouse.leftButton);
+            Move(mouse.position, workbench.ViewMiddleOnScreen);
+            yield return null;
+            yield return null;
+            Assert.IsNull(slider.TipShown, "gone with the pointer");
+        }
+
         [UnityTest]
         public IEnumerator Restart_StartsAgainFromNothing()
         {

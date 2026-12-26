@@ -7,8 +7,8 @@ namespace BitSorter.View
 {
     /// <summary>
     /// The waves' range bar on screen (Part 15h-4d, <see cref="WaveRange"/>), in the shape Ahmad drew from a scrollbar,
-    /// laid on its side: a rounded trough for the whole run, and in it a rounded thumb for the stretch the waves show, a
-    /// grip mark of three short lines at its middle. The thumb's ends drag to zoom and the thumb itself through time. It
+    /// laid on its side: a trough for the whole run, marked with how busy it is as the time slider is (<see cref="ShellSlider"/>),
+    /// and over it a clear thumb for the stretch the waves show, a grip at each end. The ends drag to zoom and the thumb itself through time. It
     /// only reports a press, the drag after it and the release, as shares of its own width; the workbench moves the view
     /// and gives the bar the stretch back each frame. A shell control, so a drag on it is never the waves' own.
     /// </summary>
@@ -17,9 +17,14 @@ namespace BitSorter.View
         /// <summary>How near an end of the thumb, in pixels, a press takes that end.</summary>
         public const float Reach = 8f;
 
-        private const float Trough = 14f, Thumb = 10f, LeastThumb = 14f, GripLine = 1f, GripHeight = 6f, GripGap = 3f;
+        /// <summary>How many stretches of the run it is marked with.</summary>
+        public const int Stretches = 40;
 
-        private readonly VisualElement _thumb, _grip;
+        private const float Trough = 14f, Thumb = 22f, LeastThumb = 14f, Edge = 1.5f, End = 14f, EndWidth = 5f, MarkWidth = 2f, MarkRise = 12f;
+
+        private readonly VisualElement _thumb;
+        private readonly DrawnSheet _marks;
+        private float[] _activity;
         private float _from, _to = 1f, _pressX;
         private bool _drawn;
         private int _pointer = -1;
@@ -39,30 +44,36 @@ namespace BitSorter.View
             focusable = false;
             pickingMode = PickingMode.Position;
 
-            VisualElement trough = Piece("trough", palette.Over(palette.Outline, 0.22f), Trough);
-            trough.style.left = 0f;
-            trough.style.right = 0f;
+            // The run under it, as the time slider has it: a bar for each stretch, as tall as the stretch is busy.
+            VisualElement trough = Piece("trough", Trough);
+            trough.style.backgroundColor = palette.Ground;
+            trough.style.left = trough.style.right = 0f;
             Add(trough);
-
-            _thumb = Piece("thumb", palette.Outline, Thumb);
-            _thumb.style.minWidth = LeastThumb;
-            _thumb.style.justifyContent = Justify.Center;
-            _thumb.style.alignItems = Align.Center;
-            Add(_thumb);
-
-            // The grip mark: three short lines across the thumb's middle, as a scrollbar's.
-            _grip = new VisualElement { name = "grip", pickingMode = PickingMode.Ignore };
-            _grip.style.flexDirection = FlexDirection.Row;
-            for (int i = 0; i < 3; i++)
+            _marks = new DrawnSheet("marks", (painter, width, height) =>
             {
-                var line = new VisualElement { pickingMode = PickingMode.Ignore };
-                line.style.width = GripLine;
-                line.style.height = GripHeight;
-                line.style.marginLeft = line.style.marginRight = GripGap * 0.5f;
-                line.style.backgroundColor = palette.Ground;
-                _grip.Add(line);
+                painter.strokeColor = palette.Outline;
+                for (int i = 0; i < Stretches; i++)
+                    DrawnSheet.Bar(painter, (i + 0.5f) * width / Stretches, height * 0.5f, MarkWidth, MarkWidth + MarkRise * (_activity != null ? _activity[i] : 0f));
+            });
+            Add(_marks);
+
+            _thumb = Piece("thumb", Thumb);
+            _thumb.style.minWidth = LeastThumb;
+            Color tint = palette.Accent;
+            tint.a = 0.12f;
+            ShellTheme.Outline(_thumb, palette.Accent, tint, Edge, 5f);
+            Add(_thumb);
+            for (int side = 0; side < 2; side++)
+            {
+                VisualElement end = Piece(side == 0 ? "from" : "to", End);
+                end.style.width = EndWidth;
+                if (side == 0)
+                    end.style.left = -Edge;
+                else
+                    end.style.right = -Edge;
+                end.style.backgroundColor = palette.Accent;
+                _thumb.Add(end);
             }
-            _thumb.Add(_grip);
             Show(0f, 1f);
 
             RegisterCallback<PointerDownEvent>(e =>
@@ -91,6 +102,13 @@ namespace BitSorter.View
             // A drag lost rather than ended ends too, or a pointer later only passing over would go on dragging.
             RegisterCallback<PointerCancelEvent>(e => Ended(e.pointerId));
             RegisterCallback<PointerCaptureOutEvent>(e => Ended(e.pointerId));
+        }
+
+        /// <summary>How busy each of its <see cref="Stretches"/> of the run is, from 0 to 1.</summary>
+        public void Activity(float[] activity)
+        {
+            _activity = activity;
+            _marks.MarkDirtyRepaint();
         }
 
         /// <summary>Where the stretch begins and ends, from 0 to 1 along the bar.</summary>
@@ -136,17 +154,15 @@ namespace BitSorter.View
         }
 
         /// <summary>A rounded piece, <paramref name="height"/> tall, across the bar's middle.</summary>
-        private static VisualElement Piece(string pieceName, Color colour, float height)
+        private static VisualElement Piece(string pieceName, float height)
         {
             var piece = new VisualElement { name = pieceName, pickingMode = PickingMode.Ignore };
             piece.style.position = Position.Absolute;
             piece.style.height = height;
             piece.style.top = new Length(50f, LengthUnit.Percent);
             piece.style.marginTop = -height * 0.5f;
-            piece.style.backgroundColor = colour;
-            float round = height * 0.5f;
             piece.style.borderTopLeftRadius = piece.style.borderTopRightRadius = piece.style.borderBottomLeftRadius =
-                piece.style.borderBottomRightRadius = round;
+                piece.style.borderBottomRightRadius = 3f;
             return piece;
         }
     }

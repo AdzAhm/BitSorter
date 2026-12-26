@@ -675,12 +675,16 @@ assembler here.
   not refused by the lock, since it puts the circuit back rather than changing it by
   hand; unlocked, Ctrl+Z brings the changes back. **Each window's zoom has a control of its own, never a
   zoom of its own** (Part 15h-4d): the circuit's a slider at its window's upper left,
-  even in the zoom's ratio (`ZoomSlider`), down over code; the waves' a range bar at
+  even in the zoom's ratio (`ZoomSlider`), between - and + (a notch each, and where Tab reaches the zoom) with the
+  percent beside them, down over code; the waves' a range bar at
   the legend row's right end (`WaveRangeBar`, `WaveRange`, in the shape Ahmad drew from a
   scrollbar, on its side) -- a trough for the whole run and a thumb as long as the share
   of it on screen, its ends dragged zooming and the thumb dragged moving through time;
   both read their window back each frame, so the wheel,
-  the keys and FIT move them too. CODE and
+  the keys and FIT move them too. **The sliders are rows of bars** (`ShellSlider`, 2026-12-26, Ahmad's choice of three): the
+  time slider's, and the range bar's, are as tall as their stretch of the run is busy (`RunActivity`, from the run's own
+  settled changes, found again as the run is made), so where to drag to is seen before dragging, and the pointer on the time
+  slider shows the moment a press goes to; the zoom's grow from small to large. Playing uncovers the lit bars and draws none again. CODE and
   DRAWING sit at the right of the code's top strip -- in a browser the code is a box
   laid over everything under that strip (`WorkbenchSession.ShowsDrawingOfCode`). The
   drawing is what the code builds (`RtlDrawing` from `RtlExtractor`'s netlist, laid

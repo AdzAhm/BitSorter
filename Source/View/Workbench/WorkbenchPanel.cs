@@ -1626,6 +1626,7 @@ namespace BitSorter.View
             TickFoot();
             TickEmpty();
             TickZoomSliders();
+            TickActivity();
             RefreshCode();
 
             // The run is made a slice a frame until it is done, and a moment past where it has got waits;

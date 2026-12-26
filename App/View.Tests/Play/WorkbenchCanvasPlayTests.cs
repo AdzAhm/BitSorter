@@ -4159,6 +4159,16 @@ namespace BitSorter.PlayMode.Tests
             yield return null;
             Assert.AreEqual(SchematicView.MaxZoom, workbench.Zoom, 1e-4f, "a drag zooms the circuit, about its middle");
 
+            var percent = ShellPanel.Find<UnityEngine.UIElements.Label>(WorkbenchPanel.CircuitZoomSays);
+            yield return null;
+            Assert.AreEqual(Mathf.RoundToInt(SchematicView.MaxZoom * 100f) + "%", percent.text, "the zoom said beside it");
+            yield return Click(WorkbenchPanel.CircuitZoomOut);
+            Assert.Less(workbench.Zoom, SchematicView.MaxZoom, "- a notch out");
+            Assert.AreEqual(Mathf.RoundToInt(workbench.Zoom * 100f) + "%", percent.text);
+            float notch = workbench.Zoom;
+            yield return Click(WorkbenchPanel.CircuitZoomIn);
+            Assert.Greater(workbench.Zoom, notch, "+ a notch in");
+
             var waves = workbench.WavesRange;
             Assert.AreEqual(UnityEngine.UIElements.DisplayStyle.Flex, waves.resolvedStyle.display, "up over the waves");
             Assert.AreEqual(1.0, workbench.Wave.Zoom, 1e-9, "sanity: the waves fitted");
