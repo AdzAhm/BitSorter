@@ -53,10 +53,45 @@ namespace BitSorter.Board
         public Part FindPart(int id)
         {
             IReadOnlyList<Part> parts = Parts;
+            if (parts.Count > Few)
+            {
+                if (!ReferenceEquals(_byId.Of, parts))
+                    _byId = new PartsById(parts);
+                return _byId.Find(id);
+            }
             for (int i = 0; i < parts.Count; i++)
                 if (parts[i].Id == id)
                     return parts[i];
             return null;
+        }
+
+        private const int Few = 32;
+
+        private PartsById _byId;
+
+        /// <summary>
+        /// A big module's parts by their ids, made when first asked: every wire of a drawing asks for the parts at its ends, and
+        /// walking the list for each was 0.9 s of opening 6,400 gates in a browser (2026-12-26). It is no part of the module:
+        /// any two are equal, so two modules are as they were.
+        /// </summary>
+        private readonly struct PartsById : IEquatable<PartsById>
+        {
+            public readonly IReadOnlyList<Part> Of;
+            private readonly Dictionary<int, Part> _parts;
+
+            public PartsById(IReadOnlyList<Part> parts)
+            {
+                Of = parts;
+                _parts = new Dictionary<int, Part>(parts.Count);
+                for (int i = parts.Count - 1; i >= 0; i--)
+                    _parts[parts[i].Id] = parts[i];   // of two under one id, which a damaged save can have, the first
+            }
+
+            public Part Find(int id) => _parts.TryGetValue(id, out Part part) ? part : null;
+
+            public bool Equals(PartsById other) => true;
+            public override bool Equals(object obj) => obj is PartsById;
+            public override int GetHashCode() => 0;
         }
 
         public Part FindPart(string name)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using BitSorter.SystemVerilog.Syntax;
 using NUnit.Framework;
 
@@ -56,6 +57,48 @@ namespace BitSorter.Board.Tests
             Assert.AreEqual("top", project.Find("top")?.Name);
             Assert.AreEqual("top", project.TopModule?.Name);
             Assert.IsNull(project.Find("none"), "a name no module has, the whole list walked");
+        }
+
+        /// <summary>
+        /// A big module's parts are found without walking its list for each (2026-12-26): asked for once a wire, that was the
+        /// square of the drawing. What it keeps for it is no part of the module: two modules are equal as before.
+        /// </summary>
+        [Test]
+        public void ABigModulesParts_AreFoundWithoutWalkingThemAll_AndItIsTheSameModule()
+        {
+            var parts = new CountedList(Enumerable.Range(1, 1000).Select(i => (Part)new PortPart { Id = i, Name = "p" + i }).Append(new PortPart { Id = 7, Name = "again" }).ToArray());
+            var module = new Module { Name = "big", Parts = parts };
+            Module same = module with { };
+            for (int id = 1; id <= 1000; id++)
+                Assert.AreEqual("p" + id, module.FindPart(id)?.Name, "the first of two under one id");
+            Assert.IsNull(module.FindPart(2000));
+            Assert.Less(parts.Reads, 10_000, "a thousand lookups read the list");
+            Assert.AreEqual(same, module);
+            Assert.AreEqual(same.GetHashCode(), module.GetHashCode());
+
+            Module fewer = module with { Parts = module.Parts.Skip(1).ToArray() };
+            Assert.IsNull(fewer.FindPart(1), "one changed asks its own parts");
+        }
+
+        private sealed class CountedList : IReadOnlyList<Part>
+        {
+            private readonly Part[] _items;
+            public int Reads;
+
+            public CountedList(Part[] items) => _items = items;
+
+            public Part this[int index]
+            {
+                get
+                {
+                    Reads++;
+                    return _items[index];
+                }
+            }
+
+            public int Count => _items.Length;
+            public IEnumerator<Part> GetEnumerator() => ((IEnumerable<Part>)_items).GetEnumerator();
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
         }
 
         [Test]
