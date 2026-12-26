@@ -3,15 +3,15 @@
 // never reaches into the game. Bundled by build.mjs into App/page/codemirror.js.
 
 import { EditorState, Compartment } from "@codemirror/state";
-import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, highlightSpecialChars } from "@codemirror/view";
+import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab, redo } from "@codemirror/commands";
-import { StreamLanguage, bracketMatching, indentOnInput, indentUnit, codeFolding, foldGutter, foldKeymap } from "@codemirror/language";
-import { verilog } from "@codemirror/legacy-modes/mode/verilog";
+import { bracketMatching, codeFolding, foldGutter, foldKeymap } from "@codemirror/language";
 import { setDiagnostics, lintGutter } from "@codemirror/lint";
 import { search, searchKeymap, searchPanelOpen, closeSearchPanel } from "@codemirror/search";
 import { blockState, gameText } from "./game-text.js";
 import { lookIn, restyled } from "./theme.js";
 import { verilogFolds } from "./folds.js";
+import { writing } from "./writing.js";
 
 const state = {
   host: null,         // the box over the canvas
@@ -97,14 +97,12 @@ const api = {
     const look = lookIn(state.theme, state.colours);
     state.extensions = [
       ours,
-      lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), drawSelection(),
-      indentOnInput(), bracketMatching(), highlightActiveLine(), lintGutter(),
+      lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(),
+      writing, bracketMatching(), highlightActiveLine(), lintGutter(),
       // Folding (5.1): the +/- in the margin, as the desktop's editor has it, by the same rules (folds.js).
       verilogFolds, codeFolding({ placeholderText: "…" }), foldGutter({ markerDOM: foldMarker }),
-      indentUnit.of("    "), EditorState.tabSize.of(4),
       search({ top: true }),
       keymap.of([indentWithTab, ...searchKeymap, ...foldKeymap, ...defaultKeymap, ...historyKeymap]),
-      StreamLanguage.define(verilog),
       look,
       state.locked.of(EditorState.readOnly.of(false)),
       EditorView.updateListener.of((update) => {
