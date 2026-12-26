@@ -884,6 +884,9 @@ namespace BitSorter.ViewModel
         /// <summary>A signal's settled changes so far, by its index in the design; null for one nothing here reads.</summary>
         public SignalTrack TrackOf(int signal) => signal >= 0 && signal < _tracks.Length ? _tracks[signal] : null;
 
+        /// <summary>How many signals the design has: what <see cref="TrackOf"/> takes, from 0.</summary>
+        public int SignalCount => _tracks.Length;
+
         /// <summary>
         /// The first edge after <paramref name="time"/> on any of <paramref name="rows"/>, as far as the run
         /// has got, or null: where STEP goes (Part 9b-3).

@@ -254,6 +254,7 @@ namespace BitSorter.View
             right += SpeedButtonWidth + KeyRoom + RowGap;
 
             _slider = ShellTheme.Slider(TimeSlider, palette);
+            _slider.Says = at => MomentWritten(at);
             _slider.highValue = (float)_model.End;
             ShellTheme.Place(_slider, 0f, 0f, -1f, UiTheme.ButtonHeight);
             _slider.style.right = right;
@@ -273,6 +274,38 @@ namespace BitSorter.View
 
         /// <summary>RUN TO shows the moment playing stops at, from its start.</summary>
         private void ShowRunTo(string text) => _runToField?.SetValueWithoutNotify(text);
+
+        private readonly char[] _momentChars = new char[64];
+
+        /// <summary>A moment as the slider writes it: to a tenth, in the run's unit.</summary>
+        private string MomentWritten(double at) =>
+            new string(_momentChars, 0, TimeText.Write(TimeText.Tenths(at, _model.End) / 10.0, 1, _model.Unit, _momentChars));
+
+        /// <summary>How many frames apart the busy stretches are found again while a run is still being made.</summary>
+        private const int ActivityEvery = 30;
+
+        /// <summary>The model, its run, its rows and the slider's bars that its heights were last found for.</summary>
+        private (WorkbenchModel Model, int Run, int Rows, int Stretches) _activityOf;
+
+        /// <summary>The time slider's bars and the waves' range bar's: how busy each stretch of the run is, as far as it is made.</summary>
+        private void TickActivity()
+        {
+            if (_slider == null || _model == null)
+                return;
+            int stretches = _slider.Stretches;
+            var of = (_model, _model.RunVersion, _model.RowsVersion, stretches);
+            if (stretches == 0 || _activityOf == of)
+                return;
+            if (!_model.Complete && _activityOf.Model == _model && _activityOf.Stretches == stretches && UnityEngine.Time.frameCount % ActivityEvery != 0)
+                return;
+            _activityOf = of;
+            var activity = new float[stretches];
+            RunActivity.Fill(_model, activity);
+            _slider.Activity(activity);
+            activity = new float[WaveRangeBar.Stretches];
+            RunActivity.Fill(_model, activity);
+            _wavesRange?.Activity(activity);
+        }
 
         /// <summary>The slider made for a run <paramref name="end"/> long.</summary>
         private void SliderEnd(double end)
