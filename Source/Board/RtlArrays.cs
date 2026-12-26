@@ -94,8 +94,10 @@ namespace BitSorter.Board
                     placed[part.Id] = at;
                     outlines.Add(PartGeometry.Placed(_project, part, at));
                 }
-                Module laid = module with { Layout = module.Layout with { Parts = placed } };
-                return kept.Count == module.Parts.Count ? WithLanes(laid) : laid;
+                // Every part put by hand, the wires find their own ways round them; else those the layout gave still do, where they do.
+                bool all = kept.Count == module.Parts.Count;
+                Module laid = module with { Layout = module.Layout with { Parts = placed, Routes = all ? new Dictionary<int, Route>() : module.Layout.Routes } };
+                return all ? WithLanes(laid) : laid;
             }
 
             private string KeyFor(Module module, Part part, Dictionary<string, int> ordinals)

@@ -525,9 +525,32 @@ namespace BitSorter.Board
                 if (m.FindPart(part) == null)
                     return EditResult.Refused($"There is no part {part} in {module}.");
             Layout layout = m.Layout.WithParts(to);
+            if (AllMoved(m, to, out Point by))
+                layout = layout.WithLaidMoved(by.X, by.Y);
 
             string key = continuing ? $"move {module} {string.Join(",", ids)}" : null;
             return Commit(Project.WithModule(m with { Layout = layout }), ids[0], key, check: false);
+        }
+
+        /// <summary>
+        /// Whether <paramref name="to"/> moves every part of <paramref name="module"/> by the same way and turns none: the
+        /// ways its wires were laid go with them then. Of a few parts alone they do not, since they may come over the rest.
+        /// </summary>
+        private static bool AllMoved(Module module, IReadOnlyDictionary<int, Placement> to, out Point by)
+        {
+            by = default;
+            if (to.Count != module.Parts.Count)
+                return false;
+            Placement first = module.Layout.PlacementOf(module.Parts[0].Id), there = to[module.Parts[0].Id];
+            by = new Point(there.Position.X - first.Position.X, there.Position.Y - first.Position.Y);
+            foreach (Part part in module.Parts)
+            {
+                Placement from = module.Layout.PlacementOf(part.Id), now = to[part.Id];
+                if (Math.Abs(now.Position.X - from.Position.X - by.X) > 1e-6 || Math.Abs(now.Position.Y - from.Position.Y - by.Y) > 1e-6
+                    || !now.WithPosition(from.Position).Equals(from))
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>
@@ -747,7 +770,11 @@ namespace BitSorter.Board
             if (m.FindWire(wire) == null)
                 return EditResult.Refused($"There is no wire {wire} in {module}.");
 
-            Module next = m with { Layout = m.Layout.WithRoute(wire, route ?? new Route()) };
+            // The way a layout gave it stays under its bends, for when they are taken away again.
+            route ??= new Route();
+            if (route.Laid == null && m.Layout.Routes.TryGetValue(wire, out Route kept) && kept.Laid != null)
+                route = route with { Laid = kept.Laid };
+            Module next = m with { Layout = m.Layout.WithRoute(wire, route) };
             return Commit(Project.WithModule(next), wire, continuing ? $"route {module} {wire}" : null, check: false);
         }
 
@@ -1341,9 +1368,7 @@ namespace BitSorter.Board
                 }
             }
 
-            Layout layout = m.Layout;
-            foreach (int wire in wires)
-                layout = layout.WithoutRoute(wire);
+            Layout layout = m.Layout.WithoutRoutes(wires);
 
             return m with { Wires = Without(m.Wires, w => wires.Contains(w.Id)), Layout = layout };
         }

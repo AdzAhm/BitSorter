@@ -200,6 +200,7 @@ namespace BitSorter.ViewModel
                 return true;
             }
 
+            bool many = module.Wires.Count > StageRoute.ManyRoutes;
             var nets = new List<NetLayout>();
             foreach (NetPath net in paths)
             {
@@ -224,7 +225,7 @@ namespace BitSorter.ViewModel
                         points.Add(frame.ToStage(p));
                     if (TryBody(branch.Load, out Vec2 load))
                         points.Add(load);
-                    branches.Add(new StageRoute(points.ToArray()));
+                    branches.Add(many ? new StageRoute(points.ToArray(), StageRoute.FewCornerSteps) : new StageRoute(points.ToArray()));
                 }
 
                 var junctions = new List<Vec2>();

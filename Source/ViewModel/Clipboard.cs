@@ -211,7 +211,7 @@ namespace BitSorter.ViewModel
             var bends = new BoardPoint[route.Bends.Count];
             for (int i = 0; i < bends.Length; i++)
                 bends[i] = new BoardPoint(route.Bends[i].X + dx, route.Bends[i].Y + dy);
-            return route with { Bends = bends };
+            return route with { Bends = bends, Laid = null };   // among other parts now, it finds its own way
         }
     }
 

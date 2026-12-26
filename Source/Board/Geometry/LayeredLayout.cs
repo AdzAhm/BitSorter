@@ -3,6 +3,25 @@ using System.Collections.Generic;
 
 namespace BitSorter.Board
 {
+    /// <summary>One wire for <see cref="LayeredLayout"/>: the parts it joins, by their index, driver first; its net; and the pin at each end.</summary>
+    public readonly struct LayoutLink
+    {
+        public LayoutLink(int from, int to, int net, string fromPin, string toPin)
+        {
+            From = from;
+            To = to;
+            Net = net;
+            FromPin = fromPin;
+            ToPin = toPin;
+        }
+
+        public readonly int From, To, Net;
+        public readonly string FromPin, ToPin;
+
+        public void Deconstruct(out int from, out int to, out int net, out string fromPin, out string toPin) =>
+            (from, to, net, fromPin, toPin) = (From, To, Net, FromPin, ToPin);
+    }
+
     /// <summary>
     /// Parts placed in columns by how far they are from the inputs (Part 15h-4): the inputs on the left, each part a column
     /// past everything that feeds it, the outputs on the right, a register after the logic that gives it its next value --
@@ -14,7 +33,7 @@ namespace BitSorter.Board
     /// The same parts and links lay out the same every time: no dictionary's order and no randomness decides anything, so a
     /// drawing of code stays where it was as the code changes elsewhere.
     /// </remarks>
-    public static class LayeredLayout
+    public static partial class LayeredLayout
     {
         /// <summary>The room between columns, in cells: wide enough for wires to turn and pass.</summary>
         public const double ColumnGap = 3;
@@ -23,13 +42,15 @@ namespace BitSorter.Board
         public const double RowGap = 1;
 
         /// <summary>
-        /// Where each of <paramref name="parts"/> stands. <paramref name="links"/> are what feeds what, by index into the
-        /// parts, from a driver to a reader; <paramref name="first"/> stand in the first column and <paramref name="last"/> in
+        /// Where each of <paramref name="parts"/> stands. <paramref name="links"/> are what feeds what, from a driver to a
+        /// reader; <paramref name="first"/> stand in the first column and <paramref name="last"/> in
         /// the last -- in the first few and the last few, where there are too many for one column to stand (Part 15h-6) --
-        /// and a link into one of <paramref name="cuts"/> -- a register -- does not count, so it ends a loop.
+        /// and a link into one of <paramref name="cuts"/> -- a register -- from its own loop does not count, so it ends the loop.
+        /// <paramref name="ways"/> are the way the layout left each link's wire, from pin to pin, clear of every part and every
+        /// other net's: null for one it left none, which finds its own (<see cref="WireGeometry.Avoiding"/>).
         /// </summary>
-        public static Placement[] Arrange(Project project, IReadOnlyList<Part> parts, IReadOnlyList<(int From, int To)> links,
-            ISet<int> first, ISet<int> last, ISet<int> cuts)
+        public static Placement[] Arrange(Project project, IReadOnlyList<Part> parts, IReadOnlyList<LayoutLink> links,
+            ISet<int> first, ISet<int> last, ISet<int> cuts, out Point[][] ways)
         {
             int n = parts.Count;
             var into = new List<int>[n];
@@ -39,9 +60,10 @@ namespace BitSorter.Board
                 into[i] = new List<int>();
                 outOf[i] = new List<int>();
             }
-            foreach ((int from, int to) in links)
+            int[] loop = Loops(n, links, first);
+            foreach ((int from, int to, int _, string _, string _) in links)
             {
-                if (from == to || from < 0 || to < 0 || cuts.Contains(to) || first.Contains(to))
+                if (from == to || from < 0 || to < 0 || first.Contains(to) || (cuts.Contains(to) && loop[from] == loop[to]))
                     continue;
                 if (!outOf[from].Contains(to))
                 {
@@ -51,17 +73,31 @@ namespace BitSorter.Board
             }
             BreakLoops(n, into, outOf);
 
-            // Columns: the longest way in from anything with nothing before it.
+            // Columns: the longest way in from anything with nothing before it, a loop at a time, what feeds it before it. In a loop,
+            // a register stands a column past what gives it its next value, and what is fed from the loop stands past that.
             var column = new int[n];
-            var order = TopologicalOrder(n, into, outOf);
+            List<int> order = TopologicalOrder(n, into, outOf);
+            var members = new List<int>[n];
             foreach (int v in order)
-                foreach (int u in into[v])
-                    column[v] = Math.Max(column[v], column[u] + 1);
+                (members[loop[v]] ??= new List<int>()).Add(v);
+            var nextOf = new List<int>[n];
+            foreach ((int from, int to, int _, string _, string _) in links)
+                if (from >= 0 && to >= 0 && from != to && cuts.Contains(to) && !cuts.Contains(from) && loop[from] == loop[to])
+                    (nextOf[to] ??= new List<int>()).Add(from);
+            for (int l = n - 1; l >= 0; l--)
+            {
+                if (members[l] == null)
+                    continue;
+                foreach (int v in members[l])
+                    foreach (int u in into[v])
+                        column[v] = Math.Max(column[v], column[u] + 1);
+                foreach (int v in members[l])
+                    if (nextOf[v] != null)
+                        foreach (int u in nextOf[v])
+                            column[v] = Math.Max(column[v], column[u] + 1);
+            }
 
-            // A register stands a column past what gives it its next value; the outputs stand last of all.
-            foreach ((int from, int to) in links)
-                if (cuts.Contains(to) && from >= 0 && from != to && !cuts.Contains(from))
-                    column[to] = Math.Max(column[to], column[from] + 1);
+            // The outputs stand last of all.
             int lastColumn = 0;
             for (int i = 0; i < n; i++)
                 if (!last.Contains(i))
@@ -104,7 +140,7 @@ namespace BitSorter.Board
             var neighbours = new List<int>[n];
             for (int i = 0; i < n; i++)
                 neighbours[i] = new List<int>();
-            foreach ((int from, int to) in links)
+            foreach ((int from, int to, int _, string _, string _) in links)
             {
                 if (from < 0 || to < 0 || from == to)
                     continue;
@@ -158,90 +194,112 @@ namespace BitSorter.Board
             // drawn round already; wrapped, such a link runs forward at most, so no link turns backwards.
             Wrap(ref columns, ref inColumn, column, outlines);
 
-            // Each column as wide as its widest part, with room between; each part as tall as it is, stood level with the
-            // mean height of what feeds it from the column before where it fits, else below the part above it.
+            // Each part as tall as it is, and each net that goes by a column a line of its own through it, all stood where the most
+            // wires run straight.
+            var stood = new Columns(columns, inColumn, column, outlines, links, first);
+            double[] y = stood.Y;
+
+            // Between the columns, a track up and down for each net that changes height there. Gap c is the one before column c.
+            var gaps = new Tracks[columns + 1];
+            for (int c = 0; c <= columns; c++)
+                gaps[c] = new Tracks();
+            foreach (Columns.Step step in stood.Steps)
+            {
+                (int gap, bool fromLeft, bool toLeft) = Side(step.From, step.To);
+                gaps[gap].Comes(step.Net, y[step.From] + step.FromAt, fromLeft);
+                gaps[gap].Comes(step.Net, y[step.To] + step.ToAt, toLeft);
+            }
+
+            foreach (LayoutLink link in stood.ByLane)
+            {
+                double lane = stood.Lanes[link.Net].Y;
+                int leaves = column[link.From] + 1, comes = column[link.To];
+                gaps[leaves].Comes(link.Net, y[link.From] + stood.Offset(link.From, link.FromPin, out bool _), true);
+                gaps[comes].Comes(link.Net, y[link.To] + stood.Offset(link.To, link.ToPin, out bool _), false);
+                // It goes on to the right or the left from where it is reached: to the side the other end is on.
+                gaps[leaves].Comes(link.Net, lane, comes < leaves);
+                gaps[comes].Comes(link.Net, lane, leaves < comes);
+            }
+
+            // The gap a step is in, and the side of it each end is on: a wire goes out of a part on the right and into one on the left.
+            (int Gap, bool FromLeft, bool ToLeft) Side(int from, int to)
+            {
+                int start = stood.ColumnOf(from), end = stood.ColumnOf(to);
+                int gap = from < n ? start + 1 : to < n ? end : Math.Max(start, end);
+                return (gap, from < n || start < gap, to >= n && end < gap);
+            }
+
+            // Each column as wide as its widest part, with room between for the tracks.
             var x = new double[columns];
             double at = 0;
-            for (int c = 0; c < columns; c++)
+            for (int c = 0; c <= columns; c++)
             {
+                Tracks gap = gaps[c];
+                gap.Settle();
+                gap.Pitch = gap.Count <= FewTracks ? 0.5 : 0.25;
+                double wide = (gap.Count - 1) * gap.Pitch, room = Math.Max(ColumnGap, 2 * WireGeometry.Stub + wide);
+                if (c == 0)
+                    at = -room;
+                gap.First = Snap(at + (room - wide) / 2);
+                if (c == columns)
+                    break;
+                at += room;
                 double left = 0, right = 0;
                 foreach (int v in inColumn[c])
                 {
                     left = Math.Min(left, outlines[v].Left);
                     right = Math.Max(right, outlines[v].Right);
-                }
-                x[c] = Snap(at - left);
-                at = x[c] + right + ColumnGap;
-            }
-
-            var y = new double[n];
-            for (int c = 0; c < columns; c++)
-                Stand(c, readers: false);
-
-            // Again for each column holding a part fed by nothing, which stands level with what it feeds -- placed by now.
-            for (int c = 0; c < columns; c++)
-            {
-                bool any = false;
-                foreach (int v in inColumn[c])
-                    any |= into[v].Count == 0 && outOf[v].Count > 0 && !first.Contains(v);
-                if (any)
-                    Stand(c, readers: true);
-            }
-
-            // A column's parts stood down it in their order, each level with the mean height of what feeds it from the
-            // columns before -- or, with readers, what a part fed by nothing feeds -- where it fits, else below the part above.
-            void Stand(int c, bool readers)
-            {
-                // With readers, the column taken in the order of the heights its parts want, so a constant slots in level with
-                // what it feeds rather than under everything else in the column (the 15h-4e shots).
-                var wants = new Dictionary<int, double?>();
-                foreach (int v in inColumn[c])
-                    wants[v] = Wanted(v, c, readers);
-                if (readers)
-                    inColumn[c].Sort((a, b) =>
+                    foreach (PinSpot pin in outlines[v].Pins)   // a gate's stand out from its body
                     {
-                        double wa = wants[a] ?? y[a], wb = wants[b] ?? y[b];
-                        int byHeight = wb.CompareTo(wa);
-                        return byHeight != 0 ? byHeight : place[a].CompareTo(place[b]);
-                    });
-
-                double floor = double.MaxValue;   // the lowest the next part's top may be, going down the column
-                foreach (int v in inColumn[c])
-                {
-                    double wanted = wants[v] ?? (floor == double.MaxValue ? 0 : floor - outlines[v].Top);
-                    double highest = floor == double.MaxValue ? double.MaxValue : floor - outlines[v].Top;
-                    y[v] = Snap(Math.Min(wanted, highest));
-                    floor = y[v] + outlines[v].Bottom - RowGap;
-                }
-            }
-
-            // The mean height of what feeds a part from the columns before -- or, with readers, of what a part fed by nothing
-            // feeds -- or null for none.
-            double? Wanted(int v, int c, bool readers)
-            {
-                double sum = 0;
-                int count = 0;
-                foreach (int u in into[v])
-                    if (column[u] < c)
-                    {
-                        sum += y[u];
-                        count++;
+                        left = Math.Min(left, pin.At.X);
+                        right = Math.Max(right, pin.At.X);
                     }
-                if (readers && count == 0 && !first.Contains(v))
-                    foreach (int u in outOf[v])
-                        if (column[u] > c)
-                        {
-                            sum += y[u];
-                            count++;
-                        }
-                return count > 0 ? sum / count : (double?)null;
+                }
+                x[c] = Math.Ceiling((at - left) * 4 - 1e-6) / 4;
+                at = Math.Ceiling((x[c] + right) * 4 - 1e-6) / 4;
             }
 
             var placements = new Placement[n];
             for (int i = 0; i < n; i++)
                 placements[i] = new Placement(new Point(x[column[i]], y[i]));
+
+            ways = new Point[links.Count][];
+            var way = new List<Point>();
+            for (int i = 0; i < links.Count; i++)
+            {
+                LayoutLink link = links[i];
+                if (!Columns.Links(link) || link.FromPin == null || link.ToPin == null
+                    || !outlines[link.From].TryPin(link.FromPin, out PinSpot from) || !outlines[link.To].TryPin(link.ToPin, out PinSpot to)
+                    || from.Facing != Facing.Right || to.Facing == Facing.Right)
+                    continue;
+                way.Clear();
+                way.Add(Add(placements[link.From].Position, from.At));
+                List<int> through = stood.Through(link);
+                if (through == null)
+                {
+                    double lane = stood.Lanes[link.Net].Y;
+                    int leaves = column[link.From] + 1, comes = column[link.To];
+                    gaps[leaves].Bends(link.Net, y[link.From] + from.At.Y, true, lane, comes < leaves, way);
+                    gaps[comes].Bends(link.Net, lane, leaves < comes, y[link.To] + stood.Offset(link.To, link.ToPin, out bool _), false, way);
+                }
+                for (int k = 1; through != null && k < through.Count; k++)
+                {
+                    int u = through[k - 1], v = through[k];
+                    (int gap, bool fromLeft, bool toLeft) = Side(u, v);
+                    gaps[gap].Bends(link.Net, y[u] + (u < n ? from.At.Y : 0), fromLeft, y[v] + (v < n ? stood.Offset(v, link.ToPin, out bool _) : 0), toLeft, way);
+                }
+                if (to.Facing != Facing.Left)
+                    way.Add(new Point(x[column[link.To]] + to.At.X, y[link.To] + stood.Offset(link.To, link.ToPin, out bool _)));
+                way.Add(Add(placements[link.To].Position, to.At));
+                ways[i] = WireGeometry.Tidy(way).ToArray();
+            }
             return placements;
+
+            static Point Add(Point a, Point b) => new Point(a.X + b.X, a.Y + b.Y);
         }
+
+        /// <summary>The most tracks a gap has half a cell apart, as the pins of a part are; more are a quarter apart.</summary>
+        private const int FewTracks = 8;
 
         /// <summary>
         /// The height, in cells, no column is wrapped below. A drawing about fifty cells tall reads at a fit already, and
@@ -311,6 +369,62 @@ namespace BitSorter.Board
             for (int c = 0; c < columns; c++)
                 foreach (int v in inColumn[c])
                     column[v] = c;
+        }
+
+        /// <summary>
+        /// Which loop each part is in, by number: two parts have one number when each feeds the other, by way of any others, through
+        /// registers too. What a loop feeds has a lower number than it. (Tarjan's strongly connected components, on a stack of its own.)
+        /// </summary>
+        private static int[] Loops(int n, IReadOnlyList<LayoutLink> links, ISet<int> first)
+        {
+            var outOf = new List<int>[n];
+            foreach ((int from, int to, int _, string _, string _) in links)
+                if (from >= 0 && to >= 0 && from != to && !first.Contains(to))
+                    (outOf[from] ??= new List<int>()).Add(to);
+            var loop = new int[n];
+            var seen = new int[n];   // when each was come to, from 1
+            var low = new int[n];
+            var open = new Stack<int>();
+            var way = new Stack<(int Node, int Next)>();
+            int time = 0, loops = 0;
+            for (int i = 0; i < n; i++)
+                loop[i] = -1;
+            for (int start = 0; start < n; start++)
+            {
+                if (seen[start] == 0)
+                    Come(start);
+                while (way.Count > 0)
+                {
+                    (int node, int next) = way.Pop();
+                    if (outOf[node] != null && next < outOf[node].Count)
+                    {
+                        way.Push((node, next + 1));
+                        int to = outOf[node][next];
+                        if (seen[to] == 0)
+                            Come(to);
+                        else if (loop[to] < 0)
+                            low[node] = Math.Min(low[node], seen[to]);
+                        continue;
+                    }
+                    if (way.Count > 0)
+                        low[way.Peek().Node] = Math.Min(low[way.Peek().Node], low[node]);
+                    if (low[node] != seen[node])
+                        continue;
+                    int member;
+                    do
+                        loop[member = open.Pop()] = loops;
+                    while (member != node);
+                    loops++;
+                }
+            }
+            return loop;
+
+            void Come(int v)
+            {
+                seen[v] = low[v] = ++time;
+                open.Push(v);
+                way.Push((v, 0));
+            }
         }
 
         /// <summary>Every loop broken where it closes: a link back to a part already on the way is taken out.</summary>

@@ -19,6 +19,7 @@ namespace BitSorter.Board.Tests
         private readonly Dictionary<long, List<(double Lo, double Hi, int Net)>> _upright = new Dictionary<long, List<(double, double, int)>>();
         private readonly List<(Point At, int Net)> _corners = new List<(Point, int)>();
         private readonly List<Point> _pins = new List<Point>();
+        private readonly List<(Point From, Point To)> _leads = new List<(Point, Point)>();
         private readonly List<PartOutline> _bodies = new List<PartOutline>();
 
         /// <summary>A wire of net <paramref name="net"/>, drawn through <paramref name="points"/>.</summary>
@@ -46,7 +47,11 @@ namespace BitSorter.Board.Tests
                 return;
             _bodies.Add(outline);
             foreach (PinSpot pin in outline.Pins)
+            {
                 _pins.Add(pin.At);
+                Point step = PartGeometry.Step(pin.Facing);
+                _leads.Add((pin.At, new Point(pin.At.X + step.X * WireGeometry.Stub, pin.At.Y + step.Y * WireGeometry.Stub)));
+            }
         }
 
         /// <summary>Whether a piece of <paramref name="route"/> runs along, or ends against on its line, a wire of a net not in <paramref name="own"/>.</summary>
@@ -73,7 +78,8 @@ namespace BitSorter.Board.Tests
 
         /// <summary>
         /// Whether <paramref name="route"/> keeps clear of everything: along no other net's wire, through no other net's
-        /// corner, turning on no other net's wire, over no pin but its own two ends, and through no part's body.
+        /// corner, turning on no other net's wire, over no pin but its own two ends, along or turning on the stub in front of no
+        /// other pin (2026-12-26), and through no part's body.
         /// </summary>
         public bool Clear(IReadOnlyList<Point> route, ICollection<int> own)
         {
@@ -90,14 +96,22 @@ namespace BitSorter.Board.Tests
                 foreach (Point pin in _pins)
                     if (!Same(pin, start) && !Same(pin, end) && OnPiece(pin, a, b))
                         return false;
+                foreach ((Point From, Point To) lead in _leads)
+                    if (!Same(lead.From, start) && !Same(lead.From, end) && Along(lead.From, lead.To, a, b))
+                        return false;
                 foreach (PartOutline body in _bodies)
                     if (Through(body, a, b))
                         return false;
             }
 
             for (int i = 1; i < route.Count - 1; i++)
+            {
                 if (OnAnotherWire(route[i], own))
                     return false;
+                foreach ((Point From, Point To) lead in _leads)
+                    if (!Same(lead.From, start) && !Same(lead.From, end) && InFront(route[i], lead.From, lead.To))
+                        return false;
+            }
             return true;
         }
 
@@ -114,6 +128,23 @@ namespace BitSorter.Board.Tests
                         return true;
             return false;
         }
+
+        /// <summary>Whether the piece from <paramref name="a"/> to <paramref name="b"/> runs some way along a pin's stub.</summary>
+        private static bool Along(Point from, Point to, Point a, Point b)
+        {
+            double left = Math.Min(a.X, b.X), right = Math.Max(a.X, b.X), bottom = Math.Min(a.Y, b.Y), top = Math.Max(a.Y, b.Y);
+            bool across = top - bottom <= right - left;
+            if (across != (Math.Abs(from.Y - to.Y) < Near))
+                return false;
+            return across
+                ? Key(from.Y) >= Key(bottom - Near) && Key(from.Y) <= Key(top + Near) && left < Math.Max(from.X, to.X) && right > Math.Min(from.X, to.X)
+                : Key(from.X) >= Key(left - Near) && Key(from.X) <= Key(right + Near) && bottom < Math.Max(from.Y, to.Y) && top > Math.Min(from.Y, to.Y);
+        }
+
+        /// <summary>Whether <paramref name="p"/> lies on a pin's stub.</summary>
+        private static bool InFront(Point p, Point from, Point to) => Math.Abs(from.Y - to.Y) < Near
+            ? Key(p.Y) == Key(from.Y) && p.X > Math.Min(from.X, to.X) - Near && p.X < Math.Max(from.X, to.X) + Near
+            : Key(p.X) == Key(from.X) && p.Y > Math.Min(from.Y, to.Y) - Near && p.Y < Math.Max(from.Y, to.Y) + Near;
 
         private static bool Owns(ICollection<int> own, int net) => own != null && own.Contains(net);
 

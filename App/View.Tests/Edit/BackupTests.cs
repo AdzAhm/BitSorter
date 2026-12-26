@@ -55,6 +55,24 @@ namespace BitSorter.EditMode.Tests
             return file;
         }
 
+        /// <summary>The ways a layout gave its wires come with the circuit, each as it was, and are no key a backup is refused for.</summary>
+        [Test]
+        public void ABackup_KeepsTheWaysOfALaidOutCircuit()
+        {
+            Project laid = ProjectImporter.Import(new[] { new SourceFile("add.sv",
+                "module add(input logic a, b, c, output logic s, co);\n  logic p, g, t;\n  xor x(p, a, b);\n  xor y(s, p, c);\n  and v(g, a, b);\n  and w(t, p, c);\n  or z(co, g, t);\nendmodule\n") }).Project;
+            Module module = laid.TopModule;
+            Assert.IsTrue(module.Wires.Count > 8 && module.Wires.All(w => module.Layout.Routes[w.Id].Laid != null), "sanity: every wire has a way");
+            string key = Documents.KeyOf("add");
+            ProgressStore here = Open(_here);
+            here.SetProject(key, laid);
+            Open(_there).Add(Read(here.Backup()), null);
+
+            Assert.IsTrue(Open(_there).TryGetProject(key, out Project back, new List<string>()));
+            foreach (Wire wire in module.Wires)
+                CollectionAssert.AreEqual(module.Layout.Routes[wire.Id].Laid, back.TopModule.Layout.Routes[wire.Id].Laid);
+        }
+
         [Test]
         public void ABackup_BroughtToAnotherComputer_HoldsEverything()
         {

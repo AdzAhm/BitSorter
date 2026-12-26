@@ -107,7 +107,7 @@ namespace BitSorter.Board
         }
 
         /// <summary><paramref name="points"/>, every one moved by (<paramref name="dx"/>, <paramref name="dy"/>).</summary>
-        private static Point[] Moved(IReadOnlyList<Point> points, double dx, double dy)
+        internal static Point[] Moved(IReadOnlyList<Point> points, double dx, double dy)
         {
             var moved = new Point[points.Count];
             for (int i = 0; i < moved.Length; i++)
@@ -144,18 +144,49 @@ namespace BitSorter.Board
             var busy = new HashSet<int>();
             Dictionary<int, int> nets = WireNets(module);
             var around = new WireObstacles();
-            foreach (PartOutline outline in outlines.Values)
-                around.AddPart(outline);
             var own = new HashSet<int>();
 
             // The wires kept where they are, or carried along, in the way of those routed again from the start.
             if (again != null)
                 foreach (Wire wire in module.Wires)
                     if (!again.Contains(wire.Id) && Lying(wire.Id, kept, carried, out IReadOnlyList<Point> keep))
-                    {
                         done[wire.Id] = keep;
-                        around.AddWire(keep, nets[wire.Id]);
+
+            // The ways a layout gave, first and all together: it made them for one another, and what finds its own way goes round them.
+            foreach (KeyValuePair<int, IReadOnlyList<Point>> way in LaidWays(module, outlines))
+                if (!done.ContainsKey(way.Key))
+                    done[way.Key] = way.Value;
+            if (done.Count == module.Wires.Count)
+                return done;
+            NearTheRest();
+            foreach (PartOutline outline in outlines.Values)
+                around.AddPart(outline);
+            foreach (KeyValuePair<int, IReadOnlyList<Point>> way in done)
+                around.AddWire(way.Value, nets[way.Key]);
+
+            // A few wires to route, as a drag's are: only what is round their pins can be in their way, and keeping all of a big
+            // drawing cost more than routing them.
+            void NearTheRest()
+            {
+                const int few = 64;
+                const double about = 24;   // cells: past the furthest a way is looked for (WireSearch)
+                if (module.Wires.Count - done.Count > few)
+                    return;
+                double left = double.MaxValue, right = double.MinValue, bottom = double.MaxValue, top = double.MinValue;
+                foreach (Wire wire in module.Wires)
+                {
+                    if (done.ContainsKey(wire.Id))
+                        continue;
+                    if (wire.From.IsTap || wire.To.IsTap || (module.Layout.Routes.TryGetValue(wire.Id, out Route kept) && kept.Bends.Count > 0))
+                        return;
+                    foreach (Endpoint end in new[] { wire.From, wire.To })
+                    {
+                        Point at = End(end, wire.Id, default).Item1;
+                        (left, right, bottom, top) = (Math.Min(left, at.X), Math.Max(right, at.X), Math.Min(bottom, at.Y), Math.Max(top, at.Y));
                     }
+                }
+                around.KeepWithin(new Point(left - about, bottom - about), new Point(right + about, top + about));
+            }
 
             IReadOnlyList<Point> RouteOf(Wire wire)
             {
@@ -178,9 +209,13 @@ namespace BitSorter.Board
 
                 own.Clear();
                 own.Add(nets[wire.Id]);
-                points = bent ? Through(a, fa, kept.Bends, b, fb) : Avoiding(a, fa, b, fb, around, own);
+                bool clear = true;
+                points = bent ? Through(a, fa, kept.Bends, b, fb) : Avoiding(a, fa, b, fb, around, own, out clear);
                 done[wire.Id] = points;
-                around.AddWire(points, nets[wire.Id]);
+                // One with no way clear is in nobody's way: going round it, the rest were pushed off their own ways too, and one
+                // wire drawn over another became ten.
+                if (clear)
+                    around.AddWire(points, nets[wire.Id]);
                 return points;
             }
 
@@ -206,6 +241,55 @@ namespace BitSorter.Board
                 if (again == null || again.Contains(wire.Id))
                     RouteOf(wire);
             return done;
+        }
+
+        /// <summary>The wires of <paramref name="module"/> that lie as a layout gave them.</summary>
+        internal static Dictionary<int, IReadOnlyList<Point>> LaidWays(Project project, Module module)
+        {
+            var outlines = new Dictionary<int, PartOutline>();
+            foreach (Part part in module.Parts)
+                outlines[part.Id] = PartGeometry.Placed(project, part, module.Layout.PlacementOf(part.Id));
+            return LaidWays(module, outlines);
+        }
+
+        /// <summary>
+        /// The ways a layout gave wires (<see cref="Route.Laid"/>) that still hold: those whose two pins are where it left them, and
+        /// that go through no part the layout did not put where it is -- one with a wire that does not hold, or none at all.
+        /// </summary>
+        /// <remarks>
+        /// They were made clear of one another and of every part, so nothing else need be asked, and a drawing of thousands of gates
+        /// just laid out costs no more than looking.
+        /// </remarks>
+        private static Dictionary<int, IReadOnlyList<Point>> LaidWays(Module module, Dictionary<int, PartOutline> outlines)
+        {
+            var ways = new Dictionary<int, IReadOnlyList<Point>>();
+            var stands = new Dictionary<int, bool>();
+            foreach (Wire wire in module.Wires)
+            {
+                if (!module.Layout.Routes.TryGetValue(wire.Id, out Route route) || route.Laid == null || route.Laid.Count < 2 || route.Bends.Count > 0
+                    || wire.From.IsTap || wire.To.IsTap)
+                    continue;
+                bool from = At(wire.From.Pin, route.Laid[0]), to = At(wire.To.Pin, route.Laid[route.Laid.Count - 1]);
+                stands[wire.From.Pin.Part] = from && (!stands.TryGetValue(wire.From.Pin.Part, out bool before) || before);
+                stands[wire.To.Pin.Part] = to && (!stands.TryGetValue(wire.To.Pin.Part, out before) || before);
+                if (from && to)
+                    ways[wire.Id] = route.Laid;
+            }
+            if (ways.Count == 0)
+                return ways;
+
+            WireObstacles moved = null;
+            foreach (KeyValuePair<int, PartOutline> part in outlines)
+                if (!stands.TryGetValue(part.Key, out bool stood) || !stood)
+                    (moved ??= new WireObstacles()).AddPart(part.Value);
+            if (moved != null)
+                foreach (Wire wire in module.Wires)
+                    if (ways.TryGetValue(wire.Id, out IReadOnlyList<Point> way) && !moved.Clear(way, null))
+                        ways.Remove(wire.Id);
+            return ways;
+
+            bool At(PinRef pin, Point end) => outlines.TryGetValue(pin.Part, out PartOutline outline) && outline.TryPin(pin.Pin, out PinSpot spot)
+                && Math.Abs(spot.At.X - end.X) < 1e-6 && Math.Abs(spot.At.Y - end.Y) < 1e-6;
         }
 
         /// <summary>Where a wire not routed again lies: carried along, else kept where it was.</summary>
@@ -419,172 +503,42 @@ namespace BitSorter.Board
             return around;
         }
 
-        /// <summary>How far past its two ends a route may go round, in cells, looking for a way clear.</summary>
-        public const double SearchReach = 3;
-
         /// <summary>
-        /// The automatic route (<see cref="Orthogonal"/>) -- unless it runs along a wire of a net not in
-        /// <paramref name="own"/>, when it is the shortest route of right angles, with the fewest corners, that keeps
-        /// clear of everything <paramref name="around"/> holds (<see cref="WireObstacles.Clear"/>): out of each pin the
-        /// way it faces, then across or up and down once, wherever on the quarter grid is clear, within
-        /// <see cref="SearchReach"/> of its ends. When no route is clear it is the automatic one still.
+        /// The automatic route (<see cref="Orthogonal"/>) -- unless something <paramref name="around"/> holds is in its way
+        /// (<see cref="WireObstacles.Clear"/>), when it is a route of right angles that keeps clear of it all, the nets in
+        /// <paramref name="own"/> aside: out of each pin the way it faces with one piece between (<see cref="WireSearch.Find"/>),
+        /// else round with as many turns as it takes (<see cref="WireSearch.Round"/>). When none is found it is the automatic one still.
         /// </summary>
-        public static List<Point> Avoiding(Point a, Facing? fa, Point b, Facing? fb, WireObstacles around, ICollection<int> own)
+        public static List<Point> Avoiding(Point a, Facing? fa, Point b, Facing? fb, WireObstacles around, ICollection<int> own) =>
+            Avoiding(a, fa, b, fb, around, own, out _);
+
+        private static List<Point> Avoiding(Point a, Facing? fa, Point b, Facing? fb, WireObstacles around, ICollection<int> own, out bool clear)
         {
+            clear = true;
             List<Point> route = Orthogonal(a, fa, b, fb);
-            if (around == null || !around.RunsAlongAnother(route, own))
+            if (around == null || route.Count < 2)
                 return route;
-
-            Point s = fa == null ? a : Add(a, PartGeometry.Step(fa.Value), Stub);
-            Point e = fb == null ? b : Add(b, PartGeometry.Step(fb.Value), Stub);
-
-            // Each try is kept as what makes it -- across at a column, or up and down at a height -- and what it is sorted by,
-            // and its points are made again only for the tries asked whether they are clear (Part 15g). And only the tries that
-            // can be clear are made at all: a route that turns at a column runs to it along its first pin's height and on from
-            // it along its last pin's, so a column past the first thing in the way on either is no route (WireObstacles.Reach).
-            // A wire across a drawing of four thousand parts tried some eight thousand, and nearly half found none clear.
-            var raw = new List<Point>(6);
-            var tidy = new List<Point>(6);
-            var tries = new List<(bool Across, double At, int Corners, double Length, double Off)>();
-            Gather(true, true);
-            Gather(false, true);
-
-            // The least in order that is clear, and any as good, one either side of the middle: asked from the least on, so that no
-            // more are asked than it takes to find it, and kept as a heap, since most are never asked and sorting them all cost
-            // more than the asking.
-            for (int i = tries.Count / 2 - 1; i >= 0; i--)
-                Settle(i);
-            var best = new List<(bool Across, double At, int Corners, double Length, double Off)>();
-            while (tries.Count > 0)
-            {
-                (bool Across, double At, int Corners, double Length, double Off) tried = tries[0];
-                if (best.Count > 0 && InOrder(tried, best[0]) > 0)
-                    break;
-                tries[0] = tries[tries.Count - 1];
-                tries.RemoveAt(tries.Count - 1);
-                Settle(0);
-                Made(tried.Across, tried.At);
-                if (around.Clear(tidy, own))
-                    best.Add(tried);
-            }
-            if (best.Count == 0)
-                return route;
-
-            // Of several as good, the one that sorting every try puts first, as when every try was made: List.Sort leaves equals
-            // in no order of theirs, but always in the same one, and a circuit is drawn as it always was.
-            if (best.Count > 1)
-            {
-                tries.Clear();
-                Gather(true, false);
-                Gather(false, false);
-                tries.Sort(InOrder);
-                foreach ((bool Across, double At, int Corners, double Length, double Off) tried in tries)
-                    if (best.Contains(tried))
-                    {
-                        best[0] = tried;
-                        break;
-                    }
-            }
-            Made(best[0].Across, best[0].At);
-            return new List<Point>(tidy);
-
-            // The try at a place in the heap taken down to where none under it comes before it.
-            void Settle(int at)
-            {
-                while (true)
-                {
-                    int least = at;
-                    for (int under = 2 * at + 1; under <= 2 * at + 2; under++)
-                        if (under < tries.Count && InOrder(tries[under], tries[least]) < 0)
-                            least = under;
-                    if (least == at)
-                        return;
-                    (tries[at], tries[least]) = (tries[least], tries[at]);
-                    at = least;
-                }
-            }
-
-            // Across, up or down at a column, and across again; or up or down, across at a height, and up or down again -- at
-            // every quarter of a cell, or only those that could be clear.
-            void Gather(bool across, bool only)
-            {
-                double p = across ? s.X : s.Y, q = across ? e.X : e.Y;
-                double middle = Snap((p + q) / 2), from = Snap(Math.Min(p, q) - SearchReach), to = Math.Max(p, q) + SearchReach + 1e-9;
-                if (only)
-                {
-                    double beside = Math.Abs(across ? s.Y - e.Y : s.X - e.X);
-                    if (beside == 0)
-                        from = to = middle; // Every try is the one straight way, whichever column it is said to turn at.
-                    else if (beside > 1e-6)
-                    {
-                        (double low, double high) = Within(across, a, s, fa, from, to);
-                        (double low2, double high2) = Within(across, b, e, fb, from, to);
-                        low = Math.Max(low, low2);
-                        high = Math.Min(high, high2);
-                        if (low > from)
-                            from += Math.Ceiling((low - from) * 4) / 4;
-                        to = Math.Min(to, high);
-                    }
-                }
-                double side = across ? s.Y : s.X, other = across ? e.Y : e.X, least = Math.Min(side, other), most = Math.Max(side, other);
-                for (double m = from; m <= to; m += 0.25)
-                {
-                    // The piece at m, from one end's line to the other's, along another net's wire: no route, and not worth making.
-                    // Not asked on either end's own line, where the route may run on straight and have no such piece.
-                    if (only && most - least > 1e-6 && Math.Abs(m - p) > 1e-6 && Math.Abs(m - q) > 1e-6 && around.RunsAlongAnother(!across, m, least, most, own))
-                        continue;
-                    Try(across, m, Math.Abs(m - middle));
-                }
-            }
-
-            // The columns (or heights) between which a route may turn, by its end at pin, whose stub ends at stub.
-            (double Low, double High) Within(bool across, Point pin, Point stub, Facing? facing, double low, double high)
-            {
-                const double hair = 1e-6;
-                double at = across ? stub.X : stub.Y;
-                // A tap leaves up or down: across it only straight on.
-                if (facing == null && across)
-                    return (at - hair, at + hair);
-                Point step = facing == null ? default : PartGeometry.Step(facing.Value);
-                double along = across ? step.X : step.Y;
-                bool forward = along >= 0, back = along <= 0;
-                // Out of a pin that faces along the piece, the piece starts at the pin and runs that way alone.
-                Point from = along != 0 ? pin : stub;
-                double start = across ? from.X : from.Y;
-                high = forward ? Math.Max(start, around.Reach(from, across, true, Math.Max(start, high), own, a, b)) + hair : start + hair;
-                low = back ? Math.Min(start, around.Reach(from, across, false, Math.Min(start, low), own, a, b)) - hair : start - hair;
-                return (low, high);
-            }
-
-            static int InOrder((bool Across, double At, int Corners, double Length, double Off) p, (bool Across, double At, int Corners, double Length, double Off) q)
-            {
-                int byCorners = p.Corners.CompareTo(q.Corners);
-                if (byCorners != 0)
-                    return byCorners;
-                int byLength = p.Length.CompareTo(q.Length);
-                return byLength != 0 ? byLength : p.Off.CompareTo(q.Off);
-            }
-
-            // The try at <paramref name="at"/>, tidied, into tidy.
-            void Made(bool across, double at)
-            {
-                raw.Clear();
-                raw.Add(a);
-                raw.Add(s);
-                raw.Add(across ? new Point(at, s.Y) : new Point(s.X, at));
-                raw.Add(across ? new Point(at, e.Y) : new Point(e.X, at));
-                raw.Add(e);
-                raw.Add(b);
-                TidyInto(raw, tidy);
-            }
-
-            void Try(bool across, double at, double off)
-            {
-                Made(across, at);
-                if (tidy.Count >= 2 && Ends(tidy[0], tidy[1], fa) && Ends(tidy[tidy.Count - 1], tidy[tidy.Count - 2], fb))
-                    tries.Add((across, at, tidy.Count - 2, Length(tidy), off));
-            }
+            if (around.Clear(route, own))
+                return Crowds(route, around) ? WireSearch.Find(a, fa, b, fb, around, own, false) ?? route : route;
+            int budget = around.Budget;
+            List<Point> way = WireSearch.Find(a, fa, b, fb, around, own, true) ?? WireSearch.Round(a, fa, b, fb, around, own, ref budget);
+            around.Budget = budget;
+            clear = way != null;
+            return way ?? route;
         }
+
+        /// <summary>Whether any piece of <paramref name="route"/> but its first and last runs along a part's edge.</summary>
+        private static bool Crowds(IReadOnlyList<Point> route, WireObstacles around)
+        {
+            for (int i = 2; i < route.Count - 1; i++)
+                if (around.Crowds(route[i - 1], route[i], route[0], route[route.Count - 1]))
+                    return true;
+            return false;
+        }
+
+        /// <summary>Whether <paramref name="way"/> leaves each of its two pins the way it faces (<see cref="Ends"/>).</summary>
+        internal static bool LeavesBoth(IReadOnlyList<Point> way, Facing? fa, Facing? fb) =>
+            way.Count >= 2 && Ends(way[0], way[1], fa) && Ends(way[way.Count - 1], way[way.Count - 2], fb);
 
         /// <summary>
         /// Whether a route's piece at one of its ends, from <paramref name="end"/> to <paramref name="next"/>, leaves the

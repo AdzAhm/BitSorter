@@ -222,6 +222,9 @@ namespace BitSorter.Board
             private readonly List<Wire> _wires = new List<Wire>();
             private readonly Dictionary<int, Placement> _placements = new Dictionary<int, Placement>();
 
+            /// <summary>Where its parts and wires were laid out to be, once they were.</summary>
+            private Layout _laid;
+
             /// <summary>Each part's code, for where a refusal of it is.</summary>
             private readonly Dictionary<int, SyntaxNode> _madeAt = new Dictionary<int, SyntaxNode>();
 
@@ -349,7 +352,7 @@ namespace BitSorter.Board
                 Parts = _parts.ToArray(),
                 Wires = _wires.ToArray(),
                 NextId = _nextId,
-                Layout = _start.Layout with { Parts = new Dictionary<int, Placement>(_placements) },
+                Layout = _laid ?? _start.Layout with { Parts = new Dictionary<int, Placement>(_placements) },
             };
 
             /// <summary>
@@ -1306,6 +1309,15 @@ namespace BitSorter.Board
                             named = name;
                     }
 
+                    // From what drives it, so that its wires start where its value does.
+                    int driver = pins.FindIndex(Drives);
+                    if (driver > 0)
+                    {
+                        Endpoint first = pins[driver];
+                        pins.RemoveAt(driver);
+                        pins.Insert(0, first);
+                    }
+
                     for (int i = 1; i < pins.Count; i++)
                     {
                         string refused = Connect(pins[0], pins[i], out int wire);
@@ -1354,6 +1366,9 @@ namespace BitSorter.Board
                 return root;
             }
 
+            private bool Drives(Endpoint pin) =>
+                _byId.TryGetValue(pin.Pin.Part, out Part part) && part.TryPin(_editor.Project, pin.Pin.Pin, out Pin p) && p.Direction == PinDirection.Out;
+
             /// <summary>Whether a name is the one the board would make anyway -- <c>g1_y</c> -- so it need not be given.</summary>
             private bool IsMade(string name, List<Endpoint> pins)
             {
@@ -1367,71 +1382,10 @@ namespace BitSorter.Board
                 return false;
             }
 
-            /// <summary>Inputs in the first column, outputs in the last, everything else by how many parts lie between it and an input.</summary>
+            /// <summary>Laid out as TIDY would (<see cref="Tidying"/>), so an import opens with room for its wires and nothing to tidy.</summary>
             private void Lay()
             {
-                Module module = Drawn();
-                Netlist nets = Netlist.Of(_editor.Project, module);
-                IReadOnlyList<Part> parts = module.Parts;
-                var at = new Dictionary<int, int>(parts.Count);
-                var depth = new int[parts.Count];
-                for (int p = 0; p < parts.Count; p++)
-                {
-                    at[parts[p].Id] = p;
-                    depth[p] = parts[p] is PortPart port && port.Direction == PortDirection.Input ? 0 : 1;
-                }
-
-                // Each net that has a driver, as the part its first driver is on and the parts that read it -- every other pin
-                // on it but a port's -- worked out once, by index, rather than looked up a pin at a time every round (Part 16d).
-                var drivers = new List<int>();
-                var firstReader = new List<int>();
-                var readers = new List<int>();
-                foreach (Net net in nets.Nets)
-                {
-                    if (net.Drivers.Count == 0)
-                        continue;
-                    PinRef driver = net.Drivers[0];
-                    drivers.Add(at[driver.Part]);
-                    firstReader.Add(readers.Count);
-                    foreach (PinRef pin in net.Pins)
-                        if (!pin.Equals(driver) && !(_byId[pin.Part] is PortPart))
-                            readers.Add(at[pin.Part]);
-                }
-
-                firstReader.Add(readers.Count);
-
-                // Relax: a part is one further than whatever drives its inputs. A loop (through a
-                // register) stops it after as many rounds as there are parts.
-                for (int round = 0; round < parts.Count; round++)
-                {
-                    bool moved = false;
-                    for (int n = 0; n < drivers.Count; n++)
-                    {
-                        int from = depth[drivers[n]];
-                        for (int r = firstReader[n]; r < firstReader[n + 1]; r++)
-                            if (depth[readers[r]] < from + 1)
-                            {
-                                depth[readers[r]] = from + 1;
-                                moved = true;
-                            }
-                    }
-
-                    if (!moved)
-                        break;
-                }
-
-                int last = 1;
-                foreach (int d in depth)
-                    last = Math.Max(last, d + 1);
-
-                var rows = new Dictionary<int, int>();
-                for (int p = 0; p < parts.Count; p++)
-                {
-                    int column = parts[p] is PortPart port && port.Direction == PortDirection.Output ? last : depth[p];
-                    rows.TryGetValue(column, out int row);
-                    rows[column] = row + 1;
-                    _placements[parts[p].Id] = new Placement(column * 3, -row * 2);
-                }
+                _laid = Tidying.Of(_editor.Project, Drawn());
             }
 
             // -----------------------------------------------------------------
