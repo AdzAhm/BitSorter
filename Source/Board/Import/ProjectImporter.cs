@@ -70,11 +70,15 @@ namespace BitSorter.Board
     /// <summary>What an import came to: a project, or none, and everything it had to say.</summary>
     public sealed class ProjectImport
     {
-        internal ProjectImport(Project project, IReadOnlyList<ImportNote> notes)
+        internal ProjectImport(Project project, IReadOnlyList<ImportNote> notes, MadeRun run = null)
         {
             Project = project;
             Notes = notes;
+            Run = run;
         }
+
+        /// <summary>The run made to find where the testbench stops, for opening the project to show; null where it is to be made.</summary>
+        public MadeRun Run { get; }
 
         /// <summary>The project, or null when nothing could be made of the files.</summary>
         public Project Project { get; }
@@ -95,7 +99,7 @@ namespace BitSorter.Board
     /// **The testbench** is the module with no ports that nothing instantiates and that instantiates the design. **The
     /// design** is what it instantiates -- of several, the one its instance calls dut or uut, else the one with the most
     /// ports. With no testbench, the design is the module nothing instantiates. **The run's end** is where the testbench
-    /// stops: the project is run once here, to its <c>$stop</c> or <c>$finish</c>, or to when nothing is left to happen,
+    /// stops: the project is run here, to its <c>$stop</c> or <c>$finish</c>, or to when nothing is left to happen,
     /// or as far as <see cref="MaxRun"/>, <see cref="MaxEvents"/> and <see cref="MaxSteps"/> let it go, and the time kept as the stimulus's end,
     /// which the timeline shows to.
     ///
@@ -645,12 +649,14 @@ namespace BitSorter.Board
                 return Refused();
             }
 
-            long end = RunEnd(project, elaboration, out bool stopped);
+            long end = RunEnd(project, elaboration, out bool stopped, out SimSession session, out RunStatus ended);
             if (!stopped)
                 Note(WrittenModules.FileOf(bench.Name), 0, 0,
                     $"The testbench had not stopped by {end.ToString(CultureInfo.InvariantCulture)} {unit}, so the run is shown to there: end it with $stop.", false);
 
-            return new ProjectImport(project with { Stimulus = new Stimulus { End = end } }, notes);
+            // Opening the project shows this run where it stands at the end shown, rather than making it again.
+            MadeRun shown = session.Reached == end ? new MadeRun(session, ended, compiled, project.Files) : null;
+            return new ProjectImport(project with { Stimulus = new Stimulus { End = end } }, notes, shown);
         }
 
         /// <summary>
@@ -659,10 +665,19 @@ namespace BitSorter.Board
         /// and a tenth more; or, not stopped, there, <paramref name="stopped"/> false. Measured again as the testbench's PROGRAM
         /// is chosen (Part 15h-6c), since each program stops at its own time. Never past <see cref="LatestEnd"/>.
         /// </summary>
-        internal static long RunEnd(Project project, Elaboration elaboration, out bool stopped)
+        internal static long RunEnd(Project project, Elaboration elaboration, out bool stopped) =>
+            RunEnd(project, elaboration, out stopped, out _, out _);
+
+        /// <summary><inheritdoc cref="RunEnd(Project, Elaboration, out bool)"/> With the run itself, and how it ended.</summary>
+        private static long RunEnd(Project project, Elaboration elaboration, out bool stopped, out SimSession session, out RunStatus ended)
         {
-            var sim = new Simulator(elaboration.Design, null, new SimOptions { Files = ProjectFiles.ForRun(project) });
+            session = new SimSession(elaboration.Design, null, new SimOptions { Files = ProjectFiles.ForRun(project) });
+            Simulator sim = session.Simulator;
             RunResult run = sim.RunTo(MaxRun, MaxEvents, MaxSteps);
+            // Out of budget, it stands between two steps: run to where it stands, it has reached that time, as when it is shown to there.
+            if (run.Status == RunStatus.Paused)
+                run = sim.RunTo(run.Time);
+            ended = run.Status;
             long end = run.Time;
             stopped = true;
             if (run.Status != RunStatus.Suspended && run.Status != RunStatus.Finished)

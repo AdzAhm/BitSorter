@@ -142,8 +142,9 @@ namespace BitSorter.ViewModel
 
         private long _settledAt = long.MaxValue;
 
-        public WorkbenchModel(SimSession session, SchematicLayout layout, long end, bool complete = true)
+        public WorkbenchModel(SimSession session, SchematicLayout layout, long end, bool complete = true, long readTo = long.MaxValue)
         {
+            _readTo = readTo;
             Session = session ?? throw new ArgumentNullException(nameof(session));
             Layout = layout ?? throw new ArgumentNullException(nameof(layout));
             End = end;
@@ -280,7 +281,7 @@ namespace BitSorter.ViewModel
                 if (signal >= 0 && _tracks[signal] == null)
                 {
                     _tracks[signal] = new SignalTrack(_history, design.SignalAt(signal), TextOf);
-                    _tracks[signal].Grow();
+                    _tracks[signal].Grow(_readTo);
                 }
             }
 
@@ -346,9 +347,13 @@ namespace BitSorter.ViewModel
         /// what <paramref name="layoutOf"/> lays out of the compiled document -- a module stepped into (Part 12a).
         /// </summary>
         public static (Design Design, SchematicLayout Layout, long Horizon) Prepare(Project project,
-            Func<Project, CompiledProject, SchematicLayout> layoutOf = null)
+            Func<Project, CompiledProject, SchematicLayout> layoutOf = null) => Prepare(project, layoutOf, out _);
+
+        /// <summary><inheritdoc cref="Prepare(Project, Func{Project, CompiledProject, SchematicLayout})"/> With what it compiled to.</summary>
+        public static (Design Design, SchematicLayout Layout, long Horizon) Prepare(Project project,
+            Func<Project, CompiledProject, SchematicLayout> layoutOf, out CompiledProject compiled)
         {
-            CompiledProject compiled = BoardCompiler.Compile(project);
+            compiled = BoardCompiler.Compile(project);
             if (!compiled.Succeeded)
                 throw new DoesNotRunException("The document does not compile: " + string.Join("; ", compiled.Diagnostics),
                     FirstError(compiled.Diagnostics));
@@ -440,8 +445,21 @@ namespace BitSorter.ViewModel
         /// <summary>Whether the run is made: no moment of the timeline is still to come.</summary>
         public bool Complete { get; private set; }
 
-        /// <summary>How far the run has got: a moment past it cannot be shown until it is made.</summary>
-        public long Reached => Session.Reached;
+        /// <summary>How far the run has got, and been read (<see cref="ReadOn"/>): a moment past it cannot be shown until it is.</summary>
+        public long Reached => Math.Min(Session.Reached, _readTo);
+
+        /// <summary>Where reading a run made already has got to; <c>long.MaxValue</c> for all there is.</summary>
+        private long _readTo;
+
+        /// <summary>
+        /// Reads on to <paramref name="to"/>, in a run made further than has been read: a long one read whole in one go would
+        /// hold up the frame it opened in. As <see cref="Grow"/> otherwise.
+        /// </summary>
+        public bool ReadOn(long to, bool complete)
+        {
+            _readTo = Math.Max(_readTo, to);
+            return Grow(complete);
+        }
 
         /// <summary>The moment being shown.</summary>
         public double Time { get; private set; }
@@ -481,7 +499,7 @@ namespace BitSorter.ViewModel
             for (int signal = 0; signal < _tracks.Length; signal++)
             {
                 SignalTrack track = _tracks[signal];
-                if (track == null || !track.Grow())
+                if (track == null || !track.Grow(_readTo))
                     continue;
                 grew = true;
                 if (_drawnRead != null && _drawnRead[signal])
@@ -507,9 +525,13 @@ namespace BitSorter.ViewModel
             }
 
             int count = _history.TransitionCount;
-            for (int i = _transitionsRead; i < count; i++)
+            int read = _transitionsRead;
+            for (; read < count; read++)
             {
+                int i = read;
                 Transition t = _history.TransitionAt(i);
+                if (t.ScheduledAt > _readTo)
+                    break;
                 _transitionText.Add(TextOf(t.Value));
 
                 if (i > 0 && t.ScheduledAt < _history.TransitionAt(i - 1).ScheduledAt)
@@ -525,7 +547,7 @@ namespace BitSorter.ViewModel
                 grew = true;
             }
 
-            _transitionsRead = count;
+            _transitionsRead = read;
 
             if (complete && !Complete)
             {

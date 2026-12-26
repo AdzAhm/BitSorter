@@ -21,6 +21,10 @@ namespace BitSorter.ViewModel
     /// growing with it when it runs past its end. The timeline is made only once the run has reached its
     /// end: a run suspended short of it is not, and a moment past where it was suspended waits for it to
     /// be run on.
+    ///
+    /// **A run made already is shown, not made again** (<see cref="MadeRun"/>): an import runs its testbench to find where it
+    /// stops, and opening made the same run a second time. The model still reads it a stretch a frame, since reading a long
+    /// one takes about as long as half of making it, and until it has read the end the run is still being made to all who ask.
     /// </remarks>
     public sealed class RunSession
     {
@@ -37,14 +41,60 @@ namespace BitSorter.ViewModel
         /// </summary>
         public static RunSession Open(Project project, Func<double> nowMilliseconds,
             int chunkEvents = RunSlicer.ChunkEvents, double budgetMilliseconds = RunSlicer.BudgetMilliseconds,
-            Func<Project, CompiledProject, SchematicLayout> layoutOf = null)
+            Func<Project, CompiledProject, SchematicLayout> layoutOf = null, MadeRun made = null)
         {
-            (Design design, SchematicLayout layout, long horizon) = WorkbenchModel.Prepare(project, layoutOf);
+            (Design design, SchematicLayout layout, long horizon) = WorkbenchModel.Prepare(project, layoutOf, out CompiledProject compiled);
+            if (made != null && made.IsOf(project, compiled, horizon))
+            {
+                var whole = RunSlicer.OfMade(made.Session, horizon, made.Ended, nowMilliseconds, chunkEvents, budgetMilliseconds);
+                var opened = new RunSession(new WorkbenchModel(made.Session, layout, horizon, complete: false, readTo: 0), whole)
+                {
+                    _reading = true,
+                    _now = nowMilliseconds,
+                    _budget = budgetMilliseconds,
+                    _stretch = Math.Max(1, horizon / 256),
+                };
+                opened.Read();
+                return opened;
+            }
+
             var session = new SimSession(design, null, new SimOptions { Files = ProjectFiles.ForRun(project) });
             var slicer = new RunSlicer(session, horizon, nowMilliseconds, chunkEvents, budgetMilliseconds);
 
             slicer.Slice();
             return new RunSession(new WorkbenchModel(session, layout, horizon, Made(slicer, horizon)), slicer);
+        }
+
+        // A run made already, being read: how much of its time the next stretch takes, by how long the last took.
+        private bool _reading;
+        private long _stretch;
+        private double _budget;
+        private Func<double> _now;
+
+        /// <summary>One frame's share of reading a run made already; true when the model has anything new to show.</summary>
+        private bool Read()
+        {
+            double start = _now(), before = start;
+            bool grew = false;
+            do
+            {
+                long left = Slicer.Reached - Model.Reached;
+                if (_stretch >= left)
+                {
+                    _reading = false;
+                    return Model.ReadOn(long.MaxValue, Made(Slicer, Model.End)) || grew;
+                }
+                grew |= Model.ReadOn(Model.Reached + _stretch, complete: false);
+
+                double now = _now(), took = now - before;
+                before = now;
+                if (took < _budget / 4)
+                    _stretch *= 2;
+                else if (took > _budget)
+                    _stretch = Math.Max(1, _stretch / 2);
+            }
+            while (before - start < _budget);
+            return grew;
         }
 
         /// <summary>Whether the slicer has made the whole of a timeline to <paramref name="end"/>: done, and not suspended short of it.</summary>
@@ -63,6 +113,7 @@ namespace BitSorter.ViewModel
         public void Relayout(SchematicLayout layout)
         {
             WorkbenchModel old = Model;
+            _reading = false;   // read whole, as any drawing of a run there is
             var model = new WorkbenchModel(old.Session, layout, old.End, Made(Slicer, old.End)) { UnitsPerSecond = old.UnitsPerSecond };
             model.Seek(old.Time);
             Model = model;
@@ -74,10 +125,10 @@ namespace BitSorter.ViewModel
         public bool Done => Model.Complete;
 
         /// <summary>Whether a <c>$stop</c> has suspended the run where it has got to: <see cref="RunOn"/> carries it on.</summary>
-        public bool Suspended => Slicer.Done && Slicer.Ended == RunStatus.Suspended;
+        public bool Suspended => !_reading && Slicer.Done && Slicer.Ended == RunStatus.Suspended;
 
         /// <summary>How the run ended, once it has -- for now, if a <c>$stop</c> suspended it; null while it is being made.</summary>
-        public RunStatus? Ended => Slicer.Ended;
+        public RunStatus? Ended => _reading ? null : Slicer.Ended;
 
         /// <summary>
         /// Carries the run on to <paramref name="horizon"/> or its own end, whichever is later, the timeline
@@ -85,7 +136,7 @@ namespace BitSorter.ViewModel
         /// </summary>
         public bool RunOn(long horizon)
         {
-            if (!Slicer.RunOn(horizon))
+            if (_reading || !Slicer.RunOn(horizon))
                 return false;
 
             if (Slicer.Horizon > Model.End)
@@ -110,6 +161,8 @@ namespace BitSorter.ViewModel
         {
             if (Model.Complete)
                 return false;
+            if (_reading)
+                return Read();
 
             Slicer.Slice();
             return Model.Grow(Made(Slicer, Model.End));
@@ -121,8 +174,9 @@ namespace BitSorter.ViewModel
             if (Model.Complete)
                 return;
 
+            _reading = false;
             Slicer.Finish();
-            Model.Grow(Made(Slicer, Model.End));
+            Model.ReadOn(long.MaxValue, Made(Slicer, Model.End));
         }
     }
 }

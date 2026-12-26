@@ -478,6 +478,12 @@ VCD           written for export, read for the oracle comparison
   - **The waveform's rows are drawn again only when the moment passes where they were drawn to**: nothing a
     run adds is earlier than where it had got, so redrawing them each slice cost 3 ms a frame for nothing.
     A frame while the run is being made is 3.9 ms on the 300-wire board, inside the canvas's 6.
+  - **An imported testbench is run once** (2026-12-26, `MadeRun`): the import runs it to find where it stops
+    (`ProjectImporter.RunEnd`), and opening the project made that run a second time, 1.1 s of it at 100,000 cycles in a
+    browser. The import hands its run on, and `RunSession.Open` shows it where what opened -- read back from the save --
+    is the same code, parameters and files, to the same end. The model reads it a stretch a frame
+    (`WorkbenchModel.ReadOn`), and until it has read the end the run counts as still being made. A testbench that runs
+    out of things to do is made again, since its run stands far past the end it is shown to.
 
   **Memory.** The history keeps about 80 bytes an entry -- a value change, a transition or a line printed
   -- and this run keeps about 230,000, 19 MB; the page's whole managed heap after six runs was 46 MB. A

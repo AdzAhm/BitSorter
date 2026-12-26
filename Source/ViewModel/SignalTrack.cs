@@ -59,9 +59,10 @@ namespace BitSorter.ViewModel
 
         /// <summary>
         /// Takes in whatever the history recorded since the last call. Only between slices of a run:
-        /// see the remarks. True when the settled changes are different.
+        /// see the remarks. Nothing after <paramref name="upTo"/> is taken in: a run made already is read a stretch at a time.
+        /// True when the settled changes are different.
         /// </summary>
-        public bool Grow()
+        public bool Grow(long upTo = long.MaxValue)
         {
             RewroteFrom = -1;
             int count = _history.ChangeCount(_signal);
@@ -70,9 +71,12 @@ namespace BitSorter.ViewModel
 
             bool changed = false;
 
-            for (int i = _read; i < count; i++)
+            int i = _read;
+            for (; i < count; i++)
             {
                 ValueChange change = _history.Change(_signal, i);
+                if (change.Time > upTo)
+                    break;
 
                 // The last of its time: the next change is at a later time, or there is none yet --
                 // and none can come at this time any more, since its step is finished.
@@ -99,7 +103,7 @@ namespace BitSorter.ViewModel
                 changed = true;
             }
 
-            _read = count;
+            _read = i;
             return changed;
         }
 
