@@ -65,3 +65,7 @@ And 6.1.0's fault with a double-click after a freeze: `InputState.Held` holds th
 ## 6.2.0 (2026-12-26)
 Ahmad's choice of number, over 6.1.1, since it adds things: pull requests 200 to 205, the new wire
 drawing among them at Ahmad's word. The site and the Windows download go out together, at Ahmad's word ("No will make a new release"), so the site's number is right again.
+
+## 6.3.0 (2026-12-26)
+Ahmad's word ("6.3.0 yes"): pull requests 207 to 209, the speed work, on the site and for Windows together. The save has no new
+key, so 6.2.0 and 6.3.0 open each other's.
