@@ -571,8 +571,12 @@ assembler here.
   everything under the header, and while it is up the workbench reads no keys and
   no pointer of its own -- but ? and S, the sample chip's key, which shows the next
   sample and leaves the page (Part 15g: it did nothing there); so is EXERCISES' page (`WorkbenchPanel.Exercises.cs`), and
-  either up is `PageShowing`. **In a window too narrow for its four columns it has two, and on a phone
-  held upright one, with large words, each scrolled** (`HomeLook`, 2026-12-25), and says the workbench needs a wider screen. **The start page gives the three RISC-V processors a section
+  either up is `PageShowing`. **In a wide window it is a rail, START, HELP and RECENT, beside SAMPLES over
+  EXERCISES and the processors** (2026-12-26): a sample's card has its own circuit drawn on it, in the values its run gives its wires
+  (`SamplePicture`, made one a frame while the page is up, none for a processor, whose run is too much for a frame), and EXERCISES a mark
+  for each one solved. The page has a ground of its own behind the header too: a browser left the strip of the circuit's canvas still in sight there undrawn.
+  **In a window too narrow for that it has two columns, and on a phone
+  held upright one, with large words** (`HomeLook`, 2026-12-25), and says the workbench needs a wider screen. **The start page gives the three RISC-V processors a section
   of their own** (Part 15h-6c, Ahmad, 2026-11-02): RISC-V PROCESSORS under EXERCISES, a card each
   with its name, a line on what it shows, and SUM, FIBONACCI and ISA, each opening it on that
   program, and YOURS; they are not rows of SAMPLES, though the S key still steps through them -- a click on the chip itself, which

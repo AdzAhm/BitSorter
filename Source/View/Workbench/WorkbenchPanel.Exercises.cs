@@ -517,6 +517,7 @@ namespace BitSorter.View
                 _exercisesProgress.text = progress;
             if (_startProgress != null)
                 _startProgress.text = progress;
+            _startMarks?.MarkDirtyRepaint();
             if (_startContinue != null)
             {
                 _startContinue.text = next == null ? "EVERY ONE SOLVED"
@@ -537,14 +538,52 @@ namespace BitSorter.View
             _exercise != null && !solved(_exercise.Id) ? _exercise : ExerciseRun.Next(ExerciseCatalog.Run, solved, after: _exercise?.Id);
 
         /// <summary>The start page's EXERCISES column: carry on with the next, the whole list, and how far the student is.</summary>
-        private VisualElement BuildStartExercises(VisualElement columns, SchematicPalette palette)
+        private void BuildStartExercises(VisualElement columns, SchematicPalette palette)
         {
-            VisualElement column = Column(columns, "EXERCISES", palette, first: false);
+            VisualElement column = Section(columns, "EXERCISES", palette);
             _startContinue = Item(column, StartContinueItem, "", ContinueExercises, palette);
             Item(column, StartExercisesItem, "ALL EXERCISES", ShowExercises, palette);
-            _startProgress = ShellTheme.Label("progress", "", _homeLook.Big ? UiType.Heading : UiType.Label, palette.Muted);
+
+            // A mark an exercise, a gap between two chapters: a tall one in the accent for one solved, a low one for one not.
+            float tall = _homeLook.Big ? 24f : 10f;
+            var marks = new VisualElement { name = "marks", pickingMode = PickingMode.Ignore };
+            marks.style.height = tall;
+            marks.style.marginTop = 2f;
+            marks.style.marginBottom = 6f;
+            _startMarks = new DrawnSheet("solved", (painter, width, height) => PaintSolved(painter, width, height, palette));
+            marks.Add(_startMarks);
+            column.Add(marks);
+
+            _startProgress = ShellTheme.Label("progress", "", _homeLook.Big ? UiType.Heading : UiType.Label, palette.TextDim);
             column.Add(_startProgress);
-            return column;
+        }
+
+        private DrawnSheet _startMarks;
+
+        private static void PaintSolved(Painter2D painter, float width, float height, SchematicPalette palette)
+        {
+            System.Func<string, bool> isSolved = SolvedIn(Store());
+            var chapters = ExerciseRun.Chapters(ExerciseCatalog.Run);
+            const float chapterGap = 0.9f;   // beside a mark and the gap after it, 1
+            float each = width / (ExerciseCatalog.Run.Count + (chapters.Count - 1) * chapterGap), mark = each * 0.7f, x = 0f;
+            foreach ((int _, IReadOnlyList<Exercise> exercises) in chapters)
+            {
+                foreach (Exercise exercise in exercises)
+                {
+                    bool solved = isSolved(exercise.Id);
+                    float top = solved ? 0f : height * 0.65f;
+                    painter.fillColor = solved ? palette.Accent : palette.Muted;
+                    painter.BeginPath();
+                    painter.MoveTo(new Vector2(x, top));
+                    painter.LineTo(new Vector2(x + mark, top));
+                    painter.LineTo(new Vector2(x + mark, height));
+                    painter.LineTo(new Vector2(x, height));
+                    painter.ClosePath();
+                    painter.Fill();
+                    x += each;
+                }
+                x += each * chapterGap;
+            }
         }
 
         /// <summary>CONTINUE on the start page: the next exercise to do, after the one open last.</summary>

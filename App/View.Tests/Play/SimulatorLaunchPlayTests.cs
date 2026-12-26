@@ -466,6 +466,34 @@ namespace BitSorter.PlayMode.Tests
             Assert.IsTrue(Find<WorkbenchPanel>().StartPageShowing, "what was open is gone: the start page");
         }
 
+        /// <summary>
+        /// Each sample's card on the start page has its circuit drawn over its name (2026-12-26), the ten made one a frame, and
+        /// RECENT and every card stand inside the window with nothing to scroll.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheStartPage_DrawsEachSamplesCircuitOnItsCard()
+        {
+            yield return TestScene.LoadSimulator();
+            Assert.IsTrue(Find<WorkbenchPanel>().StartPageShowing, "sanity");
+            yield return null;
+            int cards = 0;
+            Rect page = ShellPanel.ScreenRectOf(ShellPanel.Find<UnityEngine.UIElements.VisualElement>(WorkbenchPanel.StartPageName));
+            for (int i = 0; i < WorkbenchSamples.All.Count; i++)
+            {
+                var card = ShellPanel.Find<UnityEngine.UIElements.Button>(WorkbenchPanel.SampleItem(i));
+                Rect at = ShellPanel.ScreenRectOf(card);
+                Assert.IsTrue(at.xMin >= page.xMin && at.xMax <= page.xMax && at.yMin >= page.yMin && at.yMax <= page.yMax, WorkbenchSamples.All[i].Name);
+                if (WorkbenchSamples.All[i].Name.EndsWith("RISC-V"))
+                    continue;
+                var picture = UnityEngine.UIElements.UQueryExtensions.Q<DrawnSheet>(card, WorkbenchPanel.SamplePictureName);
+                Assert.AreEqual(WorkbenchSamples.All[i].Name.ToUpperInvariant(), card.text, "its whole name");
+                Assert.Greater(picture.layout.height, 60f);
+                Assert.LessOrEqual(picture.layout.yMax, card.layout.height - UiTheme.SizeOf(UiType.Label), "clear of its name");
+                cards++;
+            }
+            Assert.AreEqual(10, cards);
+        }
+
         [UnityTest]
         public IEnumerator TheStartPage_OpensWhatItLists_HomeComesBack_AndEscapeLeavesItForTheCircuitUnderIt()
         {

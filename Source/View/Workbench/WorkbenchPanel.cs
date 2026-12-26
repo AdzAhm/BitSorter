@@ -1505,6 +1505,8 @@ namespace BitSorter.View
             Fit();
             _shell.Opacity = Root.TryGetComponent(out CanvasGroup fading) ? fading.alpha : 1f;
             ShowChipOrDescription();   // the header has room for one of them in a short window
+            if (StartPageShowing)
+                TickSamplePictures();
 
             WatchTheSave();   // held: said, and the question to reload asked, as it is found
             OpenPendingGoal();   // an exercise's brief, once GOAL has its place (Part 15d)

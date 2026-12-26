@@ -51,10 +51,10 @@ namespace BitSorter.View
             ("Pipelined RISC-V", "five stages at once, forwarding, stalls and flushes"),
         };
 
-        /// <summary>The programs every processor runs, as its PROGRAM names them, and as its buttons say them.</summary>
-        private static readonly (string Member, string Caption)[] Programs =
+        /// <summary>The programs every processor runs, as its PROGRAM names them, and as its buttons say them, with the share of a narrow row each word needs.</summary>
+        private static readonly (string Member, string Caption, float Share)[] Programs =
         {
-            ("SUM", "SUM"), ("FIBONACCI", "FIBONACCI"), ("ISA", "ISA"), ("YOURS", "YOURS"),
+            ("SUM", "SUM", 0.19f), ("FIBONACCI", "FIBONACCI", 0.37f), ("ISA", "ISA", 0.19f), ("YOURS", "YOURS", 0.25f),
         };
 
         private static bool IsProcessor(string sample)
@@ -75,6 +75,12 @@ namespace BitSorter.View
         public const string StartSays = "Start a circuit, open one, or look round a sample.";
 
         private VisualElement _home;
+
+        /// <summary>
+        /// The ground behind the page and the header, over the circuit's canvas: with every card's drawing over that canvas a
+        /// browser left its one strip still in sight, behind the header, undrawn, and it came out black or white (2026-12-26).
+        /// </summary>
+        private VisualElement _homeGround;
         private Label _homeNotice;
         private readonly ShellButton[] _recentItems = new ShellButton[RecentShown];
         private readonly List<string> _recentKeys = new List<string>();
@@ -380,7 +386,7 @@ namespace BitSorter.View
             FillRecent();
             FillExercises();
             _homeNotice.text = "";
-            _home.style.display = DisplayStyle.Flex;
+            _home.style.display = _homeGround.style.display = DisplayStyle.Flex;
             _home.BringToFront();
             Describe(StartSays);
             RememberWhatIsOpen("");
@@ -391,7 +397,7 @@ namespace BitSorter.View
         {
             if (!StartPageShowing)
                 return;
-            _home.style.display = DisplayStyle.None;
+            _home.style.display = _homeGround.style.display = DisplayStyle.None;
             Describe(Says());
         }
 
@@ -423,28 +429,40 @@ namespace BitSorter.View
             _helpMenu = HelpMenu.Build(_shell, transform, palette, HelpChosen);
             _settings = FindFirstObjectByType<SettingsPanel>();
             _credits = FindFirstObjectByType<CreditsPanel>();
-            _homeLook = HomeLook.For(Window.x);
+            _homeLook = HomeLook.For(Window);
+            _homeGround = new VisualElement { name = "home ground", pickingMode = PickingMode.Ignore };
+            _homeGround.style.position = Position.Absolute;
+            _homeGround.style.left = _homeGround.style.right = _homeGround.style.top = _homeGround.style.bottom = 0f;
+            _homeGround.style.backgroundColor = palette.Ground;
+            _homeGround.style.display = DisplayStyle.None;
+            _shell.Root.Insert(0, _homeGround);
             MakeHome(palette);
             _shell.Root.Add(_home);
         }
 
         /// <summary>
-        /// How the start page is laid out (2026-12-25): four columns side by side; two, scrolled, in a window too narrow for
-        /// four, an upright tablet's, where the first and the last ran off its sides; and one, with words and buttons a finger
-        /// can hit, where a unit is so few of the page's pixels that four columns' words cannot be read, a phone held upright.
+        /// How the start page is laid out (2026-12-25, and its wide layout 2026-12-26): in a wide window a rail with START, HELP
+        /// and RECENT, and beside it SAMPLES over EXERCISES and the processors; two columns in a window too narrow for that, an
+        /// upright tablet's; and one, with words and buttons a finger can hit, where a unit is so few of the page's pixels that
+        /// the words cannot be read, a phone held upright. Scrolled where it is taller than its window.
         /// </summary>
         private readonly struct HomeLook : System.IEquatable<HomeLook>
         {
-            public HomeLook(int columns, float width)
+            private HomeLook(int columns, float width, bool low)
             {
                 Columns = columns;
                 Width = width;
+                Low = low;
             }
 
-            /// <summary>The columns, and how wide each is.</summary>
+            /// <summary>The columns, three the wide layout's, and how wide its lists are.</summary>
             public readonly int Columns;
             public readonly float Width;
 
+            /// <summary>Whether the window is a laptop's (<see cref="ShellLayout.IsShort"/>), and everything closer.</summary>
+            public readonly bool Low;
+
+            public bool Wide => Columns == 3;
             public bool Big => Columns == 1;
             public UiType Item => Big ? UiType.Title : UiType.Body;
             public UiType Words => Big ? UiType.Heading : UiType.Caption;
@@ -452,21 +470,37 @@ namespace BitSorter.View
             public float ProgramHeight => Big ? 80f : 28f;
             public float ItemGap => Big ? 18f : 8f;
 
-            public static HomeLook For(float window)
+            /// <summary>The room between two sections, one over the other.</summary>
+            public float SectionGap => Wide && !Low ? 40f : 24f;
+
+            /// <summary>How many circuits RECENT has room for.</summary>
+            public int Recent => Wide && Low ? 4 : RecentShown;
+            public float RecentHeight => Wide ? 30f : ItemHeight;
+            public float RecentGap => Wide ? 2f : ItemGap;
+
+            public int SamplesAcross => Wide ? 5 : 2;
+            public float SamplesWidth => Wide ? HomeWidth - Width - HomeColumnGap : Width;
+            public float CardHeight => Wide ? Low ? 142f : 196f : Width * 0.36f;
+            public UiType CardWords => Big ? UiType.Heading : UiType.Label;
+
+            /// <summary>How wide a processor's card is.</summary>
+            public float Processor => Wide ? (SamplesWidth - Width - HomeColumnGap - 2f * ProcessorGap) / 3f : Width;
+
+            public static HomeLook For(Vec2 window)
             {
-                const float four = 4f * HomeColumnWidth + 3f * HomeColumnGap, unreadable = 0.6f;
-                float room = window - 2f * UiTheme.Margin;
-                if (room >= four || room <= 0f)
-                    return new HomeLook(4, HomeColumnWidth);
+                const float unreadable = 0.6f;
+                float room = window.x - 2f * UiTheme.Margin;
+                if (room >= HomeWidth || room <= 0f)
+                    return new HomeLook(3, HomeRailWidth, ShellLayout.IsShort(window));
                 return Screen.PagePixelsPerUnit < unreadable
-                    ? new HomeLook(1, room - 2f * HomeColumnGap)
-                    : new HomeLook(2, Mathf.Min(1.4f * HomeColumnWidth, (room - HomeColumnGap) * 0.5f));
+                    ? new HomeLook(1, room - 2f * HomeColumnGap, false)
+                    : new HomeLook(2, Mathf.Min(476f, (room - HomeColumnGap) * 0.5f), false);
             }
 
-            public bool Equals(HomeLook other) => Columns == other.Columns && Mathf.Approximately(Width, other.Width);
+            public bool Equals(HomeLook other) => Columns == other.Columns && Low == other.Low && Mathf.Approximately(Width, other.Width);
         }
 
-        private HomeLook _homeLook = new HomeLook(4, HomeColumnWidth);
+        private HomeLook _homeLook = HomeLook.For(default);
 
         /// <summary>What the start page says in a window too narrow for the workbench it opens.</summary>
         public const string WiderSays = "The workbench needs a wider screen: turn this one sideways, or use a computer.";
@@ -474,9 +508,9 @@ namespace BitSorter.View
         /// <summary>The start page made again where the window has come to need another layout of it, in its place among the pages.</summary>
         private void FitHome()
         {
-            if (_home == null || HomeLook.For(Window.x) is HomeLook look && look.Equals(_homeLook))
+            if (_home == null || HomeLook.For(Window) is HomeLook look && look.Equals(_homeLook))
                 return;
-            _homeLook = HomeLook.For(Window.x);
+            _homeLook = HomeLook.For(Window);
             VisualElement old = _home;
             string notice = _homeNotice.text;
             int at = _shell.Root.IndexOf(old);
@@ -492,7 +526,7 @@ namespace BitSorter.View
 
         private void MakeHome(SchematicPalette palette)
         {
-            bool wide = _homeLook.Columns == 4;
+            bool wide = _homeLook.Wide;
             _home = new VisualElement { name = StartPageName, pickingMode = PickingMode.Position };
             _home.style.position = Position.Absolute;
             _home.style.left = 0f;
@@ -503,30 +537,37 @@ namespace BitSorter.View
             _home.style.flexDirection = FlexDirection.Column;
             _home.style.display = DisplayStyle.None;
 
-            VisualElement page = _home;
-            if (!wide)
-            {
-                var scroll = new ScrollView(ScrollViewMode.Vertical) { name = "home scroll" };
-                scroll.style.position = Position.Absolute;
-                scroll.style.left = scroll.style.right = scroll.style.top = scroll.style.bottom = 0f;
-                scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
-                scroll.contentViewport.style.overflow = Overflow.Hidden;
-                _home.Add(scroll);
-                page = new VisualElement { name = "home", pickingMode = PickingMode.Ignore };
-                page.style.flexShrink = 0f;
-                page.style.paddingBottom = 28f;
-                scroll.Add(page);
-            }
+            var scroll = new ScrollView(ScrollViewMode.Vertical) { name = "home scroll" };
+            scroll.style.position = Position.Absolute;
+            scroll.style.left = scroll.style.right = scroll.style.top = scroll.style.bottom = 0f;
+            scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            scroll.contentViewport.style.overflow = Overflow.Hidden;
+            _home.Add(scroll);
+            var page = new VisualElement { name = "home", pickingMode = PickingMode.Ignore };
+            page.style.flexShrink = 0f;
             page.style.alignItems = Align.Center;
-            page.style.paddingTop = wide ? 64f : 40f;
+            page.style.paddingTop = !wide ? 40f : _homeLook.Low ? 22f : 56f;
+            page.style.paddingBottom = wide ? 12f : 28f;
+            scroll.Add(page);
 
-            VisualElement name = BrandView.Heading("name", 76f, palette.Text);
-            page.Add(name);
-            Label tagline = ShellTheme.Label("tagline", Tagline, _homeLook.Big ? UiType.Heading : UiType.Lead, palette.TextDim, TextAnchor.MiddleCenter);
-            tagline.style.marginTop = 6f;
-            page.Add(tagline);
-            if (!wide)
+            var head = new VisualElement { name = "head", pickingMode = PickingMode.Ignore };
+            head.style.alignItems = Align.Center;
+            head.style.flexShrink = 0f;
+            page.Add(head);
+            head.Add(BrandView.Heading("name", !wide ? 76f : _homeLook.Low ? 52f : 64f, palette.Text));
+            Label tagline = ShellTheme.Label("tagline", Tagline, _homeLook.Big ? UiType.Heading : wide && _homeLook.Low ? UiType.Numeral : UiType.Lead,
+                palette.TextDim, wide ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter);
+            head.Add(tagline);
+            if (wide)
             {
+                // The name over the rail, and beside it, over the samples, what it is.
+                head.style.flexDirection = FlexDirection.Row;
+                head.style.width = HomeWidth;
+                head[0].style.width = _homeLook.Width + HomeColumnGap;
+            }
+            else
+            {
+                tagline.style.marginTop = 6f;
                 tagline.style.whiteSpace = WhiteSpace.Normal;
                 tagline.style.maxWidth = Window.x - 4f * UiTheme.Margin;
                 Label wider = ShellTheme.Label("wider", WiderSays, _homeLook.Big ? UiType.Heading : UiType.Body, palette.Text, TextAnchor.MiddleCenter);
@@ -538,87 +579,114 @@ namespace BitSorter.View
 
             var columns = new VisualElement { name = "columns", pickingMode = PickingMode.Ignore };
             columns.style.flexDirection = FlexDirection.Row;
-            columns.style.marginTop = wide ? 48f : 32f;
+            columns.style.marginTop = !wide ? 32f : _homeLook.Low ? 22f : 44f;
             page.Add(columns);
 
-            // Fewer than four columns: what would be four stand over each other in them, START and SAMPLES beside the rest.
-            VisualElement one = wide ? columns : Stack(columns, first: true), other = wide ? columns : _homeLook.Columns == 1 ? one : Stack(columns, first: false);
+            // A window too narrow for the wide layout: START and SAMPLES down one column, the rest down the other, or all down one.
+            VisualElement one = Stack(columns, _homeLook.Width, first: true);
+            VisualElement other = _homeLook.Big ? one : Stack(columns, _homeLook.SamplesWidth, first: false);
 
-            VisualElement start = Column(one, "START", palette, first: true);
+            VisualElement start = Section(one, "START", palette);
             Item(start, StartNewItem, "NEW CIRCUIT", AskNewCircuitHere, palette);
             Item(start, StartOpenItem, "OPEN A CIRCUIT", OpenOpenMenu, palette);
             Item(start, StartImportItem, "IMPORT A PROJECT", () => FileChosen(FileImport.Picks ? FileAction.ImportFiles : FileAction.ImportPickedFolder), palette);
-            Heading(start, "HELP", palette, 28f, _homeLook.Words);
-            _startTutorial = Item(start, StartTutorialItem, "TUTORIAL", StartTutorial, palette);
-            Item(start, StartKeysItem, "KEYBOARD MAP", () => { if (!_keyMap.IsOpen) _keyMap.Toggle(); }, palette);
-            Item(start, StartSettingsItem, "SETTINGS", OpenSettings, palette);
-
-            VisualElement recent = Column(other, "RECENT", palette, first: false);
-            for (int i = 0; i < RecentShown; i++)
-            {
-                int at = i;
-                _recentItems[i] = Item(recent, RecentItem(i), "", () => OpenDocument(_recentKeys[at]), palette);
-            }
-            _recentNone = ShellTheme.Label("none", "", _homeLook.Big ? UiType.Heading : UiType.Label, palette.Muted);
-            recent.Add(_recentNone);
-
-            VisualElement samples = Column(one, "SAMPLES", palette, first: false);
-            for (int i = 0; i < WorkbenchSamples.All.Count; i++)
-            {
-                if (IsProcessor(WorkbenchSamples.All[i].Name))
-                    continue;   // a card of its own, under RISC-V PROCESSORS (Part 15h-6c)
-                int chip = i + 1;
-                Item(samples, SampleItem(i), WorkbenchSamples.All[i].Name.ToUpperInvariant(), () => ShowSample(chip), palette);
-            }
-
-            VisualElement exercises = BuildStartExercises(other, palette);
-            BuildStartProcessors(exercises, palette);
-
-            _homeNotice = ShellTheme.Label("notice", "", UiType.Body, palette.Accent, TextAnchor.MiddleCenter);
-            _homeNotice.style.whiteSpace = WhiteSpace.Normal;
-            _homeNotice.style.marginTop = 32f;
-            _homeNotice.style.maxWidth = _homeLook.Columns * _homeLook.Width + (_homeLook.Columns - 1) * HomeColumnGap;
-            page.Add(_homeNotice);
-
-            Label version = ShellTheme.Label("version", "v" + Application.version, UiType.Micro, palette.Muted, TextAnchor.MiddleCenter);
+            VisualElement help = Section(one, "HELP", palette);
+            _startTutorial = Item(help, StartTutorialItem, "TUTORIAL", StartTutorial, palette);
+            VisualElement more = help;
             if (wide)
             {
-                version.style.position = Position.Absolute;
-                version.style.bottom = 16f;
-                version.style.left = 0f;
-                version.style.right = 0f;
+                // SETTINGS is in the header too, and the map under HELP: half a row each, and RECENT has the other row.
+                more = new VisualElement { name = "more", pickingMode = PickingMode.Ignore };
+                more.style.flexDirection = FlexDirection.Row;
+                help.Add(more);
+            }
+            ShellButton keys = Item(more, StartKeysItem, "KEYBOARD MAP", () => { if (!_keyMap.IsOpen) _keyMap.Toggle(); }, palette);
+            ShellButton settings = Item(more, StartSettingsItem, "SETTINGS", OpenSettings, palette);
+            if (wide)
+            {
+                keys.style.flexGrow = 1f;
+                keys.style.marginRight = _homeLook.ItemGap;
+                settings.style.width = 116f;
+            }
+
+            void Recent(VisualElement column)
+            {
+                VisualElement recent = Section(column, "RECENT", palette);
+                for (int i = 0; i < RecentShown; i++)
+                {
+                    int at = i;
+                    ShellButton item = _recentItems[i] = Item(recent, RecentItem(i), "", () => OpenDocument(_recentKeys[at]), palette);
+                    item.style.height = _homeLook.RecentHeight;
+                    item.style.marginBottom = _homeLook.RecentGap;
+                    if (!wide)
+                        continue;
+                    // A list in the rail, not a third stack of outlined buttons: its edge is the ground's until the pointer is on it.
+                    ShellTheme.Outline(item, palette.Ground, palette.Ground);
+                    item.RegisterCallback<PointerEnterEvent>(_ => ShellTheme.Outline(item, palette.Outline, palette.Ground));
+                    item.RegisterCallback<PointerLeaveEvent>(_ => ShellTheme.Outline(item, palette.Ground, palette.Ground));
+                }
+                _recentNone = ShellTheme.Label("none", "", _homeLook.Big ? UiType.Heading : UiType.Label, palette.Muted);
+                _recentNone.style.marginLeft = wide ? 15f : 0f;
+                recent.Add(_recentNone);
+            }
+
+            if (wide)
+            {
+                Recent(one);
+                BuildStartSamples(Section(other, "SAMPLES", palette), palette);
+                var foot = new VisualElement { name = "foot", pickingMode = PickingMode.Ignore };
+                foot.style.flexDirection = FlexDirection.Row;
+                foot.style.flexShrink = 0f;
+                foot.style.marginTop = -SampleGap;   // the last row of cards leaves its own gap
+                other.Add(foot);
+                BuildStartExercises(Stack(foot, _homeLook.Width, first: true), palette);
+                BuildStartProcessors(Stack(foot, _homeLook.SamplesWidth - _homeLook.Width - HomeColumnGap, first: false), palette);
             }
             else
             {
-                version.style.marginTop = 24f;
+                if (_homeLook.Big)
+                    Recent(one);
+                BuildStartSamples(Section(one, "SAMPLES", palette), palette);
+                if (!_homeLook.Big)
+                    Recent(other);
+                BuildStartExercises(other, palette);
+                BuildStartProcessors(other, palette);
             }
+
+            _homeNotice = ShellTheme.Label("notice", "", UiType.Body, palette.Accent, TextAnchor.MiddleCenter);
+            _homeNotice.style.whiteSpace = WhiteSpace.Normal;
+            _homeNotice.style.marginTop = wide ? 0f : 32f;
+            _homeNotice.style.maxWidth = wide ? HomeWidth : _homeLook.Columns * _homeLook.Width + (_homeLook.Columns - 1) * HomeColumnGap;
+            page.Add(_homeNotice);
+
+            Label version = ShellTheme.Label("version", "v" + Application.version, UiType.Micro, palette.Muted, TextAnchor.MiddleCenter);
+            version.style.marginTop = wide ? 0f : 24f;
             page.Add(version);
         }
 
-        /// <summary>How wide a column of the start page is, and the room between two.</summary>
-        private const float HomeColumnWidth = 340f, HomeColumnGap = 40f;
+        /// <summary>How wide the start page is in a wide window, its rail, and the room between two columns and two processors.</summary>
+        private const float HomeWidth = 1480f, HomeRailWidth = 300f, HomeColumnGap = 40f, ProcessorGap = 16f;
 
-        /// <summary>One of the start page's columns where there are fewer than four: what stands in it comes one under the other.</summary>
-        private VisualElement Stack(VisualElement columns, bool first)
+        /// <summary>One of the start page's columns: what stands in it comes one under the other.</summary>
+        private static VisualElement Stack(VisualElement columns, float width, bool first)
         {
             var stack = new VisualElement { name = "stack", pickingMode = PickingMode.Ignore };
-            stack.style.width = _homeLook.Width;
+            stack.style.width = width;
+            stack.style.flexShrink = 0f;
             stack.style.marginLeft = first ? 0f : HomeColumnGap;
             columns.Add(stack);
             return stack;
         }
 
-        private VisualElement Column(VisualElement columns, string heading, SchematicPalette palette, bool first)
+        /// <summary>A section of the start page, its name over it.</summary>
+        private VisualElement Section(VisualElement column, string heading, SchematicPalette palette)
         {
-            var column = new VisualElement { name = heading.ToLowerInvariant(), pickingMode = PickingMode.Ignore };
-            column.style.width = _homeLook.Width;
-            if (_homeLook.Columns == 4)
-                column.style.marginLeft = first ? 0f : HomeColumnGap;
-            else
-                column.style.marginBottom = 28f;
-            columns.Add(column);
-            Heading(column, heading, palette, 0f, _homeLook.Words);
-            return column;
+            var section = new VisualElement { name = heading.ToLowerInvariant(), pickingMode = PickingMode.Ignore };
+            section.style.flexShrink = 0f;
+            section.style.marginBottom = _homeLook.SectionGap;
+            column.Add(section);
+            Heading(section, heading, palette, 0f, _homeLook.Words);
+            return section;
         }
 
         private static void Heading(VisualElement column, string heading, SchematicPalette palette, float above, UiType type = UiType.Caption)
@@ -647,7 +715,15 @@ namespace BitSorter.View
         /// </summary>
         private void BuildStartProcessors(VisualElement column, SchematicPalette palette)
         {
-            Heading(column, "RISC-V PROCESSORS", palette, 28f, _homeLook.Words);
+            VisualElement cards = Section(column, "RISC-V PROCESSORS", palette);
+            if (_homeLook.Wide)
+            {
+                var across = new VisualElement { name = "cards", pickingMode = PickingMode.Ignore };
+                across.style.flexDirection = FlexDirection.Row;
+                cards.Add(across);
+                cards = across;
+            }
+            bool first = true;
             for (int i = 0; i < WorkbenchSamples.All.Count; i++)
             {
                 string name = WorkbenchSamples.All[i].Name;
@@ -657,25 +733,36 @@ namespace BitSorter.View
                 int chip = i + 1;
 
                 var card = new VisualElement { name = "processor", pickingMode = PickingMode.Ignore };
-                card.style.marginBottom = 12f;
-                column.Add(card);
+                card.style.width = _homeLook.Processor;
+                card.style.flexShrink = 0f;
+                if (_homeLook.Wide)
+                    card.style.marginLeft = first ? 0f : ProcessorGap;
+                else
+                    card.style.marginBottom = 12f;
+                first = false;
+                cards.Add(card);
                 Item(card, SampleItem(i), name.ToUpperInvariant(), () => ShowSample(chip), palette).style.marginBottom = 4f;
 
-                Label line = ShellTheme.Label("says", Processors[processor].Line, _homeLook.Words, palette.TextDim);
+                Label line = ShellTheme.Label("says", Processors[processor].Line, _homeLook.Words, palette.TextDim,
+                    _homeLook.Wide ? TextAnchor.UpperLeft : TextAnchor.MiddleLeft);
                 line.style.marginLeft = 14f;
                 line.style.marginBottom = 6f;
+                if (_homeLook.Wide)
+                {
+                    line.style.whiteSpace = WhiteSpace.Normal;
+                    line.style.height = 36f;   // two lines, whether its words take one or two: the programs in one row
+                }
                 card.Add(line);
 
                 var row = new VisualElement { name = "programs", pickingMode = PickingMode.Ignore };
                 row.style.flexDirection = FlexDirection.Row;
                 card.Add(row);
-                const float gap = 8f;
-                float width = (_homeLook.Width - (Programs.Length - 1) * gap) / Programs.Length;
+                float gap = _homeLook.Wide ? 5f : 8f, all = _homeLook.Processor - (Programs.Length - 1) * gap;
                 for (int p = 0; p < Programs.Length; p++)
                 {
                     string member = Programs[p].Member;
                     ShellButton program = ShellTheme.Button(ProcessorItem(i, member), Programs[p].Caption, palette, () => OpenProcessor(chip, member), _homeLook.Words);
-                    program.style.width = width;
+                    program.style.width = _homeLook.Wide ? all * Programs[p].Share : all / Programs.Length;
                     program.style.height = _homeLook.ProgramHeight;
                     program.style.marginLeft = p == 0 ? 0f : gap;
                     row.Add(program);
@@ -700,8 +787,8 @@ namespace BitSorter.View
             _recentKeys.Clear();
             for (int i = 0; i < RecentShown; i++)
             {
-                bool shown = i < keys.Count;
-                if (shown)
+                bool listed = i < keys.Count, shown = listed && i < _homeLook.Recent;
+                if (listed)
                 {
                     _recentKeys.Add(keys[i]);
                     _recentItems[i].text = UiTheme.Shortened(Documents.NameOf(keys[i]).ToUpperInvariant(), _homeLook.Width - 40f, _homeLook.Item);
@@ -709,8 +796,8 @@ namespace BitSorter.View
                 _recentItems[i].style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
             }
 
-            _recentNone.text = keys.Count > RecentShown ? "and " + (keys.Count - RecentShown) + " more in OPEN A CIRCUIT" : "";
-            _recentNone.style.display = keys.Count > RecentShown ? DisplayStyle.Flex : DisplayStyle.None;
+            _recentNone.text = keys.Count > _homeLook.Recent ? "and " + (keys.Count - _homeLook.Recent) + " more in OPEN A CIRCUIT" : "";
+            _recentNone.style.display = keys.Count > _homeLook.Recent ? DisplayStyle.Flex : DisplayStyle.None;
         }
     }
 }
