@@ -155,8 +155,7 @@ namespace BitSorter.ViewModel.Tests
         /// <summary>
         /// Playing a drawing of code with GATES open, at the workbench's default speed -- 3.2 units a second, a nineteenth of a
         /// unit a frame -- every wire's value read each frame, those inside the gates included, allocates nothing; and a frame
-        /// whose moment is in the same step as the last one's works nothing out again, since every value is the step's: it costs
-        /// what reading the wires does, under half what working them out at a new step does. The
+        /// whose moment is in the same step as the last one's works nothing out again, since every value is the step's. The
         /// multicycle controller's netlist and its gates were worked out at every frame, the gates' wires into new arrays: 89,624
         /// bytes and 284 microseconds a frame here (the 16d sweep, waves-8).
         /// </summary>
@@ -191,30 +190,21 @@ namespace BitSorter.ViewModel.Tests
                 least = Math.Min(least, BytesEach(() => Frame(time += frame), 600));
             Assert.AreEqual(0, least, $"a frame's wires on {model.Layout.Nets.Count} nets, playing");
 
-            // Each moment in a new step, so worked out each time; and each in the one step, so worked out once. Each the fastest
-            // of three runs, as the machine's other work -- the oracles, run beside these in a full run -- once made a run of the
-            // one step 31 ms against 53.
+            // Each moment in a new step, so worked out each time; and each in the one step, so worked out once. Counted: it was
+            // timed, the one held under half the other, and a busy machine failed that with nothing wrong.
             double across = Math.Floor(model.End * 0.5), within = Math.Floor(model.End * 0.75) + 0.1;
             Assert.Greater(model.End, across + 401, "sanity: four hundred steps of the run to cross");
-            Frame(across);
-            Frame(within);
-            double eachStep = double.MaxValue, oneStep = double.MaxValue;
-            var watch = new System.Diagnostics.Stopwatch();
-            for (int run = 0; run < 3; run++)
+            int WorkedOut(double from, double by)
             {
-                double at = across;
-                watch.Restart();
-                for (int i = 0; i < 400; i++)
-                    Frame(at += 1.0);
-                eachStep = Math.Min(eachStep, watch.Elapsed.TotalMilliseconds);
-                at = within;
-                watch.Restart();
-                for (int i = 0; i < 400; i++)
-                    Frame(at += 0.002);
-                oneStep = Math.Min(oneStep, watch.Elapsed.TotalMilliseconds);
+                Frame(from);
+                int before = model.DrawnWorkedOut;
+                for (int i = 1; i <= 400; i++)
+                    Frame(from + i * by);
+                return model.DrawnWorkedOut - before;
             }
-            TestContext.WriteLine($"400 frames in one step: {oneStep:F2} ms; 400 in a step each: {eachStep:F2} ms");
-            Assert.Less(oneStep, eachStep / 2, $"400 frames in one step took {oneStep:F2} ms, 400 in a step each {eachStep:F2} ms");
+
+            Assert.AreEqual(400, WorkedOut(across, 1.0), "a step each: worked out at every one");
+            Assert.AreEqual(0, WorkedOut(within, 0.002), "all in the step shown already: never again");
         }
 
         /// <summary>The net under the pointer, which the hover chip asks every frame the pointer is on the circuit, allocates nothing.</summary>

@@ -313,16 +313,26 @@ namespace BitSorter.ViewModel.Tests
         [Test]
         public void AnEditsSlowDrawing_IsWhatTheHintIsTold()
         {
-            var session = new WorkbenchSession(Adder(128), () => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency);
+            // By a clock that goes on half as far at each look, so the drawings an edit makes take less and less by it, and which
+            // of them was told is plain. It was timed, and held to a quarter of the edit: false on a slow machine once laying a
+            // drawing out was a smaller part of an edit than checking and compiling it.
+            double clock = 0, on = 0;
+            int looks = 0;
+            var session = new WorkbenchSession(Adder(2), () =>
+            {
+                looks++;
+                clock += on;
+                on /= 2;
+                return clock;
+            });
             session.TakeSlowestMilliseconds();   // the opening's
             int gate = session.Project.TopModule.Parts.First(p => p is GatePart).Id;
-            var watch = Stopwatch.StartNew();
+            looks = 0;
+            on = 1024;
             EditResult removed = session.Remove(new[] { gate });
-            double took = watch.Elapsed.TotalMilliseconds;
             Assert.IsTrue(removed.Done, removed.Refusal);
-            double told = session.TakeSlowestMilliseconds();
-            TestContext.WriteLine($"the edit took {took:F0} ms, the hint was told {told:F0}");
-            Assert.Greater(told, took / 4, "the drawing that routed every wire, not the one after it that reused the routes");
+            Assert.GreaterOrEqual(looks, 4, "sanity: drawn twice, the clock looked at before and after each");
+            Assert.AreEqual(512, session.TakeSlowestMilliseconds(), "the first drawing, which routes the wires, not one after it");
         }
 
         /// <summary>
