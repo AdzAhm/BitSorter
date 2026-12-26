@@ -45,7 +45,7 @@ namespace BitSorter.Board
         /// Where each of <paramref name="parts"/> stands. <paramref name="links"/> are what feeds what, from a driver to a
         /// reader; <paramref name="first"/> stand in the first column and <paramref name="last"/> in
         /// the last -- in the first few and the last few, where there are too many for one column to stand (Part 15h-6) --
-        /// and a link into one of <paramref name="cuts"/> -- a register -- does not count, so it ends a loop.
+        /// and a link into one of <paramref name="cuts"/> -- a register -- from its own loop does not count, so it ends the loop.
         /// <paramref name="ways"/> are the way the layout left each link's wire, from pin to pin, clear of every part and every
         /// other net's: null for one it left none, which finds its own (<see cref="WireGeometry.Avoiding"/>).
         /// </summary>
@@ -60,9 +60,10 @@ namespace BitSorter.Board
                 into[i] = new List<int>();
                 outOf[i] = new List<int>();
             }
+            int[] loop = Loops(n, links, first);
             foreach ((int from, int to, int _, string _, string _) in links)
             {
-                if (from == to || from < 0 || to < 0 || cuts.Contains(to) || first.Contains(to))
+                if (from == to || from < 0 || to < 0 || first.Contains(to) || (cuts.Contains(to) && loop[from] == loop[to]))
                     continue;
                 if (!outOf[from].Contains(to))
                 {
@@ -72,21 +73,31 @@ namespace BitSorter.Board
             }
             BreakLoops(n, into, outOf);
 
-            // Columns: the longest way in from anything with nothing before it.
+            // Columns: the longest way in from anything with nothing before it, a loop at a time, what feeds it before it. In a loop,
+            // a register stands a column past what gives it its next value, and what is fed from the loop stands past that.
             var column = new int[n];
-            // A register an input goes straight to -- its clock -- stands past the inputs: among them, its clock came back round to it.
-            foreach ((int from, int to, int _, string _, string _) in links)
-                if (from >= 0 && to >= 0 && cuts.Contains(to) && first.Contains(from))
-                    column[to] = 1;
-            var order = TopologicalOrder(n, into, outOf);
+            List<int> order = TopologicalOrder(n, into, outOf);
+            var members = new List<int>[n];
             foreach (int v in order)
-                foreach (int u in into[v])
-                    column[v] = Math.Max(column[v], column[u] + 1);
-
-            // A register stands a column past what gives it its next value; the outputs stand last of all.
+                (members[loop[v]] ??= new List<int>()).Add(v);
+            var nextOf = new List<int>[n];
             foreach ((int from, int to, int _, string _, string _) in links)
-                if (cuts.Contains(to) && from >= 0 && from != to && !cuts.Contains(from))
-                    column[to] = Math.Max(column[to], column[from] + 1);
+                if (from >= 0 && to >= 0 && from != to && cuts.Contains(to) && !cuts.Contains(from) && loop[from] == loop[to])
+                    (nextOf[to] ??= new List<int>()).Add(from);
+            for (int l = n - 1; l >= 0; l--)
+            {
+                if (members[l] == null)
+                    continue;
+                foreach (int v in members[l])
+                    foreach (int u in into[v])
+                        column[v] = Math.Max(column[v], column[u] + 1);
+                foreach (int v in members[l])
+                    if (nextOf[v] != null)
+                        foreach (int u in nextOf[v])
+                            column[v] = Math.Max(column[v], column[u] + 1);
+            }
+
+            // The outputs stand last of all.
             int lastColumn = 0;
             for (int i = 0; i < n; i++)
                 if (!last.Contains(i))
@@ -358,6 +369,62 @@ namespace BitSorter.Board
             for (int c = 0; c < columns; c++)
                 foreach (int v in inColumn[c])
                     column[v] = c;
+        }
+
+        /// <summary>
+        /// Which loop each part is in, by number: two parts have one number when each feeds the other, by way of any others, through
+        /// registers too. What a loop feeds has a lower number than it. (Tarjan's strongly connected components, on a stack of its own.)
+        /// </summary>
+        private static int[] Loops(int n, IReadOnlyList<LayoutLink> links, ISet<int> first)
+        {
+            var outOf = new List<int>[n];
+            foreach ((int from, int to, int _, string _, string _) in links)
+                if (from >= 0 && to >= 0 && from != to && !first.Contains(to))
+                    (outOf[from] ??= new List<int>()).Add(to);
+            var loop = new int[n];
+            var seen = new int[n];   // when each was come to, from 1
+            var low = new int[n];
+            var open = new Stack<int>();
+            var way = new Stack<(int Node, int Next)>();
+            int time = 0, loops = 0;
+            for (int i = 0; i < n; i++)
+                loop[i] = -1;
+            for (int start = 0; start < n; start++)
+            {
+                if (seen[start] == 0)
+                    Come(start);
+                while (way.Count > 0)
+                {
+                    (int node, int next) = way.Pop();
+                    if (outOf[node] != null && next < outOf[node].Count)
+                    {
+                        way.Push((node, next + 1));
+                        int to = outOf[node][next];
+                        if (seen[to] == 0)
+                            Come(to);
+                        else if (loop[to] < 0)
+                            low[node] = Math.Min(low[node], seen[to]);
+                        continue;
+                    }
+                    if (way.Count > 0)
+                        low[way.Peek().Node] = Math.Min(low[way.Peek().Node], low[node]);
+                    if (low[node] != seen[node])
+                        continue;
+                    int member;
+                    do
+                        loop[member = open.Pop()] = loops;
+                    while (member != node);
+                    loops++;
+                }
+            }
+            return loop;
+
+            void Come(int v)
+            {
+                seen[v] = low[v] = ++time;
+                open.Push(v);
+                way.Push((v, 0));
+            }
         }
 
         /// <summary>Every loop broken where it closes: a link back to a part already on the way is taken out.</summary>

@@ -58,6 +58,32 @@ namespace BitSorter.ViewModel.Tests
             }
         }
 
+        /// <summary>
+        /// Nothing stands far off from the rest: a drawing is not much taller than its fullest column. The pipelined processor's
+        /// forwarding was twice as tall, a constant and three muxes off at the top by themselves (2026-12-26).
+        /// </summary>
+        [Test]
+        public void ADrawing_IsNotMuchTallerThanItsFullestColumn()
+        {
+            Project project = WorkbenchSamples.All.First(s => s.Name == "Pipelined RISC-V").Build();
+            CompiledProject compiled = BoardCompiler.Compile(project);
+            Design made = compiled.Elaborate().Design;
+            RtlNetlist netlist = RtlExtractor.Of(made, PathOf(compiled.DesignPath));
+            RtlDrawing drawing = RtlDrawing.Of(project, netlist, netlist.Module, false, project.Find(netlist.Module));
+            var outlines = drawing.Module.Parts.Select(p => PartGeometry.Placed(drawing.Project, p, drawing.Module.Layout.PlacementOf(p.Id))).ToList();
+            double tall = outlines.Max(o => o.Top) - outlines.Min(o => o.Bottom);
+            double fullest = outlines.GroupBy(o => System.Math.Round((o.Left + o.Right) / 2)).Max(c => c.Sum(o => o.Top - o.Bottom + LayeredLayout.RowGap));
+            Assert.LessOrEqual(tall, 1.5 * fullest, $"{tall} tall, its fullest column {fullest}");
+
+            string PathOf(string path)
+            {
+                RtlNetlist at = RtlExtractor.Of(made, path);
+                if (at == null || at.Module == "pcpu_forward")
+                    return at == null ? null : path;
+                return at.Cells.Where(c => c.Kind == RtlKind.Instance).Select(c => PathOf(path + "." + c.Name)).FirstOrDefault(p => p != null);
+            }
+        }
+
         [Test]
         public void AWay_HoldsWhileItsPinsStand_AndAPartPutByHandFindsItsOwn()
         {

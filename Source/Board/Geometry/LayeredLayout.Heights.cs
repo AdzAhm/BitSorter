@@ -146,6 +146,8 @@ namespace BitSorter.Board
                     _order[_column[i]].Add(i);
                 Order();
                 Heights();
+                Gather();
+                Close();
                 Straighten();
                 Lay();
             }
@@ -309,8 +311,13 @@ namespace BitSorter.Board
                 }
             }
 
+            /// <summary>Parts and lines past which a drawing is swept fewer times, to open in good time.</summary>
             private const int Many = 4000;
+
+            /// <summary>How many times the columns are stood, forward and back in turn.</summary>
             private const int Sweeps = 9;
+
+            /// <summary>Whether every column has been stood once, so that a height is one chosen and not where the part was first put.</summary>
             private bool _stood;
 
             private void Heights()
@@ -336,10 +343,95 @@ namespace BitSorter.Board
             }
 
             /// <summary>
-            /// Every long wire once more, by itself: as much of it as can stand at one height between its neighbours put at one, at
-            /// the pin's at either end where it can be. The columns, stood one at a time, leave a step here and there that nothing asks for.
+            /// What hangs together moved as one towards what it is wired to. Stood one at a time, a few parts level with each other
+            /// each stay for the others' sake, however far the rest of the drawing is: a processor's forwarding drew twice as tall
+            /// as it needed. What hangs together is what wires join that climb no more than so far, further each time round.
             /// </summary>
-            private void Straighten()
+            private void Gather()
+            {
+                (int[] above, int[] below) = Beside();
+                var group = new int[Count];
+                var members = new List<int>[Count];
+                for (int round = 0; round < (Count > Many ? 1 : 2); round++)
+                    foreach (double climb in _climbs)
+                    {
+                        for (int v = 0; v < Count; v++)
+                        {
+                            group[v] = v;
+                            members[v] = null;
+                        }
+                        foreach (Step step in Steps)
+                            if (Math.Abs(Climb(step)) <= climb)
+                                group[Root(step.From)] = Root(step.To);
+                        for (int v = 0; v < Count; v++)
+                            (members[Root(v)] ??= new List<int>()).Add(v);
+                        for (int g = 0; g < Count; g++)
+                            if (members[g] != null && members[g].Count < Count)
+                                Move(g);
+                    }
+
+                int Root(int v)
+                {
+                    while (group[v] != v)
+                        v = group[v] = group[group[v]];
+                    return v;
+                }
+
+                void Move(int g)
+                {
+                    _wants.Clear();
+                    double up = double.MaxValue, down = double.MaxValue;   // the room over it and under it
+                    foreach (int v in members[g])
+                    {
+                        foreach (int i in _outOf[v])
+                            if (Root(Steps[i].To) != g)
+                                _wants.Add(Climb(Steps[i]));
+                        foreach (int i in _into[v])
+                            if (Root(Steps[i].From) != g)
+                                _wants.Add(-Climb(Steps[i]));
+                        if (above[v] >= 0 && Root(above[v]) != g)
+                            up = Math.Min(up, Y[above[v]] + Bottom(above[v]) - Between(above[v], v) - Y[v] - Top(v));
+                        if (below[v] >= 0 && Root(below[v]) != g)
+                            down = Math.Min(down, Y[v] + Bottom(v) - Between(v, below[v]) - Y[below[v]] - Top(below[v]));
+                    }
+                    if (_wants.Count == 0)
+                        return;
+                    _wants.Sort();
+                    double low = _wants[(_wants.Count - 1) / 2], high = _wants[_wants.Count / 2];
+                    double by = low > 0 ? Math.Min(low, up) : high < 0 ? Math.Max(high, -down) : 0;
+                    by = by > 0 ? Math.Floor(by * 4 + 1e-6) / 4 : Math.Ceiling(by * 4 - 1e-6) / 4;
+                    if (low > 0 ? by <= 0 : by >= 0)
+                        return;
+                    foreach (int v in members[g])
+                        Y[v] += by;
+                }
+            }
+
+            /// <summary>How far a wire may climb and its two ends still hang together, each time round of <see cref="Gather"/>.</summary>
+            private static readonly double[] _climbs = { 0, 1.5, 3, 6, 12 };
+
+            /// <summary>How far up a wire goes from one end to the other; down is less than nothing.</summary>
+            private double Climb(Step step) => Y[step.To] + step.ToAt - Y[step.From] - step.FromAt;
+
+            /// <summary>Every band right across the drawing that nothing stands in, no line either, made no taller than the room between two parts.</summary>
+            private void Close()
+            {
+                var spans = new List<(double Top, double Bottom, int Node)>(Count);
+                for (int v = 0; v < Count; v++)
+                    spans.Add((Y[v] + Top(v) + (v < Parts ? Beside(v, Facing.Up) : 0), Y[v] + Bottom(v) - (v < Parts ? Beside(v, Facing.Down) : 0), v));
+                spans.Sort((a, b) => a.Top != b.Top ? b.Top.CompareTo(a.Top) : a.Node.CompareTo(b.Node));
+                double reached = double.MaxValue, raise = 0;
+                foreach ((double top, double bottom, int v) in spans)
+                {
+                    if (reached != double.MaxValue && reached - top > RowGap)
+                        raise += Math.Floor((reached - top - RowGap) * 4 + 1e-6) / 4;
+                    reached = Math.Min(reached, bottom);
+                    Y[v] += raise;
+                }
+            }
+
+            /// <summary>What stands next over each in its column, and next under it; -1 for nothing.</summary>
+            private (int[] Above, int[] Below) Beside()
             {
                 var above = new int[Count];
                 var below = new int[Count];
@@ -349,6 +441,16 @@ namespace BitSorter.Board
                         above[here[k]] = k > 0 ? here[k - 1] : -1;
                         below[here[k]] = k + 1 < here.Count ? here[k + 1] : -1;
                     }
+                return (above, below);
+            }
+
+            /// <summary>
+            /// Every long wire once more, by itself: as much of it as can stand at one height between its neighbours put at one, at
+            /// the pin's at either end where it can be. The columns, stood one at a time, leave a step here and there that nothing asks for.
+            /// </summary>
+            private void Straighten()
+            {
+                (int[] above, int[] below) = Beside();
                 for (int pass = 0; pass < 2; pass++)
                     for (int v = Parts; v < Count; v++)
                     {
