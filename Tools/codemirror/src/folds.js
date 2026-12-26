@@ -5,17 +5,17 @@
 import { foldService } from "@codemirror/language";
 
 /** Each opening word and the words that end it. */
-const ENDINGS = {
+export const ENDINGS = {
   module: ["endmodule"], macromodule: ["endmodule"], begin: ["end"], case: ["endcase"], casex: ["endcase"], casez: ["endcase"],
   function: ["endfunction"], task: ["endtask"], generate: ["endgenerate"], fork: ["join", "join_any", "join_none"],
   interface: ["endinterface"], package: ["endpackage"], class: ["endclass"],
 };
-const ENDERS = new Set(Object.values(ENDINGS).flat());
+export const ENDERS = new Set(Object.values(ENDINGS).flat());
 
-const isWord = (c) => /[A-Za-z0-9_$]/.test(c);
+export const isWord = (c) => /[A-Za-z0-9_$]/.test(c);
 
 /** What each character is, as CodeColouring reads it, for folding: "c" comment, "s" string, "w" a word's, "n" number, " " the rest. */
-function classify(text) {
+export function classify(text) {
   const kinds = new Array(text.length).fill(" ");
   const fill = (from, to, kind) => { for (let i = from; i < to; i++) kinds[i] = kind; return to; };
   let at = 0;
@@ -57,6 +57,19 @@ function classify(text) {
     at++;
   }
   return kinds;
+}
+
+/** The words of <text> that are code, no comment's, string's or number's: [{ word, at }], in order. */
+export function wordsOf(text) {
+  const kinds = classify(text), words = [];
+  for (let at = 0; at < text.length; at++) {
+    if (kinds[at] !== "w") continue;
+    let end = at;
+    while (end < text.length && kinds[end] === "w") end++;
+    words.push({ word: text.slice(at, end), at });
+    at = end;
+  }
+  return words;
 }
 
 /** Where a number starting at <at> ends, or <at>: CodeColouring's rule, a based literal, a real or a decimal. */

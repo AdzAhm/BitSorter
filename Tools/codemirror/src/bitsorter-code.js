@@ -4,7 +4,7 @@
 
 import { EditorState, Compartment } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars } from "@codemirror/view";
-import { defaultKeymap, history, historyKeymap, indentWithTab, redo } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentWithTab, redo, simplifySelection } from "@codemirror/commands";
 import { bracketMatching, codeFolding, foldGutter, foldKeymap } from "@codemirror/language";
 import { setDiagnostics, lintGutter } from "@codemirror/lint";
 import { search, searchKeymap, searchPanelOpen, closeSearchPanel } from "@codemirror/search";
@@ -87,6 +87,8 @@ const api = {
         run: (view) => {
           if (searchPanelOpen(view.state))
             return closeSearchPanel(view);
+          if (simplifySelection(view))   // several carets are one again
+            return true;
           state.escaped = true;
           view.contentDOM.blur();
           return true;
