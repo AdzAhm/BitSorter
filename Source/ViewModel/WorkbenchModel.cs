@@ -584,6 +584,9 @@ namespace BitSorter.ViewModel
         private long _drawnStep, _drawnRecorded;
         private bool _drawnStale = true;
 
+        /// <summary>How many times the wires no signal holds have been worked out (<see cref="DrawnValue"/>): once a step, however many frames show it.</summary>
+        public int DrawnWorkedOut { get; private set; }
+
         /// <summary>This run's own memory of each of the drawing's <see cref="DrawnValues.Memories"/>, or null where it has none.</summary>
         private MemoryInfo[] _drawnMemories;
 
@@ -602,6 +605,7 @@ namespace BitSorter.ViewModel
             long step = (long)Math.Floor(Time + 1e-9);
             if (_drawnStale || step != _drawnStep || (_drawnWord != null && _history.Recorded != _drawnRecorded))
             {
+                DrawnWorkedOut++;
                 _drawnStep = step;
                 _drawnRecorded = _history.Recorded;   // a word is read off the history, which may have more to it since
                 if (_drawnInputs == null)
