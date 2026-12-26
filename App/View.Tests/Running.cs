@@ -61,9 +61,12 @@ public sealed class Running
     internal static int CodeLine => _page.Line;
     internal static bool CodeReadOnly => _page.ReadOnly;
 
-    internal static void Frame()
+    internal static void Frame() => Frame(1.0 / 60.0);
+
+    /// <summary>A frame <paramref name="seconds"/> after the last: a long one is a computer that stood still.</summary>
+    internal static void Frame(double seconds)
     {
-        Engine.Frame(_now += 1.0 / 60.0);
+        Engine.Frame(_now += seconds);
         Page.Send();
         long made = GC.GetAllocatedBytesForCurrentThread();
         LastFrameBytes = made - _made;
