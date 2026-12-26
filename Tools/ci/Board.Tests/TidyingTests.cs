@@ -72,8 +72,9 @@ namespace BitSorter.Board.Tests
             Assert.IsTrue(tidied.Done || tidied.Refusal == "It is tidy already.", tidied.Refusal);
 
             Module tidy = editor.Project.Find(drawn.Name);
-            Wire plain = tidy.Wires.First(w => !w.From.IsTap && !w.To.IsTap && !tidy.Layout.Routes.ContainsKey(w.Id));
+            Wire plain = tidy.Wires.First(w => !w.From.IsTap && !w.To.IsTap && tidy.Layout.Routes[w.Id].Laid != null);
             Assert.IsTrue(editor.Reroute(drawn.Name, plain.Id, new Route()).Done, "ROUTE AGAIN, as the workbench asks it");
+            Assert.IsNotNull(editor.Project.Find(drawn.Name).Layout.Routes[plain.Id].Laid, "the way TIDY gave it is the way it goes again");
             Assert.IsTrue(Tidying.Same(Tidying.Of(editor.Project, editor.Project.Find(drawn.Name)), editor.Project.Find(drawn.Name).Layout),
                 "every wire where TIDY puts it");
             Assert.AreEqual("It is tidy already.", editor.Tidy(drawn.Name).Refusal);

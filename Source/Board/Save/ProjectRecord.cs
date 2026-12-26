@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
+using System.Globalization;
 using BitSorter.Sim;
 using BitSorter.SystemVerilog;
 using BitSorter.SystemVerilog.Syntax;
@@ -285,6 +287,13 @@ namespace BitSorter.Board
         public WireRecord[] wires = new WireRecord[0];
         public PlacementRecord[] placements = new PlacementRecord[0];
         public RouteRecord[] routes = new RouteRecord[0];
+
+        /// <summary>
+        /// The ways a layout gave wires (<see cref="Route.Laid"/>), each wire's id and then its points across and up in quarter
+        /// cells, a semicolon between wires; empty, or absent in an older file, for none. A text and not a record a wire: a
+        /// drawing of 4,000 gates has some 9,000 of them, and the save is written after every edit.
+        /// </summary>
+        public string laid = "";
         public double panX;
         public double panY;
         public double zoom = 1;
@@ -331,9 +340,10 @@ namespace BitSorter.Board
 
             var routes = new List<RouteRecord>();
             foreach (Wire wire in module.Wires)
-                if (module.Layout.Routes.TryGetValue(wire.Id, out Route r))
+                if (module.Layout.Routes.TryGetValue(wire.Id, out Route r) && (r.Laid == null || r.Bends.Count > 0 || r.Smooth))
                     routes.Add(RouteRecord.From(wire.Id, r));
             file.routes = routes.ToArray();
+            file.laid = LaidWays.Write(module);
 
             var arranged = new List<ArrangedRecord>();
             var keys = new List<string>(module.Arrangement.Keys);
@@ -371,6 +381,7 @@ namespace BitSorter.Board
             var routed = new Dictionary<int, Route>();
             foreach (RouteRecord r in routes ?? new RouteRecord[0])
                 routed[r.wire] = r.ToRoute();
+            LaidWays.Read(laid, routed);
 
             return new Module
             {
@@ -646,6 +657,51 @@ namespace BitSorter.Board
     {
         public double x;
         public double y;
+    }
+
+    /// <summary>The ways a layout gave wires, as the one text a save keeps them in (<see cref="ModuleRecord.laid"/>).</summary>
+    internal static class LaidWays
+    {
+        public static string Write(Module module)
+        {
+            var text = new StringBuilder();
+            foreach (Wire wire in module.Wires)
+            {
+                if (!module.Layout.Routes.TryGetValue(wire.Id, out Route route) || route.Laid == null)
+                    continue;
+                if (text.Length > 0)
+                    text.Append(';');
+                text.Append(wire.Id.ToString(CultureInfo.InvariantCulture));
+                foreach (Point p in route.Laid)
+                    text.Append(' ').Append(Quarters(p.X)).Append(' ').Append(Quarters(p.Y));
+            }
+            return text.ToString();
+        }
+
+        private static string Quarters(double at) => ((long)Math.Round(at * 4)).ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>Into <paramref name="routes"/>; a wire's that does not read is left out, and it finds its own way.</summary>
+        public static void Read(string text, Dictionary<int, Route> routes)
+        {
+            if (string.IsNullOrEmpty(text))
+                return;
+            foreach (string wire in text.Split(';'))
+            {
+                string[] numbers = wire.Split(' ');
+                if (numbers.Length % 2 == 0 || !int.TryParse(numbers[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int id))
+                    continue;
+                var way = new Point[numbers.Length / 2];
+                bool read = true;
+                for (int i = 0; i < way.Length && read; i++)
+                {
+                    read = long.TryParse(numbers[2 * i + 1], NumberStyles.Integer, CultureInfo.InvariantCulture, out long x)
+                        & long.TryParse(numbers[2 * i + 2], NumberStyles.Integer, CultureInfo.InvariantCulture, out long y);
+                    way[i] = new Point(x / 4.0, y / 4.0);
+                }
+                if (read)
+                    routes[id] = (routes.TryGetValue(id, out Route bent) ? bent : new Route()) with { Laid = way };
+            }
+        }
     }
 
     [Serializable]

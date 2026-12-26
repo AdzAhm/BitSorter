@@ -7,9 +7,10 @@ using NUnit.Framework;
 namespace BitSorter.Board.Tests
 {
     /// <summary>
-    /// A wire's way round what is in its way, searched for without trying every column and height of a wide drawing
-    /// (2026-12-24), is the way trying them all found: a circuit is drawn as it always was. Ends on the grid, off it, level with
-    /// each other and a hair from it; every facing and a tap's none; among parts, and among wires laid as routes are.
+    /// A wire's way round what is in its way (rebuilt 2026-12-26): the plain route where that is clear, else one that is, and the
+    /// plain one again only where none is found. Ends on the grid, off it, level with each other and a hair from it; every facing
+    /// and a tap's none; among parts, and among wires laid as routes are. And in the drawing of code no wire touches another
+    /// net's or crosses a part at all, which the ways its layout makes promise (<see cref="LayeredLayout"/>).
     /// </summary>
     public class RouteSearchTests
     {
@@ -17,7 +18,7 @@ namespace BitSorter.Board.Tests
         private static readonly double[] Hairs = { 0, 0, 0, 0, 0, 0, 1e-10, -1e-10, 1e-7, -1e-7, 0.1, 1.0 / 3 };
 
         [Test]
-        public void ARoute_IsTheOneTryingEverythingFinds([Range(0, 7)] int group)
+        public void ARoute_IsClearOfEverything_OrThePlainOne([Range(0, 7)] int group)
         {
             int round = 0, stuck = 0, plain = 0;
             for (int seed = group * 1000; seed < group * 1000 + 250; seed++)
@@ -47,62 +48,48 @@ namespace BitSorter.Board.Tests
                         continue;
                     int net = random.Next(12);
                     var own = new HashSet<int> { net };
-                    List<Point> expected = RoutesTryingEverything.Avoiding(a, fa, b, fb, around, own);
                     List<Point> route = WireGeometry.Avoiding(a, fa, b, fb, around, own);
-                    CollectionAssert.AreEqual(expected, route, $"seed {seed}, wire {wire}: {a} {fa} to {b} {fb}");
-
                     List<Point> automatic = WireGeometry.Orthogonal(a, fa, b, fb);
-                    if (!around.RunsAlongAnother(automatic, own))
+                    string which = $"seed {seed}, wire {wire}: {a} {fa} to {b} {fb}, " + string.Join(" ", route);
+                    Assert.IsTrue(Near(route[0], a) && Near(route[route.Count - 1], b), which);
+                    if (around.Clear(automatic, own))
                         plain++;
-                    else if (expected.SequenceEqual(automatic))
-                        stuck++;
+                    if (route.SequenceEqual(automatic))
+                    {
+                        if (!around.Clear(automatic, own))
+                            stuck++;
+                    }
                     else
+                    {
                         round++;
+                        Assert.IsTrue(around.Clear(route, own), which);
+                        for (int i = 1; i < route.Count; i++)
+                            Assert.IsTrue(Math.Abs(route[i].X - route[i - 1].X) < 1e-6 || Math.Abs(route[i].Y - route[i - 1].Y) < 1e-6, which);
+                    }
                     around.AddWire(route, net);
                 }
             }
             Assert.Greater(round, 300, "sanity: plenty go round something");
-            Assert.Greater(stuck, 300, "and plenty have no way clear");
+            Assert.Greater(stuck, 30, "and some have no way clear");
             Assert.Greater(plain, 300, "and plenty need none");
         }
 
-        /// <summary>
-        /// Whole drawings, wire by wire: each routed as asking every part and wire before it, for every column and height, routes
-        /// it. The obstacles are asked by their lines since 2026-12-25, and a drawing opened before then must open the same.
-        /// </summary>
+        /// <summary>Whole drawings of code: every wire clear of every part and of every other net's wire, whichever is drawn first.</summary>
         [TestCase("ports", 24)]
         [TestCase("buses", 24)]
         [TestCase("multiplier", 6)]
-        public void ADrawing_IsRoutedAsTryingEverythingRoutesIt(string shape, int bits)
+        public void ADrawing_HasNoWireOnAnother_NorThroughAPart(string shape, int bits)
         {
             Project project = ProjectImporter.Import(new[] { new SourceFile("top.sv", shape == "multiplier" ? Multiplier(bits) : Adder(bits, shape == "buses")) }).Project;
             Design design = BoardCompiler.Compile(project).Elaborate().Design;
             Module module = project.TopModule.IsWritten
                 ? RtlDrawing.Of(project, RtlExtractor.Of(design, project.Top), "drawing").Module
                 : project.TopModule;
-
-            Dictionary<int, IReadOnlyList<Point>> routes = WireGeometry.Wires(project, module);
-            Dictionary<int, int> nets = WireGeometry.WireNets(module);
-            var outlines = module.Parts.ToDictionary(p => p.Id, p => PartGeometry.Placed(project, p, module.Layout.PlacementOf(p.Id)));
-            var around = new ObstaclesAskingEverything();
-            foreach (PartOutline outline in outlines.Values)
-                around.AddPart(outline);
-
-            int round = 0;
-            foreach (Wire wire in module.Wires)
-            {
-                Assert.IsFalse(wire.From.IsTap || wire.To.IsTap, "sanity: every wire runs from a pin to a pin");
-                Assert.IsTrue(outlines[wire.From.Pin.Part].TryPin(wire.From.Pin.Pin, out PinSpot from) & outlines[wire.To.Pin.Part].TryPin(wire.To.Pin.Pin, out PinSpot to));
-                var own = new HashSet<int> { nets[wire.Id] };
-                List<Point> expected = RoutesTryingEverything.Avoiding(from.At, from.Facing, to.At, to.Facing, around.RunsAlongAnother, around.Clear, own);
-                CollectionAssert.AreEqual(expected, routes[wire.Id], $"wire {wire.Id}");
-                if (!expected.SequenceEqual(WireGeometry.Orthogonal(from.At, from.Facing, to.At, to.Facing)))
-                    round++;
-                around.AddWire(expected, nets[wire.Id]);
-            }
-            TestContext.WriteLine($"{module.Parts.Count} parts, {module.Wires.Count} wires, {round} round something");
-            Assert.Greater(round, 20, "sanity: plenty go round something");
+            Assert.Greater(module.Wires.Count, 100, "sanity: a drawing of some size");
+            CollectionAssert.IsEmpty(DrawingFaults.Of(project, module));
         }
+
+        private static bool Near(Point a, Point b) => Math.Abs(a.X - b.X) < 1e-6 && Math.Abs(a.Y - b.Y) < 1e-6;
 
         private static string Adder(int bits, bool buses)
         {

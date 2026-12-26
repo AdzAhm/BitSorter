@@ -1628,7 +1628,7 @@ namespace BitSorter.ViewModel
                     _tidyAskedOf = Project;
                     _tidyAskedFor = Module;
                     Module module = Project.Find(Module);
-                    _untidy = module != null && module.Parts.Count > 0 && !Tidying.Same(Tidying.Of(Project, module), module.Layout);
+                    _untidy = module != null && module.Parts.Count > 0 && !Tidying.Is(Project, module);
                 }
                 return _untidy;
             }

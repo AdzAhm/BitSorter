@@ -548,7 +548,7 @@ namespace BitSorter.Board
                 // for the pin that drives it after a $, as the parts it joins are named (`$p4_y`, `$g0_y`): no signal of
                 // the language starts so, which is how a timing path's light tells a wire inside an expression from a
                 // signal (TimingLight). Left to the netlist, a gate the code names gave `g0_y`, and the light stopped there.
-                var links = new List<(int From, int To)>();
+                var links = new List<LayoutLink>();
                 var index = new Dictionary<int, int>();
                 for (int i = 0; i < _parts.Count; i++)
                     index[_parts[i].Id] = i;
@@ -573,7 +573,7 @@ namespace BitSorter.Board
                             To = Endpoint.At(part, pin),
                             NetName = netName,
                         });
-                        links.Add((index[_source[net].Part], index[part]));
+                        links.Add(new LayoutLink(index[_source[net].Part], index[part], net, _source[net].Pin, pin));
                     }
                 }
 
@@ -582,20 +582,24 @@ namespace BitSorter.Board
                 {
                     InnerOfWire[_next] = inner;
                     _wires.Add(new Wire { Id = _next++, From = Endpoint.At(from, fromPin), To = Endpoint.At(to, toPin), NetName = MadeUp(from, fromPin) });
-                    links.Add((index[from], index[to]));
+                    links.Add(new LayoutLink(index[from], index[to], -1 - inner, fromPin, toPin));
                 }
 
-                Placement[] placements = LayeredLayout.Arrange(_project, _parts, links, _first, _last, _registers);
+                Placement[] placements = LayeredLayout.Arrange(_project, _parts, links, _first, _last, _registers, out Point[][] ways);
                 var placed = new Dictionary<int, Placement>();
                 for (int i = 0; i < _parts.Count; i++)
                     placed[_parts[i].Id] = placements[i];
+                var routes = new Dictionary<int, Route>();
+                for (int i = 0; i < _wires.Count; i++)
+                    if (ways[i] != null)
+                        routes[_wires[i].Id] = new Route { Laid = ways[i] };
 
                 return new Module
                 {
                     Name = name,
                     Parts = _parts.ToArray(),
                     Wires = _wires.ToArray(),
-                    Layout = new Layout { Parts = placed },
+                    Layout = new Layout { Parts = placed, Routes = routes },
                     NextId = _next,
                 };
             }

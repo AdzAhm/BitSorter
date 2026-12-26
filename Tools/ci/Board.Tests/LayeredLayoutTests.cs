@@ -54,7 +54,7 @@ namespace BitSorter.Board.Tests
             for (int i = 0; i < count; i++)
                 parts.Add(new PortPart { Id = i + 1, Name = "in" + i, Width = 1 });
             var first = new HashSet<int>(Enumerable.Range(0, count));
-            Placement[] placed = LayeredLayout.Arrange(project, parts, new List<(int, int)>(), first, new HashSet<int>(), new HashSet<int>());
+            Placement[] placed = LayeredLayout.Arrange(project, parts, new List<LayoutLink>(), first, new HashSet<int>(), new HashSet<int>(), out _);
             return (placed.Select(p => p.Position).ToArray(), parts.Select((p, i) => PartGeometry.Placed(project, p, placed[i])).ToArray());
         }
     }

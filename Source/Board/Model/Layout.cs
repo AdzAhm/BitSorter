@@ -80,6 +80,13 @@ namespace BitSorter.Board
 
         /// <summary>For a wire that taps another: how far along that one the junction is, 0 to 1.</summary>
         public double TapAt { get; init; } = 0.5;
+
+        /// <summary>
+        /// The way a layout gave the wire (<see cref="LayeredLayout"/>), from its one pin to its other, or null for none: nobody's own
+        /// bends, so it holds only while both pins are where it ends and no part has been put on it, and past that the wire finds its
+        /// own way (<see cref="WireGeometry.Avoiding"/>). <see cref="Bends"/> win over it.
+        /// </summary>
+        public IReadOnlyList<Point> Laid { get; init; }
     }
 
     /// <summary>
@@ -145,6 +152,25 @@ namespace BitSorter.Board
         }
 
         public Layout WithoutRoute(int wire) => this with { Routes = Without(Routes, wire) };
+
+        /// <summary>The layout without the routes of <paramref name="wires"/>, in one copy of them, as <see cref="WithoutParts"/> is.</summary>
+        public Layout WithoutRoutes(ICollection<int> wires)
+        {
+            var copy = new Dictionary<int, Route>(Routes.Count);
+            foreach (KeyValuePair<int, Route> entry in Routes)
+                if (!wires.Contains(entry.Key))
+                    copy[entry.Key] = entry.Value;
+            return copy.Count == Routes.Count ? this : this with { Routes = copy };
+        }
+
+        /// <summary>The layout with every way a layout gave a wire (<see cref="Route.Laid"/>) moved: all of the drawing moved with it.</summary>
+        public Layout WithLaidMoved(double dx, double dy)
+        {
+            var copy = new Dictionary<int, Route>(Routes.Count);
+            foreach (KeyValuePair<int, Route> entry in Routes)
+                copy[entry.Key] = entry.Value.Laid == null ? entry.Value : entry.Value with { Laid = WireGeometry.Moved(entry.Value.Laid, dx, dy) };
+            return this with { Routes = copy };
+        }
 
         private static IReadOnlyDictionary<int, T> With<T>(IReadOnlyDictionary<int, T> from, int key, T value)
         {
