@@ -108,10 +108,20 @@ namespace BitSorter.View
             if (store != null)
             {
                 store.Touch(key);
+                // Said to be open before it is, so that this one write is all that opening takes: writing it down once open
+                // wrote the whole save again, 0.6 s of a big circuit. Marked as a launch marks what it opens, so a circuit that
+                // stops the page sends the next launch to the start page, not into it again.
+                store.LastOpen = key;
+                MarkTheOpening(key);
                 store.Save();
             }
 
             ShowSample(0, underThePage: false);   // asked already, before the key changed: never asked under the new one
+
+            // Not written, tried twice: kept as an edit is, said and tried again until it is. A circuit just imported is in no
+            // save yet, and nothing said so until it was edited.
+            if (store?.LastError != null && _sample == 0 && _exercise == null && _documentKey == key)
+                _keptProject = null;
         }
 
         /// <summary>FILE, OPEN: the circuits, the most recent first, under the FILE chip.</summary>

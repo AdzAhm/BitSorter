@@ -217,7 +217,10 @@ namespace BitSorter.View
 
                 // Said until a keep succeeds, over whatever is opened next: it failed in silence for a whole session (the
                 // 16c pilot), and a notice alone went with the next circuit opened. A save held says why itself.
+                string said = _saveTrouble;
                 _saveTrouble = store.LastError != null && store.Held == SaveHold.None ? CouldNotSave + store.LastError : null;
+                if (!now && said != _saveTrouble)
+                    Redraw();   // the chip says it at once, with nothing moving to draw it again
 
                 // Not kept, so tried again -- a while on, and at once as the focus goes or BitSorter quits: it counted as kept,
                 // and a failure that passed left every edit since in the window alone (save-5).
