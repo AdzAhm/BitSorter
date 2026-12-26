@@ -137,8 +137,11 @@ const api = {
     const kept = caretInSight();
     layOut();
     // Made shorter, as by a fault listed under it, the box went over the line being typed (2026-12-26).
-    if (kept)
-      state.view.dispatch({ effects: EditorView.scrollIntoView(state.view.state.selection.main.head) });
+    if (kept) {
+      const head = state.view.state.selection.main.head;
+      state.view.dispatch({ effects: EditorView.scrollIntoView(head) });
+      state.view.coordsAtPos(head);   // asking where it is scrolls it now, not in the next frame, which showed as a flicker
+    }
   },
 
   show(shown) {
