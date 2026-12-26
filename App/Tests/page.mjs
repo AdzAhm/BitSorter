@@ -553,6 +553,16 @@ const tests = {
     for (let i = 0; i < 2; i++) await p.keyboard.press('Control+d');
     await p.keyboard.type('q');
     check('Ctrl+D writes in both places', (await code()).match(/\bq\b/g)?.length === 2, await code());
+    // The faults listed under the code take room from it: the line being typed stays in sight.
+    await p.keyboard.press('Control+End');
+    await p.keyboard.type('\n'.repeat(30) + 'nonsense');
+    await p.locator('.cm-lint-marker-error').first().waitFor({ timeout: 5000, state: 'attached' });
+    await answered(p);
+    const seen = await p.evaluate(() => {
+      const caret = document.querySelector('.cm-cursor-primary').getBoundingClientRect(), room = document.querySelector('.cm-scroller').getBoundingClientRect();
+      return { caret: [caret.top, caret.bottom], room: [room.top, room.bottom], in: caret.top >= room.top && caret.bottom <= room.bottom + 1 };
+    });
+    check('the line typed is in sight once its fault is listed', seen.in, JSON.stringify(seen));
   },
   async 'a processor'(p) {
     await press(p, 'PIPELINED RISC-V');
