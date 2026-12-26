@@ -95,7 +95,10 @@ namespace BitSorter.View
         /// <summary>The keyboard map, which ? opens (Part 11d).</summary>
         private WorkbenchKeyMap _keyMap;
         private Clip _clip;
-        private WorkbenchGraphic _minimap;
+        private WorkbenchGraphic _minimap, _minimapWindow;
+
+        /// <summary>What the minimap's drawing was last drawn from: while it stays the same, a zoom or a pan moves only the window on it.</summary>
+        private (SchematicLayout Layout, SchematicPalette Palette, float Scale, Vec2 Size, float Pixel) _minimapDrawn;
         private bool _minimapHeld;
 
 
@@ -217,7 +220,10 @@ namespace BitSorter.View
 
                 // Said until a keep succeeds, over whatever is opened next: it failed in silence for a whole session (the
                 // 16c pilot), and a notice alone went with the next circuit opened. A save held says why itself.
+                string said = _saveTrouble;
                 _saveTrouble = store.LastError != null && store.Held == SaveHold.None ? CouldNotSave + store.LastError : null;
+                if (!now && said != _saveTrouble)
+                    Redraw();   // the chip says it at once, with nothing moving to draw it again
 
                 // Not kept, so tried again -- a while on, and at once as the focus goes or BitSorter quits: it counted as kept,
                 // and a failure that passed left every edit since in the window alone (save-5).
@@ -466,13 +472,15 @@ namespace BitSorter.View
             }
         }
 
-        /// <summary>The minimap's layer, at the side panel's foot (<see cref="PlaceMinimap"/>).</summary>
         /// <summary>How much of the side panel's foot the minimap takes; 0 while it is not up.</summary>
         private float _minimapTall;
 
         private void BuildMinimap()
         {
             _minimap = Layer("minimap", _stage, WorkbenchGraphic.Layer.Minimap, Vector2.zero, Vector2.one);
+            // Inside it, so it is shown, hidden and placed with it.
+            _minimapWindow = Layer("minimap window", (RectTransform)_minimap.transform, WorkbenchGraphic.Layer.MinimapWindow, Vector2.zero, Vector2.one);
+            _minimapDrawn = default;
             _minimap.gameObject.SetActive(false);
             PlaceMinimap();
         }
@@ -490,7 +498,7 @@ namespace BitSorter.View
             float pad = WorkbenchDrawing.MinimapPad;
             Rect2 side = _regions.Side;
             Minimap map = BitSorter.ViewModel.Minimap.Of(_viewState, side.width - 2f * PanelPad - 2f * pad);
-            _minimap.Map = map;
+            _minimap.Map = _minimapWindow.Map = map;
             // A map of a drawing out of sight, while a controller's diagram is up, or of the side panel folded away (Part 16d).
             bool shown = map != null && !ControllerShown && !_folds.Side;
             _minimap.gameObject.SetActive(shown);
@@ -505,6 +513,12 @@ namespace BitSorter.View
 
             var size = new Vector2(map.Size.x + 2f * pad, map.Size.y + 2f * pad);
             TopLeft((RectTransform)_minimap.transform, new Vector2(side.x + (side.width - size.x) * 0.5f, side.yMax - PanelPad - size.y), size);
+            TopLeft((RectTransform)_minimapWindow.transform, Vector2.zero, size);
+            _minimapWindow.SetVerticesDirty();
+            var drawn = (_minimap.Model?.Layout, SchematicPalette.Current, map.Scale, map.Size, _minimap.transform.lossyScale.x);
+            if (drawn.Equals(_minimapDrawn))
+                return;
+            _minimapDrawn = drawn;
             _minimap.SetVerticesDirty();
         }
 

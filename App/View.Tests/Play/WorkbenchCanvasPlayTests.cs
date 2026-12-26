@@ -4369,6 +4369,17 @@ namespace BitSorter.PlayMode.Tests
             Assert.IsNotNull(map, "zoomed in, the map is up");
             Rect2 before = map.Window;
 
+            // A zoom moves the window on the map and draws nothing else of it: the map's drawing is the whole circuit's.
+            WorkbenchGraphic[] graphics = GameObject.Find(WorkbenchPanel.RootName).GetComponentsInChildren<WorkbenchGraphic>();
+            WorkbenchGraphic drawing = graphics.Single(g => g.Draws == WorkbenchGraphic.Layer.Minimap), frame = graphics.Single(g => g.Draws == WorkbenchGraphic.Layer.MinimapWindow);
+            int drawn = drawing.Rebuilds, framed = frame.Rebuilds;
+            Assert.Greater(drawing.VertexCount, 0, "sanity: the map is drawn");
+            yield return Tap(_keyboard.equalsKey);
+            yield return Tap(_keyboard.minusKey);
+            Assert.AreEqual(drawn, drawing.Rebuilds, "the drawing kept");
+            Assert.Greater(frame.Rebuilds, framed, "the window on it moved");
+            Assert.AreEqual(WorldRect((RectTransform)drawing.transform), WorldRect((RectTransform)frame.transform), "and lies over it");
+
             // Beside the circuit's window, never on it (Part 10e): in its corner it hid what was there. In the side panel,
             // at its foot (Part 11b).
             RectTransform[] parts = GameObject.Find(WorkbenchPanel.RootName).GetComponentsInChildren<RectTransform>();

@@ -52,6 +52,11 @@ namespace BitSorter.ViewModel
             _budget = budgetMilliseconds;
         }
 
+        /// <summary>A slicer of a run already made to <paramref name="horizon"/>, which <paramref name="ended"/> as it says: nothing to run, until it is run on.</summary>
+        public static RunSlicer OfMade(SimSession session, long horizon, RunStatus ended, Func<double> nowMilliseconds,
+            int chunkEvents = ChunkEvents, double budgetMilliseconds = BudgetMilliseconds) =>
+            new RunSlicer(session, horizon, nowMilliseconds, chunkEvents, budgetMilliseconds) { Done = true, Ended = ended };
+
         /// <summary>The time the run is made to.</summary>
         public long Horizon { get; private set; }
 

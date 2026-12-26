@@ -139,8 +139,10 @@ namespace BitSorter.View
             // An exercise's drawn answer reads as code under the exercise's header, as WRITE IT wrote it before 5.1 -- and, where
             // the exercise is answered by drawing alone, not at all.
             Exercise exercise = _exercise;
+            MadeRun made = _importedRun;
+            _importedRun = null;
             WorkbenchSession opened = WorkbenchSession.TryOpen(MyCircuit(), clock, out string why, DraftsOf(_documentKey),
-                exercise != null ? (project, module) => module == project.Top ? exercise.Written(project).Source : null : (Func<Project, string, string>)null);
+                exercise != null ? (project, module) => module == project.Top ? exercise.Written(project).Source : null : (Func<Project, string, string>)null, made);
             if (opened != null)
             {
                 opened.CodeAllowed = exercise == null || exercise.Code;

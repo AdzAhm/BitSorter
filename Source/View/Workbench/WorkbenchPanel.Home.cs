@@ -118,7 +118,7 @@ namespace BitSorter.View
         private void Start() => Launch();
 
         /// <summary>
-        /// Set while a launch opens what was open last, until it has stayed up <see cref="SurvivedFrames"/> frames (Part 16b):
+        /// Set while a launch opens what was open last, or a circuit is opened, until it has stayed up <see cref="SurvivedFrames"/> frames (Part 16b):
         /// <see cref="OpeningMyCircuit"/> while that is MY CIRCUIT -- the start page's launch builds it under the page too --
         /// and <see cref="OpeningOther"/> while it is anything else. Found still set, the last launch stopped while opening it
         /// -- a browser out of memory stops the page -- and this one opens the start page instead, over MY CIRCUIT or, where MY
@@ -139,6 +139,17 @@ namespace BitSorter.View
 
         /// <summary>The frames left until what this launch opened counts as opened; 0 once it has, or with nothing opened.</summary>
         private int _launchWatch;
+
+        /// <summary>
+        /// <see cref="OpeningKey"/> set for <paramref name="key"/>, about to be opened, until it has stayed up: by a launch, and
+        /// by <see cref="OpenDocument"/>, which writes it down as open before it is.
+        /// </summary>
+        private void MarkTheOpening(string key)
+        {
+            _unmarked = 0;
+            Preferences.SetInt(OpeningKey, key == null || key == WorkbenchSamples.MyCircuitKey ? OpeningMyCircuit : OpeningOther);
+            _launchWatch = SurvivedFrames;
+        }
 
         /// <summary>The mark taken off as the focus went (<see cref="UnmarkTheLaunch"/>), to put back if a frame follows; or 0.</summary>
         private int _unmarked;
@@ -229,8 +240,7 @@ namespace BitSorter.View
             // Marked before it opens: written out at once, so in a browser the mark is on its way before the open can stop it.
             // The start page's launch too, which builds MY CIRCUIT under the page (save-6: it was never marked, so a MY CIRCUIT
             // that stopped the page stopped every launch onto the start page after it).
-            Preferences.SetInt(OpeningKey, key == null || key == WorkbenchSamples.MyCircuitKey ? OpeningMyCircuit : OpeningOther);
-            _launchWatch = SurvivedFrames;
+            MarkTheOpening(key);
 
             // An exercise open last opens again, while it is one of the run (Part 15d); one since taken out, the start page.
             string exerciseId = Documents.ExerciseOf(key);
@@ -414,11 +424,14 @@ namespace BitSorter.View
             : _exercise != null ? Documents.ExerciseKey(_exercise.Id)
             : _documentKey;
 
-        /// <summary>Writes <paramref name="key"/> down as what BitSorter opens on next (<see cref="ProgressStore.LastOpen"/>).</summary>
+        /// <summary>
+        /// Writes <paramref name="key"/> down as what BitSorter opens on next (<see cref="ProgressStore.LastOpen"/>) -- again
+        /// where it is down already but the last write failed, since a circuit just imported may be in no save yet.
+        /// </summary>
         private static void RememberWhatIsOpen(string key)
         {
             ProgressStore store = Store();
-            if (store == null || store.LastOpen == key)
+            if (store == null || store.LastOpen == key && store.LastError == null)
                 return;
             store.LastOpen = key;
             store.Save();

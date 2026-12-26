@@ -69,11 +69,12 @@ namespace BitSorter.ViewModel
         /// <paramref name="nowMilliseconds"/>. Throws when the document does not compile. <paramref name="drafts"/> is the
         /// text typed into its modules and not applied, by module, as the save kept it (<see cref="Drafts"/>): each module with
         /// one opens on its code, the draft in its editor. <paramref name="writtenAs"/> is how a drawn module reads as code where
-        /// that is not as it prints (<see cref="TextOf"/>): an exercise's answer under the exercise's header.
+        /// that is not as it prints (<see cref="TextOf"/>): an exercise's answer under the exercise's header. <paramref name="made"/>
+        /// is the project's run where an import has made it, shown rather than made again.
         /// </summary>
         public WorkbenchSession(Project project, Func<double> nowMilliseconds,
             int chunkEvents = RunSlicer.ChunkEvents, double budgetMilliseconds = RunSlicer.BudgetMilliseconds,
-            IReadOnlyDictionary<string, string> drafts = null, Func<Project, string, string> writtenAs = null)
+            IReadOnlyDictionary<string, string> drafts = null, Func<Project, string, string> writtenAs = null, MadeRun made = null)
         {
             _now = nowMilliseconds ?? throw new ArgumentNullException(nameof(nowMilliseconds));
             _chunkEvents = chunkEvents;
@@ -87,7 +88,7 @@ namespace BitSorter.ViewModel
                         _codes[draft.Key] = new CodeDocument(this, draft.Key, draft.Value);
                         _codeChosen.Add(draft.Key);   // to be seen: its code, not its drawing
                     }
-            Run = RunSession.Open(project, _now, _chunkEvents, _budgetMilliseconds, LayoutOf);
+            Run = RunSession.Open(project, _now, _chunkEvents, _budgetMilliseconds, LayoutOf, made);
         }
 
         /// <summary>
@@ -97,12 +98,12 @@ namespace BitSorter.ViewModel
         /// workbench's Start on every launch that opened it; this says why instead, in the rules' own words where they have any.
         /// </summary>
         public static WorkbenchSession TryOpen(Project project, Func<double> nowMilliseconds, out string why,
-            IReadOnlyDictionary<string, string> drafts = null, Func<Project, string, string> writtenAs = null)
+            IReadOnlyDictionary<string, string> drafts = null, Func<Project, string, string> writtenAs = null, MadeRun made = null)
         {
             why = null;
             try
             {
-                return new WorkbenchSession(project, nowMilliseconds, drafts: drafts, writtenAs: writtenAs);
+                return new WorkbenchSession(project, nowMilliseconds, drafts: drafts, writtenAs: writtenAs, made: made);
             }
             catch (Exception e) when (!(e is OutOfMemoryException))
             {

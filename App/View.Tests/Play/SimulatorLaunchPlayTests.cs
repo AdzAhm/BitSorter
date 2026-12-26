@@ -388,6 +388,68 @@ namespace BitSorter.PlayMode.Tests
         }
 
         /// <summary>
+        /// Opening a circuit writes the save once, before it opens: it was written again to say what is open, 0.6 s of a big
+        /// circuit. What that write says is the circuit and that it is open; and it is marked as opening until it has stayed up,
+        /// so one that stops the page sends the next launch to the start page.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator OpeningACircuit_WritesTheSaveOnce_AndMarksThatItIsOpening()
+        {
+            yield return TestScene.LoadSimulator();
+            for (int frame = 0; frame < 300 && Preferences.GetInt(WorkbenchPanel.OpeningKey, 0) != 0; frame++)
+                yield return null;
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            ProgressStore store = Find<ProgressTracker>().Store;
+            int saves = store.Saves;
+
+            workbench.Import(new[] { new SourceFile("inv.sv", "module inv(input logic a, output logic y);\n    assign y = ~a;\nendmodule\n") });
+            Assert.AreEqual(1, store.Saves - saves, "written once");
+            Assert.AreEqual(WorkbenchPanel.OpeningOther, Preferences.GetInt(WorkbenchPanel.OpeningKey, 0), "marked while it opens");
+            string key = workbench.DocumentKey;
+            var onDisk = new ProgressStore(ProgressStore.DefaultPath);
+            onDisk.Load();
+            Assert.AreEqual(key, onDisk.LastOpen, "what opens next");
+            Assert.IsTrue(onDisk.TryGetProject(key, out Project kept, new List<string>()), "and the circuit itself");
+            Assert.AreEqual("inv", kept.Top);
+
+            for (int frame = 0; frame < 300 && Preferences.GetInt(WorkbenchPanel.OpeningKey, 0) != 0; frame++)
+                yield return null;
+            Assert.AreEqual(0, Preferences.GetInt(WorkbenchPanel.OpeningKey, 0), "the mark off once it has stayed up");
+        }
+
+        /// <summary>An import whose write fails is tried again as it opens, then as an edit is, said until it is written.</summary>
+        [UnityTest]
+        public IEnumerator AnImportThatCouldNotBeWritten_IsSaid_AndWrittenOnceItCanBe()
+        {
+            yield return TestScene.LoadSimulator();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            ProgressStore store = Find<ProgressTracker>().Store;
+            string inTheWay = ProgressStore.DefaultPath + ".tmp";
+            System.IO.Directory.CreateDirectory(inTheWay);   // nothing can be written where a folder is
+            try
+            {
+                int saves = store.Saves;
+                workbench.Import(new[] { new SourceFile("inv.sv", "module inv(input logic a, output logic y);\n    assign y = ~a;\nendmodule\n") });
+                Assert.AreEqual(2, store.Saves - saves, "tried again at once");
+                Assert.IsNotNull(store.LastError, "sanity: it could not be written");
+                yield return Tap(_keyboard.spaceKey);   // what the import said goes with the next thing done
+                double until = Time.realtimeSinceStartupAsDouble + 5;   // by the clock: a frame here may take no time at all
+                while (Time.realtimeSinceStartupAsDouble < until && !workbench.ChipText.StartsWith(WorkbenchPanel.CouldNotSave))
+                    yield return null;
+                StringAssert.StartsWith(WorkbenchPanel.CouldNotSave, workbench.ChipText, "said");
+            }
+            finally
+            {
+                System.IO.Directory.Delete(inTheWay);
+            }
+
+            workbench.SendMessage("OnApplicationFocus", false, SendMessageOptions.DontRequireReceiver);
+            var onDisk = new ProgressStore(ProgressStore.DefaultPath);
+            onDisk.Load();
+            Assert.IsTrue(onDisk.TryGetProject(workbench.DocumentKey, out _, new List<string>()), "written once it could be");
+        }
+
+        /// <summary>
         /// The launch after one that stopped while opening anything but MY CIRCUIT -- a sample, an exercise, a circuit of the
         /// student's -- opens the start page over MY CIRCUIT, as it did before save-6, and Escape takes it down onto MY
         /// CIRCUIT: only a stop while MY CIRCUIT opened puts the reference under it (the save-6 fix's review: every

@@ -226,7 +226,9 @@ assembler here.
   know at any depth (`SaveFile.NotKept`) -- is said to be one as BitSorter opens,
   and copied beside itself, dated, before the first write. A document the save
   keeps that cannot open is left as it is, the reference circuit shown in its
-  place (`WorkbenchSession.TryOpen`).
+  place (`WorkbenchSession.TryOpen`). **Opening a circuit writes the save once, before it opens** (2026-12-26,
+  `OpenDocument`): the circuit, that it is the one open, and that it is opening (`OpeningKey`), so one that stops the
+  page is kept, and the next launch goes to the start page, not into it again. A write that failed is tried again.
 
 ## Working agreement
 - **Three suites, and a page.** `dotnet test Tools/ci/BitSorter.Ci.slnx` runs the pure layers' tests, the repository's rules and

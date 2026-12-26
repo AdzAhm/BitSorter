@@ -338,6 +338,9 @@ namespace BitSorter.View
             Adopt(import);
         }
 
+        /// <summary>The run an import made to find its testbench's end, while the project opens: the run it opens on (<see cref="MadeRun"/>).</summary>
+        private MadeRun _importedRun;
+
         /// <summary>The import made a circuit of its own, named after its project, and opened, with what it said in the TRANSCRIPT.</summary>
         private void Adopt(ProjectImport import)
         {
@@ -351,7 +354,9 @@ namespace BitSorter.View
                 // template, which is imported to be written into.
                 store.SetLocked(key, FromATemplate(import.Project) == 0);
             }
+            _importedRun = import.Run;
             OpenDocument(key);
+            _importedRun = null;
             foreach (Module module in import.Project.Modules)
                 if (module.Template != null)
                     _session?.ShowCodeOf(module.Name);   // a course template is written into: its code first (the review of #111)
