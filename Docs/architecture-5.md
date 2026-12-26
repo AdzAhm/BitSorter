@@ -1629,7 +1629,9 @@ gesture of the brief's D3 and D4 is on the canvas.
   COPY, CUT, PASTE, DELETE.
 - **The minimap** (`Minimap`): the whole drawing small in the window's bottom-right corner (beside it since Part 10e), each part as its own
   outline -- the one the circuit draws, an AND's D, an OR's shield, a NOT's triangle and its bubble -- the ports
-  as rounded chips and the wires as hairlines, the window's rectangle on it in the accent. It was blocks at first,
+  as rounded chips and the wires as hairlines, the window's rectangle on it in the accent -- a layer of its own since
+  2026-12-26 (`WorkbenchGraphic.Layer.MinimapWindow`), so a zoom or a pan moves the rectangle and draws nothing else:
+  drawing the whole map at every step was 31% of the time of zooming a 1,000-gate circuit. It was blocks at first,
   every gate the same block; Ahmad asked for the gates' shapes at the browser smoke test. A splitter's bar and a
   bubble have a least size there, or a NAND would be an AND. A click or a drag on it puts the window's middle
   there. It is up **only while some of the drawing is out of the window**: the plan said "while the

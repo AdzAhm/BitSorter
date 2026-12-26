@@ -206,7 +206,7 @@ namespace BitSorter.View
 
         /// <summary>
         /// The minimap (Part 10d): a chip in the ground's colour, the wires as hairlines and the parts and ports as solid
-        /// shapes, all at the map's scale, and the window's rectangle on it in the accent, faintly filled. A part is its
+        /// shapes, all at the map's scale; the window's rectangle is drawn over it (<see cref="MinimapWindow"/>). A part is its
         /// own outline, the one the circuit draws (<see cref="Body"/>) -- an AND's D, an OR's shield, a NOT's triangle and
         /// its bubble -- so the map reads as the circuit it is; plain blocks were the first try, and every gate was the
         /// same block.
@@ -262,6 +262,16 @@ namespace BitSorter.View
                 VectorPainter.RoundedRect(Shape, min.x, min.y, port.Box.width * s, port.Box.height * s, SchematicStyle.PortCorner * s);
                 painter.Fill(Shape, palette.Outline);
             }
+        }
+
+        /// <summary>
+        /// The window's rectangle on the minimap, in the accent, faintly filled: a layer of its own, since a zoom or a pan
+        /// moves it and nothing else, and the drawing under it is thousands of parts (a third of the time of zooming one).
+        /// </summary>
+        public static void MinimapWindow(VectorPainter painter, Minimap map, SchematicPalette palette)
+        {
+            if (map == null)
+                return;
 
             Rect2 w = map.Window;
             var window = Rect2.MinMaxRect(w.xMin + MinimapPad, w.yMin + MinimapPad, w.xMax + MinimapPad, w.yMax + MinimapPad);
