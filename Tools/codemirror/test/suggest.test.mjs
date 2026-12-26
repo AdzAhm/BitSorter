@@ -10,10 +10,10 @@ import { writing } from "../src/writing.js";
 
 const source = new URL("../../../Source/", import.meta.url);
 const detail = (text) => Object.fromEntries(namesOf(text).map((n) => [n.name, n.detail]));
-/** What is suggested at the | in <text>, or null. */
+/** What is suggested at the first | in <text>, or null; any other is the code's. */
 const at = (text, explicit = false, more = []) => {
   const pos = text.indexOf("|");
-  const state = EditorState.create({ doc: text.replace("|", ""), extensions: [writing, more] });
+  const state = EditorState.create({ doc: text.slice(0, pos) + text.slice(pos + 1), extensions: [writing, more] });
   const found = suggestions(new CompletionContext(state, pos, explicit));
   return found && found.options.map((o) => o.label);
 };
