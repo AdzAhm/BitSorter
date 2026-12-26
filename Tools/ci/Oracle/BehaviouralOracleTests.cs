@@ -38,6 +38,7 @@ namespace BitSorter.Ci.Oracle
             new TestCaseData("behavioural/function_sensitivity.sv", "function_sensitivity", null, null),
             new TestCaseData("behavioural/expressions.sv", "expressions_tb", null, null),
             new TestCaseData("behavioural/data_types.sv", "data_types_tb", null, null),
+            new TestCaseData("behavioural/signed_index.sv", "signed_index_tb", null, null),
             new TestCaseData("behavioural/testbench_control.sv", "testbench_control_tb", null, null),
             new TestCaseData("behavioural/library.sv", "library_tb", null, null),
             new TestCaseData("behavioural/reals.sv", "reals_tb", null, null),
