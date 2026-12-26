@@ -703,7 +703,7 @@ namespace BitSorter.View
         }
 
         /// <summary>A part's outline, as the textbook draws its kind, into <paramref name="into"/> on the stage.</summary>
-        private static void Body(List<Vector2> into, PartLayout part)
+        internal static void Body(List<Vector2> into, PartLayout part)
         {
             into.Clear();
             double half = PartGeometry.Half(part.Local.Pins.Count - 1);

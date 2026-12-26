@@ -813,7 +813,8 @@ assembler here.
   panel's foot, up while some of the drawing is out of sight, moves the view on a
   click. A part in hand, a wire being drawn, or a drag
   takes Escape before the workbench does. **The parts are a panel of the shell**
-  (Part 11b), and **the splitter over the dock is a shell control**, so a drag on
+  (Part 11b), each its symbol over its name (`CircuitPainter`, 2026-12-26: the canvas's own bodies, so a button shows what its
+  click places), lower and with no headings in a laptop's window, which holds them all without scrolling; and **the splitter over the dock is a shell control**, so a drag on
   it is never the circuit's; the wheel over the waves' names scrolls their rows.
   **A row's name dragged up or down moves the row** (5.1, asked 2026-11-11; `WavePointer`,
   `WaveList.DropGap` and `MoveTo`): past four pixels a press on a name is a drag, a line

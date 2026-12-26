@@ -4130,6 +4130,27 @@ namespace BitSorter.PlayMode.Tests
         }
 
         /// <summary>
+        /// PARTS shows each part's symbol over its name (2026-12-26), a block a name alone; and in a laptop's window all of
+        /// the fixed parts, MUX and REG among them, stand in it with nothing to scroll.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Parts_ShowTheirSymbols_AndALaptopsWindowHoldsThemAll()
+        {
+            yield return TestScene.Load();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            yield return null;
+            foreach (string key in new[] { "input", "clock", "and", "xnor", "mux", "register", "lamp" })
+            {
+                var button = ShellPanel.Find<UnityEngine.UIElements.Button>(WorkbenchPanel.PartButtonName(key));
+                var symbol = UnityEngine.UIElements.UQueryExtensions.Q<DrawnSheet>(button);
+                Assert.IsNotNull(symbol, key);
+                Assert.Greater(symbol.layout.height, 10f, key);
+                Assert.LessOrEqual(symbol.layout.yMax, button.layout.height, $"{key}'s symbol inside its button");
+            }
+            Assert.AreEqual(0f, workbench.PartsOverflow, "every part in sight");
+        }
+
+        /// <summary>
         /// The zoom controls (Part 15h-4d, asked 2026-10-29): the circuit's slider follows its zoom -- the keys, FIT -- and a
         /// drag on it zooms the circuit; the waves' range bar shows the stretch on screen, an end dragged zooming and the
         /// middle dragged moving through time, and is down while another dock tab is up.
