@@ -73,6 +73,18 @@ namespace BitSorter.Sim
             return toZero && !fromZero ? Fall : Rise;
         }
 
+        /// <summary>The same, for values of 64 bits or fewer as their planes.</summary>
+        internal long For(int width, ulong fromA, ulong fromB, ulong toA, ulong toB)
+        {
+            if (width == 1)
+                return toB == 0 ? (toA != 0 ? Rise : Fall) : toA == 0 ? TurnOff : Math.Min(Math.Min(Rise, Fall), TurnOff);
+
+            if (toA == 0 && toB == LogicVec.LowMask(width))
+                return TurnOff;
+
+            return (toA | toB) == 0 && (fromA | fromB) != 0 ? Fall : Rise;
+        }
+
         public bool Equals(Delay other) => Rise == other.Rise && Fall == other.Fall && TurnOff == other.TurnOff;
         public override bool Equals(object obj) => obj is Delay other && Equals(other);
         public override int GetHashCode() => unchecked((int)(Rise * 397 ^ Fall * 31 ^ TurnOff));

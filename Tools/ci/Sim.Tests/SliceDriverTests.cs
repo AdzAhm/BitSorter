@@ -150,5 +150,33 @@ namespace BitSorter.Sim.Tests
             TestContext.WriteLine($"{made / 1024.0 / 1024.0:F1} MB");
             Assert.Less(made, 8L << 20, "what the run makes");
         }
+
+        /// <summary>
+        /// The bits of a bus over 64 wide, put together as each driver changes: a driver of a few of them, one of more than 64,
+        /// and bits nothing drives. The first is a pair of words in the engine and the second is not.
+        /// </summary>
+        [TestCase(SignalKind.Net, 'z')]
+        [TestCase(SignalKind.Variable, 'x')]
+        public void AWideBus_DrivenInPieces_WideAndNarrow_HoldsEachInItsPlace(SignalKind kind, char undriven)
+        {
+            var b = new NetlistBuilder();
+            SignalId wide = b.Variable("wide", 70), few = b.Variable("few", 5);
+            SignalId y = kind == SignalKind.Net ? b.Net("y", 130) : b.Variable("y", 130);
+            b.AssignSlice(y, 3, 70, b.Read(wide), Delay.Zero);
+            b.AssignSlice(y, 80, 5, b.Read(few), Delay.Of(2));
+
+            string first = "1" + new string('0', 68) + "z", second = new string('1', 35) + new string('0', 34) + "x";
+            var sim = new Simulator(b.Build(), new Stimulus().Set(0, wide, B(first)).Set(0, few, B("10011")).Set(5, wide, B(second)).Set(9, few, B("0x1z0")));
+            string Whole(string fewBits, string wideBits) => new string(undriven, 45) + fewBits + new string(undriven, 7) + wideBits + new string(undriven, 3);
+
+            sim.RunTo(0);
+            Assert.AreEqual(Whole("xxxxx", first), At(sim, y));
+            sim.RunTo(2);
+            Assert.AreEqual(Whole("10011", first), At(sim, y));
+            sim.RunTo(5);
+            Assert.AreEqual(Whole("10011", second), At(sim, y));
+            sim.RunTo(11);
+            Assert.AreEqual(Whole("0x1z0", second), At(sim, y));
+        }
     }
 }

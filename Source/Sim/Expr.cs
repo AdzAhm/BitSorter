@@ -162,6 +162,17 @@ namespace BitSorter.Sim
         /// </summary>
         internal virtual int ToRtl(RtlBuilder b) => b.Opaque(this);
 
+        /// <summary>
+        /// Makes this expression into steps over packed values (<see cref="PackedCode"/>), each what <see cref="Evaluate"/> does:
+        /// false when it cannot be -- a call, a real, a string, a value over 64 bits -- and then the whole expression is
+        /// evaluated as the tree it is.
+        /// </summary>
+        internal virtual bool Lower(PackedCode c, out PackedCode.Operand value)
+        {
+            value = default;
+            return false;
+        }
+
         /// <summary>A unary operator applied to a value: what <see cref="Apply(UnaryOp, Expr)"/> evaluates, and a netlist's cell.</summary>
         internal static LogicVec Apply(UnaryOp op, LogicVec a)
         {
@@ -370,6 +381,15 @@ namespace BitSorter.Sim
                 return at >= 0 ? values[_first + at] : _unknown;
             }
 
+            internal override bool Lower(PackedCode c, out PackedCode.Operand value)
+            {
+                value = default;
+                if (_width > 64 || !c.CanWord(_first, _depth) || !_offset.Lower(c, out PackedCode.Operand at))
+                    return false;
+                value = c.Step(PackedOp.Word, _width, false, at, at, new PackedCode.Operand(at.Width, 0, false), n: _depth, m: _first, indexSigned: at.Signed);
+                return true;
+            }
+
             internal override int ToRtl(RtlBuilder b) => b.Word(_first, _depth, _width, b.Of(_offset));
 
             public override void CollectReads(ICollection<int> reads)
@@ -416,6 +436,15 @@ namespace BitSorter.Sim
             internal override void CollectCalls(ICollection<FunctionInfo> calls) => _a.CollectCalls(calls);
             internal override int ToRtl(RtlBuilder b) => b.TwoState(b.Of(_a), Width);
 
+            internal override bool Lower(PackedCode c, out PackedCode.Operand value)
+            {
+                if (!_a.Lower(c, out value))
+                    return false;
+                value = c.Step(PackedOp.TwoState, value.Width, value.Signed, value);
+                return true;
+            }
+
+
             internal override int Height => 1 + HeightOf(_a);
             internal override BitDeps Depends(int[] first) => _a.Depends(first);
         }
@@ -443,6 +472,15 @@ namespace BitSorter.Sim
             }
 
             internal override int ToRtl(RtlBuilder b) => b.Signedness(b.Of(_a), _signed, Width);
+
+            internal override bool Lower(PackedCode c, out PackedCode.Operand value)
+            {
+                if (!_a.Lower(c, out value))
+                    return false;
+                value = new PackedCode.Operand(value.Slot, value.Width, _signed);
+                return true;
+            }
+
 
             public override void CollectReads(ICollection<int> reads) => _a.CollectReads(reads);
             internal override void CollectCalls(ICollection<FunctionInfo> calls) => _a.CollectCalls(calls);
@@ -475,6 +513,7 @@ namespace BitSorter.Sim
             public override LogicVec Evaluate(LogicVec[] values) => values[_signal];
             public override void CollectReads(ICollection<int> reads) => reads.Add(_signal);
             internal override int ToRtl(RtlBuilder b) => b.Read(_signal, _width);
+            internal override bool Lower(PackedCode c, out PackedCode.Operand value) => c.Read(_signal, out value);
 
             internal override bool CanFloat(Func<int, bool> floats) => floats != null && floats(_signal);
 
@@ -506,6 +545,16 @@ namespace BitSorter.Sim
             public override void CollectReads(ICollection<int> reads) { }
             internal override int ToRtl(RtlBuilder b) => b.Constant(_value);
 
+            internal override bool Lower(PackedCode c, out PackedCode.Operand value)
+            {
+                value = default;
+                if (_value.Width > 64)
+                    return false;
+                value = c.Constant(_value);
+                return true;
+            }
+
+
             internal override bool CanFloat(Func<int, bool> floats)
             {
                 for (int i = 0; i < _value.Width; i++)
@@ -536,6 +585,30 @@ namespace BitSorter.Sim
             public override int Width => _op == UnaryOp.Not || _op == UnaryOp.Negate ? _a.Width : _op == UnaryOp.CountOnes ? 32 : 1;
 
             public override LogicVec Evaluate(LogicVec[] values) => Apply(_op, _a.Evaluate(values));
+
+            internal override bool Lower(PackedCode c, out PackedCode.Operand value)
+            {
+                value = default;
+                if (!_a.Lower(c, out PackedCode.Operand a))
+                    return false;
+                switch (_op)
+                {
+                    case UnaryOp.Not: value = c.Step(PackedOp.Not, a.Width, a.Signed, a); return true;
+                    case UnaryOp.Negate: value = c.Step(PackedOp.Negate, a.Width, a.Signed, a); return true;
+                    case UnaryOp.LogicalNot: value = c.Step(PackedOp.LogicalNot, 1, false, a); return true;
+                    case UnaryOp.ReduceAnd: value = c.Step(PackedOp.ReduceAnd, 1, false, a, n: a.Width); return true;
+                    case UnaryOp.ReduceNand: value = c.Step(PackedOp.ReduceNand, 1, false, a, n: a.Width); return true;
+                    case UnaryOp.ReduceOr: value = c.Step(PackedOp.ReduceOr, 1, false, a); return true;
+                    case UnaryOp.ReduceNor: value = c.Step(PackedOp.ReduceNor, 1, false, a); return true;
+                    case UnaryOp.ReduceXor: value = c.Step(PackedOp.ReduceXor, 1, false, a); return true;
+                    case UnaryOp.ReduceXnor: value = c.Step(PackedOp.ReduceXnor, 1, false, a); return true;
+                    case UnaryOp.CountOnes: value = c.Step(PackedOp.CountOnes, 32, true, a); return true;
+                    case UnaryOp.OneHot: value = c.Step(PackedOp.OneHot, 1, false, a); return true;
+                    case UnaryOp.OneHot0: value = c.Step(PackedOp.OneHot0, 1, false, a); return true;
+                    case UnaryOp.IsUnknown: value = c.Step(PackedOp.IsUnknown, 1, false, a); return true;
+                    default: return false;
+                }
+            }
 
             internal override int ToRtl(RtlBuilder b) => b.Unary(_op, b.Of(_a), Width);
 
@@ -615,6 +688,55 @@ namespace BitSorter.Sim
                 return Apply(_op, a, _b.Evaluate(values));
             }
 
+            internal override bool Lower(PackedCode c, out PackedCode.Operand value)
+            {
+                value = default;
+                if (!_a.Lower(c, out PackedCode.Operand a) || !_b.Lower(c, out PackedCode.Operand b))
+                    return false;
+
+                switch (_op)
+                {
+                    // The left operand's width and signedness, and the amount read as unsigned.
+                    case BinaryOp.ShiftLeft: case BinaryOp.ArithmeticShiftLeft:
+                        value = c.Step(PackedOp.ShiftLeft, a.Width, a.Signed, a, b, n: a.Width);
+                        return true;
+                    case BinaryOp.ShiftRight:
+                        value = c.Step(PackedOp.ShiftRight, a.Width, a.Signed, a, b, n: a.Width);
+                        return true;
+                    case BinaryOp.ArithmeticShiftRight:
+                        value = c.Step(a.Signed ? PackedOp.ShiftRightSigned : PackedOp.ShiftRight, a.Width, a.Signed, a, b, n: a.Width);
+                        return true;
+                    case BinaryOp.LogicalAnd: value = c.Step(PackedOp.LogicalAnd, 1, false, a, b); return true;
+                    case BinaryOp.LogicalOr: value = c.Step(PackedOp.LogicalOr, 1, false, a, b); return true;
+                }
+
+                bool signed = c.Align(ref a, ref b);
+                int width = a.Width;
+                switch (_op)
+                {
+                    case BinaryOp.And: value = c.Step(PackedOp.And, width, signed, a, b); return true;
+                    case BinaryOp.Or: value = c.Step(PackedOp.Or, width, signed, a, b); return true;
+                    case BinaryOp.Xor: value = c.Step(PackedOp.Xor, width, signed, a, b); return true;
+                    case BinaryOp.Xnor: value = c.Step(PackedOp.Xnor, width, signed, a, b); return true;
+                    case BinaryOp.Add: value = c.Step(PackedOp.Add, width, signed, a, b); return true;
+                    case BinaryOp.Subtract: value = c.Step(PackedOp.Subtract, width, signed, a, b); return true;
+                    case BinaryOp.Multiply: value = c.Step(PackedOp.Multiply, width, signed, a, b); return true;
+                    case BinaryOp.Divide: value = c.Step(signed ? PackedOp.DivideSigned : PackedOp.Divide, width, signed, a, b, n: width); return true;
+                    case BinaryOp.Modulo: value = c.Step(signed ? PackedOp.ModuloSigned : PackedOp.Modulo, width, signed, a, b, n: width); return true;
+                    case BinaryOp.Less: value = c.Step(signed ? PackedOp.LessSigned : PackedOp.Less, 1, false, a, b, n: width); return true;
+                    case BinaryOp.LessOrEqual: value = c.Step(signed ? PackedOp.LessOrEqualSigned : PackedOp.LessOrEqual, 1, false, a, b, n: width); return true;
+                    case BinaryOp.Greater: value = c.Step(signed ? PackedOp.LessSigned : PackedOp.Less, 1, false, b, a, n: width); return true;
+                    case BinaryOp.GreaterOrEqual: value = c.Step(signed ? PackedOp.LessOrEqualSigned : PackedOp.LessOrEqual, 1, false, b, a, n: width); return true;
+                    case BinaryOp.Equal: value = c.Step(PackedOp.Equal, 1, false, a, b); return true;
+                    case BinaryOp.NotEqual: value = c.Step(PackedOp.NotEqual, 1, false, a, b); return true;
+                    case BinaryOp.CaseEqual: value = c.Step(PackedOp.CaseEqual, 1, false, a, b); return true;
+                    case BinaryOp.CaseNotEqual: value = c.Step(PackedOp.CaseNotEqual, 1, false, a, b); return true;
+                    case BinaryOp.WildcardEqual: value = c.Step(PackedOp.WildcardEqual, 1, false, a, b); return true;
+                    case BinaryOp.WildcardNotEqual: value = c.Step(PackedOp.WildcardNotEqual, 1, false, a, b); return true;
+                    default: return false;
+                }
+            }
+
             internal override int ToRtl(RtlBuilder b)
             {
                 int a = b.Of(_a);
@@ -692,6 +814,15 @@ namespace BitSorter.Sim
 
             public override int Width => _high.Width + _low.Width;
             public override LogicVec Evaluate(LogicVec[] values) => LogicVec.Concat(_high.Evaluate(values), _low.Evaluate(values));
+
+            internal override bool Lower(PackedCode c, out PackedCode.Operand value)
+            {
+                value = default;
+                if (Width > 64 || !_high.Lower(c, out PackedCode.Operand high) || !_low.Lower(c, out PackedCode.Operand low))
+                    return false;
+                value = c.Step(PackedOp.Concat, Width, false, high, low, n: low.Width);
+                return true;
+            }
 
             internal override int ToRtl(RtlBuilder b)
             {
@@ -800,6 +931,21 @@ namespace BitSorter.Sim
             }
 
             /// <summary>The cells of the parts joined one on the next, the first two first: a drawing of code draws it as it did.</summary>
+            internal override bool Lower(PackedCode c, out PackedCode.Operand value)
+            {
+                value = default;
+                if (_width > 64 || !_parts[0].Lower(c, out value))
+                    return false;
+                for (int i = 1; i < _parts.Length; i++)
+                {
+                    if (!_parts[i].Lower(c, out PackedCode.Operand low))
+                        return false;
+                    value = c.Step(PackedOp.Concat, value.Width + low.Width, false, value, low, n: low.Width);
+                }
+                value = new PackedCode.Operand(value.Slot, value.Width, value.Signed && _parts.Length == 1);
+                return true;
+            }
+
             internal override int ToRtl(RtlBuilder b)
             {
                 int joined = b.Of(_parts[0]);
@@ -906,6 +1052,19 @@ namespace BitSorter.Sim
             }
 
             /// <summary>The cells of the terms joined one on the next, the first two first: a drawing of code draws it as it did.</summary>
+            internal override bool Lower(PackedCode c, out PackedCode.Operand value)
+            {
+                if (!_terms[0].Lower(c, out value))
+                    return false;
+                for (int i = 1; i < _terms.Length; i++)
+                {
+                    if (!_terms[i].Lower(c, out PackedCode.Operand term))
+                        return false;
+                    value = c.Step(PackedOp.LogicalOr, 1, false, value, term);
+                }
+                return true;
+            }
+
             internal override int ToRtl(RtlBuilder b)
             {
                 int any = b.Of(_terms[0]);
@@ -969,6 +1128,16 @@ namespace BitSorter.Sim
             public override int Width => _a.Width * _count;
             public override LogicVec Evaluate(LogicVec[] values) => LogicVec.Replicate(_a.Evaluate(values), _count);
             internal override int ToRtl(RtlBuilder b) => b.Replicate(b.Of(_a), _count, Width);
+
+            internal override bool Lower(PackedCode c, out PackedCode.Operand value)
+            {
+                value = default;
+                if (Width > 64 || !_a.Lower(c, out PackedCode.Operand a))
+                    return false;
+                value = c.Step(PackedOp.Replicate, Width, false, a, n: a.Width, m: _count);
+                return true;
+            }
+
             public override void CollectReads(ICollection<int> reads) => _a.CollectReads(reads);
 
             internal override bool CanFloat(Func<int, bool> floats) => _a.CanFloat(floats);
@@ -1005,6 +1174,20 @@ namespace BitSorter.Sim
             public override LogicVec Evaluate(LogicVec[] values) => _a.Evaluate(values).Slice(_lowest, _width);
             internal override int ToRtl(RtlBuilder b) => b.Slice(b.Of(_a), _lowest, _width);
 
+            internal override bool Lower(PackedCode c, out PackedCode.Operand value)
+            {
+                value = default;
+                if (_width > 64)
+                    return false;
+                if (_a.Width > 64)
+                    return _a.TryRead(out SignalId wide) && c.SliceOfWide(wide.Index, _lowest, _width, out value);
+                if (_lowest < 0 || _lowest + _width > _a.Width || !_a.Lower(c, out PackedCode.Operand a))
+                    return false;
+                value = c.Step(PackedOp.Slice, _width, false, a, n: _lowest);
+                return true;
+            }
+
+
             internal override bool CanFloat(Func<int, bool> floats) => _a.CanFloat(floats);
             public override void CollectReads(ICollection<int> reads) => _a.CollectReads(reads);
             internal override void CollectCalls(ICollection<FunctionInfo> calls) => _a.CollectCalls(calls);
@@ -1036,6 +1219,15 @@ namespace BitSorter.Sim
 
             public override int Width => 1;
             public override LogicVec Evaluate(LogicVec[] values) => _a.Evaluate(values).Bit(_index.Evaluate(values));
+
+            internal override bool Lower(PackedCode c, out PackedCode.Operand value)
+            {
+                value = default;
+                if (!_a.Lower(c, out PackedCode.Operand a) || !_index.Lower(c, out PackedCode.Operand at))
+                    return false;
+                value = c.Step(PackedOp.Bit, 1, false, a, at, n: a.Width, m: at.Width, indexSigned: at.Signed);
+                return true;
+            }
 
             internal override int ToRtl(RtlBuilder b)
             {
@@ -1094,6 +1286,15 @@ namespace BitSorter.Sim
 
             public override LogicVec Evaluate(LogicVec[] values) =>
                 TryOffset(_offset.Evaluate(values), out long at) ? PartAt(_a.Evaluate(values), at, _step, _width, _unknown) : _unknown;
+
+            internal override bool Lower(PackedCode c, out PackedCode.Operand value)
+            {
+                value = default;
+                if (_width > 64 || !_a.Lower(c, out PackedCode.Operand a) || !_offset.Lower(c, out PackedCode.Operand at))
+                    return false;
+                value = c.Step(PackedOp.Part, _width, false, a, at, new PackedCode.Operand(_step, 0, false), n: a.Width, m: at.Width, indexSigned: at.Signed);
+                return true;
+            }
 
             internal override int ToRtl(RtlBuilder b)
             {
@@ -1179,6 +1380,17 @@ namespace BitSorter.Sim
                 return value.IsSigned == signed ? value : signed ? value.AsSigned() : value.AsUnsigned();
             }
 
+            internal override bool Lower(PackedCode c, out PackedCode.Operand value)
+            {
+                value = default;
+                if (!_condition.Lower(c, out PackedCode.Operand condition) || !_whenTrue.Lower(c, out PackedCode.Operand whenTrue) ||
+                    !_whenFalse.Lower(c, out PackedCode.Operand whenFalse))
+                    return false;
+                bool signed = c.Align(ref whenTrue, ref whenFalse);
+                value = c.Step(PackedOp.Select, whenTrue.Width, signed, whenTrue, whenFalse, condition);
+                return true;
+            }
+
             internal override int ToRtl(RtlBuilder b)
             {
                 int condition = b.Of(_condition);
@@ -1258,6 +1470,16 @@ namespace BitSorter.Sim
             public override int Width => _width;
             public override LogicVec Evaluate(LogicVec[] values) => _a.Evaluate(values).Extend(_width, _signExtend);
             internal override int ToRtl(RtlBuilder b) => b.Resize(b.Of(_a), _width, _signExtend);
+
+            internal override bool Lower(PackedCode c, out PackedCode.Operand value)
+            {
+                value = default;
+                if (_width > 64 || !_a.Lower(c, out value))
+                    return false;
+                value = c.Extend(value, _width, _signExtend);
+                return true;
+            }
+
             public override void CollectReads(ICollection<int> reads) => _a.CollectReads(reads);
             internal override void CollectCalls(ICollection<FunctionInfo> calls) => _a.CollectCalls(calls);
 

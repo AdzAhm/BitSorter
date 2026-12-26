@@ -21,6 +21,9 @@ namespace BitSorter.Sim.Tests
     {
         private const int FirstChangePlaces = 4, FirstTransitionPlaces = 64;
 
+        /// <summary>What the history keeps of a change and of a transition, in words with no references: a time, two planes and a delta; three times, two planes, three numbers and an outcome.</summary>
+        private const int ChangeBytes = 32, TransitionBytes = 56;
+
         /// <summary>A 64-bit array's header: its object header, method table and length.</summary>
         private const int ArrayHeader = 24;
 
@@ -92,11 +95,11 @@ namespace BitSorter.Sim.Tests
                 Assert.AreEqual(from + Stretch, sim.Now, "sanity: the run goes on past the stretch");
                 Assert.AreEqual(messages, sim.History.Messages.Count, "sanity: a stretch the run prints nothing in");
 
-                long grown = Grown(transitions, sim.History.TransitionCount, FirstTransitionPlaces, Unsafe.SizeOf<Transition>());
+                long grown = Grown(transitions, sim.History.TransitionCount, FirstTransitionPlaces, TransitionBytes);
                 long[] now = Changes(design, sim);
                 for (int i = 0; i < now.Length; i++)
                 {
-                    grown += Grown(changes[i], now[i], FirstChangePlaces, Unsafe.SizeOf<ValueChange>());
+                    grown += Grown(changes[i], now[i], FirstChangePlaces, ChangeBytes);
                     recorded += now[i] - changes[i];
                 }
 

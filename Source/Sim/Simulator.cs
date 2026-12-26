@@ -162,38 +162,99 @@ namespace BitSorter.Sim
     /// </remarks>
     public sealed class Simulator
     {
-        /// <summary>What an event is; a <see cref="EventKind.Resume"/> carries its process's generation in <see cref="Event.Token"/>.</summary>
+        /// <summary>What an event is; a <see cref="EventKind.Resume"/> carries its process's generation in <see cref="Event.A"/>.</summary>
         private enum EventKind : byte { DriverUpdate, Write, Resume, Nba, ForceUpdate }
 
+        /// <summary>
+        /// Something to happen. A value of up to 64 bits is in <see cref="A"/> and <see cref="B"/>, and a wider one in
+        /// <see cref="_wideKept"/> at <see cref="Wide"/>, so an event holds nothing for the garbage collector to follow. A
+        /// driver's update carries no value: it is the driver's pending one.
+        /// </summary>
         private struct Event
         {
-            public long Time;
-            public long Seq;
             public EventKind Kind;
             public int Index;
-            public int Lowest;
-            public LogicVec Value;
-            public long Token;
+            public int Lowest, Width, Wide;
+
+            /// <summary>The value's a-plane; for a driver's update or a resumption, the token it is known by.</summary>
+            public ulong A;
+            public ulong B;
         }
 
-        private readonly struct Waiter
+        /// <summary>A list of events, read and written in place.</summary>
+        private sealed class EventList
         {
-            public Waiter(int process, int pc)
+            public Event[] Items = new Event[16];
+            public int Count;
+
+            public ref Event Add()
             {
-                Process = process;
-                Pc = pc;
+                if (Count == Items.Length)
+                    Array.Resize(ref Items, Items.Length * 2);
+                return ref Items[Count++];
             }
 
-            public readonly int Process;
-            public readonly int Pc;
+            public void Add(in Event e) => Add() = e;
+        }
+
+        /// <summary>A signal as the run holds it: the value last written, and how it takes one.</summary>
+        private struct SignalState
+        {
+            /// <summary>What was last written to it, a force left out; of a signal whose drivers each drive bits of their own, what they drive.</summary>
+            public ulong WrittenA, WrittenB, OwnA, OwnB;
+            public ulong Mask;
+            public int Width;
+
+            /// <summary>Whether its values are two words (<see cref="PackedDesign.Packed"/>).</summary>
+            public bool Packed;
+            public bool TwoState, Recorded, Apart;
+
+            /// <summary>Whether <see cref="_values"/> is behind its value.</summary>
+            public bool Stale;
+        }
+
+        /// <summary>A driver as the run holds it: what it drives, and the change on its way.</summary>
+        private struct DriverState
+        {
+            public PackedExpr Code;
+            public ulong OutA, OutB, PendingA, PendingB, Mask;
+            public ulong Token;
+            public int Transition, Target, Lowest, Width;
+
+            /// <summary>Whether what it drives is two words: 64 bits or fewer.</summary>
+            public bool Packed;
+            public bool Immediate;
         }
 
         private readonly Design _design;
         private readonly SimOptions _options;
         private readonly History _history;
 
+        /// <summary>What every run of the design shares.</summary>
+        private readonly PackedDesign _shared;
+        private readonly PackedCode _code;
+
+        /// <summary>Every packed signal's value now, then what working out an expression needs (<see cref="PackedCode"/>).</summary>
+        private readonly Planes[] _now0;
+
+        private readonly SignalState[] _signals;
+
+        /// <summary>
+        /// Every signal's value as a <see cref="LogicVec"/>: a wide one's and a function's own always, a packed one's only once
+        /// <see cref="Values"/> has brought it up to date, for what is not made of steps -- a print, a function's call.
+        /// </summary>
         private readonly LogicVec[] _values;
+
+        /// <summary>What was last written to each signal that is not packed.</summary>
         private readonly LogicVec[] _written;
+
+        /// <summary>The packed signals <see cref="_values"/> is behind on.</summary>
+        private readonly int[] _stale;
+        private int _staleCount;
+
+        /// <summary>The values over 64 bits that events carry, and the places free among them.</summary>
+        private readonly List<LogicVec> _wideKept = new List<LogicVec>();
+        private readonly List<int> _wideFree = new List<int>();
         private readonly int[][] _driversOf;
 
         /// <summary>Whether a signal has a driver that drives only some of its bits.</summary>
@@ -201,10 +262,14 @@ namespace BitSorter.Sim
         private readonly int[][] _fanout;
 
         private readonly DriverInfo[] _drivers;
+        private readonly DriverState[] _states;
+
+        /// <summary>What each driver of over 64 bits drives, and is about to.</summary>
         private readonly LogicVec[] _output;
-        private readonly long[] _pendingToken;
         private readonly LogicVec[] _pendingValue;
-        private readonly int[] _pendingTransition;
+
+        /// <summary>For a signal over 64 bits whose drivers each drive bits of their own, what they drive, put together as each changes; null for any other.</summary>
+        private readonly LogicVec.Pieces[] _pieces;
 
         private readonly ProcessInfo[] _processes;
         private readonly int[] _pc;
@@ -215,6 +280,9 @@ namespace BitSorter.Sim
 
         /// <summary>Each process's event expressions' values when it began to wait, to tell an edge from them.</summary>
         private readonly LogicVec[][] _last;
+
+        /// <summary>The same, for the expressions made of steps.</summary>
+        private readonly Planes[][] _lastPacked;
 
         /// <summary>For a fork's branch, the process that forks it; -1 for every other (Part L5).</summary>
         private readonly int[] _parent;
@@ -289,9 +357,9 @@ namespace BitSorter.Sim
         private readonly Waiter[][] _waitersOf;
 
         private readonly EventHeap _heap = new EventHeap();
-        private List<Event> _current = new List<Event>();
-        private List<Event> _next = new List<Event>();
-        private readonly List<Event> _nba = new List<Event>();
+        private EventList _current = new EventList();
+        private EventList _next = new EventList();
+        private readonly EventList _nba = new EventList();
 
         // The NBA region's updates land in turn (IEEE 1800, 10.4.2; Ahmad's decision, 2026-11-03): as many as land together
         // as touch bits apart, the rest in the deltas after, before anything they wake runs. Where the region has got to in
@@ -358,10 +426,10 @@ namespace BitSorter.Sim
 
         /// <summary>
         /// What a process reads from where it takes up to where it next waits -- by its process and that counter -- the
-        /// reads one wake makes, never its whole code's (the 15i-3 review: a check a moment after the edge was taken for one
+        /// reads one wake makes, a bit a signal, never its whole code's (the 15i-3 review: a check a moment after the edge was taken for one
         /// on it). Made when first needed.
         /// </summary>
-        private readonly Dictionary<long, HashSet<int>> _readsFrom = new Dictionary<long, HashSet<int>>();
+        private readonly ulong[][][] _readsFrom;
 
         /// <summary>Per process: what woke it this region -- the change's origin -- kept for the race's chain of causes.</summary>
         private readonly int[] _wakerOf;
@@ -373,12 +441,12 @@ namespace BitSorter.Sim
         /// <summary>Each race said, by its pair of processes: once a run.</summary>
         private readonly HashSet<long> _racesSaid = new HashSet<long>();
         private int _evalEpoch = 1;
-        private readonly List<int> _dirty = new List<int>();
-        private readonly List<int> _changed = new List<int>();
-        private readonly List<int> _toEvaluate = new List<int>();
 
-        private long _seq;
-        private long _tokens;
+        // Each holds a signal or a driver once at most, so none outgrows its array.
+        private readonly int[] _dirty, _changed, _toEvaluate;
+        private int _dirtyCount, _changedCount, _toEvaluateCount;
+
+        private ulong _tokens;
         private bool _started;
         private bool _processesStarted;
 
@@ -423,7 +491,23 @@ namespace BitSorter.Sim
             int drivers = design.Drivers.Count;
             int processes = design.Processes.Count;
 
-            _history = new History(signals);
+            _shared = PackedDesign.Of(design);
+            _code = _shared.Code;
+            _now0 = _code.NewSlots();
+            _signals = new SignalState[signals];
+            _stale = new int[signals];
+            _dirty = new int[signals];
+            _changed = new int[signals];
+            _toEvaluate = new int[drivers];
+            _states = new DriverState[drivers];
+            _driversOf = _shared.DriversOf;
+            _fanout = _shared.Fanout;
+            _waitersOf = _shared.WaitersOf;
+            _sliced = _shared.Sliced;
+            _readsFrom = new ulong[processes][][];
+            _lastPacked = new Planes[processes][];
+
+            _history = new History(design.Signals);
             _time = design.Time?.Index ?? -1;
             _values = new LogicVec[signals];
             _written = new LogicVec[signals];
@@ -450,34 +534,23 @@ namespace BitSorter.Sim
             _wakerRegion = new long[processes];
             _drivers = new DriverInfo[drivers];
             _output = new LogicVec[drivers];
-            _pendingToken = new long[drivers];
+            _pieces = new LogicVec.Pieces[signals];
             _pendingValue = new LogicVec[drivers];
-            _pendingTransition = new int[drivers];
             _driverStamp = new int[drivers];
 
-            var driversOf = new List<int>[signals];
-            var fanout = new List<int>[signals];
-            var waiters = new List<Waiter>[signals];
-            for (int s = 0; s < signals; s++)
-            {
-                driversOf[s] = new List<int>();
-                fanout[s] = new List<int>();
-                waiters[s] = new List<Waiter>();
-            }
-
-            var reads = new HashSet<int>();
             for (int d = 0; d < drivers; d++)
             {
                 DriverInfo driver = design.Drivers[d];
                 _drivers[d] = driver;
-                _output[d] = LogicVec.AllX(driver.TargetWidth);
-                _pendingTransition[d] = -1;
-                driversOf[driver.Target.Index].Add(d);
-
-                reads.Clear();
-                driver.CollectReads(reads);
-                foreach (int s in reads)
-                    fanout[s].Add(d);
+                bool packed = driver.TargetWidth <= 64;
+                ulong mask = packed ? LogicVec.LowMask(driver.TargetWidth) : 0;
+                if (!packed)
+                    _output[d] = LogicVec.AllX(driver.TargetWidth);
+                _states[d] = new DriverState
+                {
+                    Code = _shared.Drivers[d], OutA = mask, OutB = mask, Mask = mask, Transition = -1, Target = driver.Target.Index,
+                    Lowest = driver.TargetLowest, Width = driver.TargetWidth, Packed = packed, Immediate = driver.Delay.IsZero,
+                };
             }
 
             _startOrder = _options.StartOrder == StartOrder.ModelSim ? ModelSimStart.Of(design) : null;
@@ -500,6 +573,7 @@ namespace BitSorter.Sim
                 _processes[p] = process;
                 _waitingAt[p] = -1;
                 _last[p] = new LogicVec[process.MaxItems];
+                _lastPacked[p] = new Planes[process.MaxItems];
                 _joinPc[p] = -1;
                 _blockedAt[p] = -1;
                 children[p] = new List<int>();
@@ -511,30 +585,12 @@ namespace BitSorter.Sim
 
                 foreach (int s in process.Writes)
                     procedural[s] = true;
-
-                for (int pc = 0; pc < process.Code.Length; pc++)
-                {
-                    reads.Clear();
-                    process.CollectWaitReads(pc, reads);
-                    foreach (int s in reads)
-                        waiters[s].Add(new Waiter(p, pc));
-                }
             }
 
             for (int p = 0; p < processes; p++)
                 if (_parent[p] >= 0)
                     children[_parent[p]].Add(p);
             _children = Array.ConvertAll(children, l => l.ToArray());
-
-            _driversOf = Array.ConvertAll(driversOf, l => l.ToArray());
-            _fanout = Array.ConvertAll(fanout, l => l.ToArray());
-            _waitersOf = Array.ConvertAll(waiters, l => l.ToArray());
-
-            _sliced = new bool[signals];
-            for (int s = 0; s < signals; s++)
-                foreach (int d in _driversOf[s])
-                    if (_drivers[d].TargetLowest != 0 || _drivers[d].TargetWidth != design.Signals[s].Width)
-                        _sliced[s] = true;
 
             for (int s = 0; s < signals; s++)
             {
@@ -554,7 +610,30 @@ namespace BitSorter.Sim
                         : Shape(LogicVec.Fill(undrivenNet ? Logic4.Z : Logic4.X, info.Width), info);
 
                 _values[s] = start;
-                _written[s] = start;
+                _signals[s] = new SignalState
+                {
+                    Packed = _shared.Packed[s], Width = info.Width, TwoState = info.TwoState, Recorded = _options.RecordChanges && !info.Local,
+                    Apart = _shared.Apart[s],
+                };
+                if (_shared.Packed[s])
+                {
+                    ref SignalState state = ref _signals[s];
+                    state.Mask = LogicVec.LowMask(info.Width);
+                    state.WrittenA = _now0[s].A = start.LowA;
+                    state.WrittenB = _now0[s].B = start.LowB;
+                    if (state.Apart)
+                    {
+                        LogicVec own = ResolveSlices(info, _driversOf[s]);
+                        state.OwnA = own.LowA;
+                        state.OwnB = own.LowB;
+                    }
+                }
+                else
+                {
+                    _written[s] = start;
+                    if (_shared.Apart[s])
+                        _pieces[s] = PiecesOf(info, _driversOf[s]);
+                }
                 _history.RecordChange(s, 0, -1, start);
             }
 
@@ -570,7 +649,7 @@ namespace BitSorter.Sim
                         throw new ArgumentException(
                             $"The stimulus writes {info.Name}, which a process writes too; only a variable nothing else writes can be.");
 
-                    _heap.Push(new Event { Time = time, Seq = ++_seq, Kind = EventKind.Write, Index = signal.Index, Value = Shape(value, info) });
+                    _heap.Push(time, Carrying(EventKind.Write, signal.Index, 0, Shape(value, info)));
                 }
             }
         }
@@ -596,7 +675,7 @@ namespace BitSorter.Sim
         /// nothing will change, so running on changes nothing (Part 13b: a testbench with no <c>$stop</c> has ended there).
         /// 0 before the run has started.
         /// </summary>
-        public long? NextEventTime => !_started ? 0 : _heap.Count > 0 ? _heap.Peek().Time : (long?)null;
+        public long? NextEventTime => !_started ? 0 : _heap.Count > 0 ? _heap.NextTime : (long?)null;
 
         /// <summary>
         /// The round of time 0 the processes started in -- the first, as ModelSim begins time 0, or once what has no delay had
@@ -606,7 +685,129 @@ namespace BitSorter.Sim
         public int ProcessesStartedIn { get; private set; } = -1;
 
         /// <summary>A signal's value now.</summary>
-        public LogicVec Value(SignalId signal) => _values[signal.Index];
+        public LogicVec Value(SignalId signal) => Shown(signal.Index);
+
+        // -----------------------------------------------------------------
+        // Values, packed and not
+        // -----------------------------------------------------------------
+
+        /// <summary>Every signal's value now as a <see cref="LogicVec"/>, for whatever is not made of steps.</summary>
+        private LogicVec[] Values
+        {
+            get
+            {
+                if (_staleCount > 0)
+                {
+                    for (int i = 0; i < _staleCount; i++)
+                    {
+                        int s = _stale[i];
+                        _signals[s].Stale = false;
+                        _values[s] = Shown(s);
+                    }
+
+                    _staleCount = 0;
+                }
+
+                return _values;
+            }
+        }
+
+        private LogicVec Shown(int s) =>
+            _signals[s].Packed ? LogicVec.FromPlanes(_signals[s].Width, _design.Signals[s].Signed, _now0[s].A, _now0[s].B) : _values[s];
+
+        private LogicVec Written(int s) => _signals[s].Packed
+            ? LogicVec.FromPlanes(_signals[s].Width, _design.Signals[s].Signed, _signals[s].WrittenA, _signals[s].WrittenB)
+            : _written[s];
+
+        /// <summary>A value shaped for its signal, as what was last written to it.</summary>
+        private void SetWritten(int s, LogicVec value)
+        {
+            if (_signals[s].Packed)
+            {
+                _signals[s].WrittenA = value.LowA;
+                _signals[s].WrittenB = value.LowB;
+            }
+            else
+            {
+                _written[s] = value;
+            }
+        }
+
+        /// <summary>A signal's new value, shown and recorded.</summary>
+        private void Show(int s, LogicVec value)
+        {
+            if (_signals[s].Packed)
+            {
+                Show(s, value.LowA, value.LowB);
+                return;
+            }
+
+            _values[s] = value;
+            if (_signals[s].Recorded)
+                _history.RecordChange(s, _now, _delta, value);
+        }
+
+        /// <summary>A packed signal's.</summary>
+        private void Show(int s, ulong a, ulong b)
+        {
+            ref Planes shown = ref _now0[s];
+            shown.A = a;
+            shown.B = b;
+            Behind(s);
+            if (_signals[s].Recorded)
+                _history.RecordChange(s, _now, _delta, a, b);
+        }
+
+        /// <summary>A packed signal's value has moved on from what <see cref="_values"/> has.</summary>
+        private void Behind(int s)
+        {
+            ref SignalState state = ref _signals[s];
+            if (state.Stale)
+                return;
+
+            state.Stale = true;
+            _stale[_staleCount++] = s;
+        }
+
+        /// <summary>What a driver drives now.</summary>
+        private LogicVec Output(int d) =>
+            _states[d].Packed ? LogicVec.FromPlanes(_states[d].Width, false, _states[d].OutA, _states[d].OutB) : _output[d];
+
+        /// <summary>An event that carries a value.</summary>
+        private Event Carrying(EventKind kind, int signal, int lowest, LogicVec value)
+        {
+            var e = new Event { Kind = kind, Index = signal, Lowest = lowest, Width = value.Width };
+            if (value.Width <= 64)
+            {
+                e.A = value.LowA;
+                e.B = value.LowB;
+            }
+            else if (_wideFree.Count > 0)
+            {
+                e.Wide = _wideFree[_wideFree.Count - 1];
+                _wideFree.RemoveAt(_wideFree.Count - 1);
+                _wideKept[e.Wide] = value;
+            }
+            else
+            {
+                e.Wide = _wideKept.Count;
+                _wideKept.Add(value);
+            }
+
+            return e;
+        }
+
+        /// <summary>The value an event carries, which it carries no more.</summary>
+        private LogicVec Taken(ref Event e)
+        {
+            if (e.Width <= 64)
+                return LogicVec.FromPlanes(e.Width, false, e.A, e.B);
+
+            LogicVec value = _wideKept[e.Wide];
+            _wideKept[e.Wide] = default;
+            _wideFree.Add(e.Wide);
+            return value;
+        }
 
         /// <summary>
         /// The instructions the run has taken so far: its processes', and the functions' its processes and its logic call,
@@ -655,7 +856,7 @@ namespace BitSorter.Sim
 
             while (!Stopped)
             {
-                long next = !_started ? 0 : _heap.Count > 0 ? _heap.Peek().Time : long.MaxValue;
+                long next = !_started ? 0 : _heap.Count > 0 ? _heap.NextTime : long.MaxValue;
 
                 if (next > time)
                 {
@@ -690,7 +891,7 @@ namespace BitSorter.Sim
         {
             Suspended = false;
             foreach (int p in _suspended)
-                _heap.Push(new Event { Time = _now, Seq = ++_seq, Kind = EventKind.Resume, Index = p, Token = _generation[p] });
+                _heap.Push(_now, new Event { Kind = EventKind.Resume, Index = p, A = (ulong)_generation[p] });
             _suspended.Clear();
             _carryingOn = true;
         }
@@ -705,15 +906,22 @@ namespace BitSorter.Sim
             _now = time;
             long events = 0;
             _region++;
-            _sampled.Clear();
-            _markedInRegion.Clear();
+            if (_sampled.Count > 0)
+                _sampled.Clear();
+            if (_markedInRegion.Count > 0)
+                _markedInRegion.Clear();
 
             if (_time >= 0)
-                _values[_time] = _written[_time] = LogicVec.FromUInt64((ulong)time, 64);
-
-            while (_heap.Count > 0 && _heap.Peek().Time == time)
             {
-                Event e = _heap.Pop();
+                // No change of its own, so nothing recorded: only what runs anyway sees it move on.
+                _signals[_time].WrittenA = _now0[_time].A = (ulong)time;
+                _signals[_time].WrittenB = _now0[_time].B = 0;
+                Behind(_time);
+            }
+
+            while (_heap.Count > 0 && _heap.NextTime == time)
+            {
+                ref Event e = ref _heap.Pop();
                 if (e.Kind == EventKind.Nba)
                     _nba.Add(e);
                 else
@@ -726,19 +934,19 @@ namespace BitSorter.Sim
             // As ModelSim begins time 0 (M5), a stimulus's writes at time 0 are a testbench's, which an initial would make: they
             // arrive after the processes start, so an always waiting on one sees it -- as the exported testbench's would be.
             if (first && _startOrder != null)
-                for (int i = _current.Count - 1; i >= 0; i--)
-                    if (_current[i].Kind == EventKind.Write)
-                    {
-                        _next.Insert(0, _current[i]);
-                        _current.RemoveAt(i);
-                    }
+            {
+                EventList kept = new EventList();
+                for (int i = 0; i < _current.Count; i++)
+                    (_current.Items[i].Kind == EventKind.Write ? _next : kept).Add(_current.Items[i]);
+                _current = kept;
+            }
 
             // The deltas the NBA region's updates take to land in turn: as many as it has updates at most, never a loop.
             int landed = 0;
 
             for (int delta = firstDelta; ; delta++)
             {
-                if (!first && _current.Count == 0 && _toEvaluate.Count == 0 && _runnable.Count == 0)
+                if (!first && _current.Count == 0 && _toEvaluateCount == 0 && _runnable.Count == 0)
                 {
                     // Nothing active is left. At time 0, as Icarus begins it (StartOrder.Icarus), the
                     // processes start now, once the continuous logic has settled from its starting values;
@@ -782,84 +990,24 @@ namespace BitSorter.Sim
                 _stamp++;
                 events += _current.Count;
 
-                // Phase 1: everything due arrives.
-                for (int i = 0; i < _current.Count; i++)
+                // Phase 1: everything due arrives, and each signal it touches takes its value.
+                if (_current.Count > 0)
                 {
-                    Event e = _current[i];
-
-                    switch (e.Kind)
-                    {
-                        case EventKind.Write:
-                            _written[e.Index] = e.Value;
-                            MarkDirty(e.Index);
-                            continue;
-
-                        case EventKind.Nba:
-                            _written[e.Index] = Shape(Splice(_written[e.Index], e.Lowest, e.Value), _design.Signals[e.Index]);
-                            MarkDirty(e.Index);
-                            continue;
-
-                        case EventKind.Resume:
-                            // Dropped if the process has since been ended, or disabled out of its delay.
-                            if (e.Token == _generation[e.Index])
-                                _runnable.Add(e.Index);
-                            continue;
-
-                        case EventKind.ForceUpdate:
-                            foreach (ForceRecord force in _forces[e.Index])
-                                if (!force.Assigned)
-                                    force.Current = force.Pending;
-                            MarkDirty(e.Index);
-                            continue;
-                    }
-
-                    int d = e.Index;
-                    if (_pendingToken[d] != e.Token)
-                        continue;   // swallowed after it was scheduled
-
-                    _output[d] = e.Value;
-                    _pendingToken[d] = 0;
-                    if (_pendingTransition[d] >= 0)
-                        _history.EndTransition(_pendingTransition[d], TransitionOutcome.Applied, time);
-                    _pendingTransition[d] = -1;
-
-                    int driven = _drivers[d].Target.Index;
-                    if (_driverOriginRegion[d] == _region)
-                        Arrive(driven, _driverOrigin[d], _driverWritten[d]);
-                    MarkDirty(driven);
+                    Arrive(time);
+                    Settle();
                 }
-
-                _current.Clear();
-
-                for (int i = 0; i < _dirty.Count; i++)
-                {
-                    int s = _dirty[i];
-                    LogicVec value = Resolve(s);
-                    if (value.Equals(_values[s]))
-                        continue;
-
-                    _values[s] = value;
-                    if (_options.RecordChanges && !_design.Signals[s].Local)
-                        _history.RecordChange(s, time, delta, value);
-                    if (_arrivingRegion[s] == _region)
-                        MarkOrigin(s, _arriving[s], _arrivingWritten[s]);
-
-                    _changed.Add(s);
-                }
-
-                _dirty.Clear();
 
                 // Only once every value is in: an edge on an expression of several signals must not be
                 // seen half-made. While the NBA region is landing with updates still to come, only a wait on a variable or a
                 // select of one hears a change; everything else hears what the last update left, as ModelSim runs it.
                 if (_nbaLanding && _nbaAt < _nba.Count)
                 {
-                    for (int i = 0; i < _changed.Count; i++)
+                    for (int i = 0; i < _changedCount; i++)
                         ChangedBetween(_changed[i]);
                 }
                 else if (_landedChanged.Count > 0)
                 {
-                    for (int i = 0; i < _changed.Count; i++)
+                    for (int i = 0; i < _changedCount; i++)
                         Landed(_changed[i]);
                     for (int i = 0; i < _landedChanged.Count; i++)
                         Changed(_landedChanged[i]);
@@ -867,11 +1015,11 @@ namespace BitSorter.Sim
                 }
                 else
                 {
-                    for (int i = 0; i < _changed.Count; i++)
+                    for (int i = 0; i < _changedCount; i++)
                         Changed(_changed[i]);
                 }
 
-                _changed.Clear();
+                _changedCount = 0;
 
                 if (first)
                 {
@@ -895,14 +1043,22 @@ namespace BitSorter.Sim
                 _nbaLanding = false;
 
                 // Phase 2: every driver that reads a change decides its next output.
-                for (int i = 0; i < _toEvaluate.Count; i++)
+                for (int i = 0; i < _toEvaluateCount; i++)
                 {
                     int d = _toEvaluate[i];
-                    LogicVec output = _drivers[d].Evaluate(_values);
-                    Schedule(d, Fit(output, _drivers[d].TargetWidth), time);
+                    ref DriverState driver = ref _states[d];
+                    if (driver.Code.Made && driver.Packed)
+                    {
+                        ref Planes output = ref _code.Evaluate(driver.Code, _now0, _values);
+                        Schedule(d, output.A & driver.Mask, output.B & driver.Mask, time);
+                    }
+                    else
+                    {
+                        EvaluateTree(d, time);
+                    }
                 }
 
-                _toEvaluate.Clear();
+                _toEvaluateCount = 0;
                 _evalEpoch++;
 
                 // ModelSim's time 0 (M5): the processes start in the first delta, in its order, before the drivers' first values
@@ -922,7 +1078,7 @@ namespace BitSorter.Sim
                     List<int> run = _runnable;
                     _runnable = _running;
                     _running = run;
-                    if (!starting)
+                    if (!starting && _running.Count > 1)
                         _running.Sort();
 
                     for (int i = 0; i < _running.Count && !Stopped; i++)
@@ -967,10 +1123,159 @@ namespace BitSorter.Sim
             return events;
         }
 
+        // The three phases' work is in methods of its own, and what only a wide value or a tree takes in another again: the runtime
+        // clears a method's room at every call, and a time step is taken a hundred thousand times.
+
+        /// <summary>Everything due in this delta arrives: writes, resumptions, and the changes drivers sent.</summary>
+        private void Arrive(long time)
+        {
+            Event[] arriving = _current.Items;
+            for (int i = 0, count = _current.Count; i < count; i++)
+            {
+                ref Event e = ref arriving[i];
+
+                switch (e.Kind)
+                {
+                    case EventKind.Write:
+                        SetWritten(e.Index, Taken(ref e));
+                        MarkDirty(e.Index);
+                        continue;
+
+                    case EventKind.Nba:
+                    {
+                        ref SignalState to = ref _signals[e.Index];
+                        if (to.Packed)
+                        {
+                            ulong bits = LogicVec.LowMask(e.Width) << e.Lowest;
+                            to.WrittenA = (to.WrittenA & ~bits) | (e.A << e.Lowest);
+                            to.WrittenB = (to.WrittenB & ~bits) | (e.B << e.Lowest);
+                            if (to.TwoState)
+                            {
+                                to.WrittenA &= ~to.WrittenB;
+                                to.WrittenB = 0;
+                            }
+                        }
+                        else
+                        {
+                            LandWide(ref e);
+                        }
+
+                        MarkDirty(e.Index);
+                        continue;
+                    }
+
+                    case EventKind.Resume:
+                        // Dropped if the process has since been ended, or disabled out of its delay.
+                        if (e.A == (ulong)_generation[e.Index])
+                            _runnable.Add(e.Index);
+                        continue;
+
+                    case EventKind.ForceUpdate:
+                        foreach (ForceRecord force in _forces[e.Index])
+                            if (!force.Assigned)
+                                force.Current = force.Pending;
+                        MarkDirty(e.Index);
+                        continue;
+                }
+
+                int d = e.Index;
+                ref DriverState driver = ref _states[d];
+                if (driver.Token != e.A)
+                    continue;   // swallowed after it was scheduled
+
+                driver.Token = 0;
+                if (driver.Transition >= 0)
+                    _history.EndTransition(driver.Transition, TransitionOutcome.Applied, time);
+                driver.Transition = -1;
+
+                int driven = driver.Target;
+                if (driver.Packed)
+                {
+                    driver.OutA = driver.PendingA;
+                    driver.OutB = driver.PendingB;
+                    ref SignalState target = ref _signals[driven];
+                    if (target.Apart && !target.Packed)
+                    {
+                        PutPiece(driven, d);
+                    }
+                    else if (target.Apart)
+                    {
+                        ulong bits = driver.Mask << driver.Lowest;
+                        target.OwnA = (target.OwnA & ~bits) | (driver.OutA << driver.Lowest);
+                        target.OwnB = (target.OwnB & ~bits) | (driver.OutB << driver.Lowest);
+                    }
+                }
+                else
+                {
+                    _output[d] = _pendingValue[d];
+                    if (_pieces[driven] != null)
+                        PutPiece(driven, d);
+                }
+
+                if (_driverOriginRegion[d] == _region)
+                    Arrive(driven, _driverOrigin[d], _driverWritten[d]);
+                MarkDirty(driven);
+            }
+
+            _current.Count = 0;
+        }
+
+        /// <summary>A nonblocking write to a signal over 64 bits.</summary>
+        private void LandWide(ref Event e) =>
+            _written[e.Index] = Shape(Splice(_written[e.Index], e.Lowest, Taken(ref e)), _design.Signals[e.Index]);
+
+        /// <summary>Every signal touched is resolved, and recorded and noted if its value changed.</summary>
+        private void Settle()
+        {
+            for (int i = 0; i < _dirtyCount; i++)
+            {
+                int s = _dirty[i];
+                if (_signals[s].Packed && _forces == null)
+                {
+                    ResolvePacked(s, out ulong a, out ulong b);
+                    if (a == _now0[s].A && b == _now0[s].B)
+                        continue;
+                    Show(s, a, b);
+                }
+                else
+                {
+                    if (!SettleWide(s))
+                        continue;
+                }
+
+                if (_arrivingRegion[s] == _region)
+                    MarkOrigin(s, _arriving[s], _arrivingWritten[s]);
+
+                _changed[_changedCount++] = s;
+            }
+
+            _dirtyCount = 0;
+        }
+
+        /// <summary>The same for one that is wide, or while anything is forced; whether it changed.</summary>
+        private bool SettleWide(int s)
+        {
+            LogicVec value = Resolve(s);
+            if (value.Equals(Shown(s)))
+                return false;
+            Show(s, value);
+            return true;
+        }
+
+        /// <summary>A driver that is not made of steps, or drives over 64 bits, decides its next output.</summary>
+        private void EvaluateTree(int d, long time)
+        {
+            LogicVec value = Fit(_drivers[d].Evaluate(Values), _states[d].Width);
+            if (_states[d].Packed)
+                Schedule(d, value.LowA, value.LowB, time);
+            else
+                Schedule(d, value, time);
+        }
+
         /// <summary>What the next delta takes up: what this one put off.</summary>
         private void SwapCurrent()
         {
-            List<Event> swap = _current;
+            EventList swap = _current;
             _current = _next;
             _next = swap;
         }
@@ -981,14 +1286,14 @@ namespace BitSorter.Sim
         /// an edge it makes on a variable wakes what waits on it (IEEE 1800, 10.4.2; <see cref="ChangedBetween"/>). Bits
         /// apart land together, whatever order they were written in, as both oracles land them.
         /// </summary>
-        private void TakeNba(List<Event> into)
+        private void TakeNba(EventList into)
         {
             _nbaChunk++;
             int from = _nbaAt, at = _nbaAt;
             for (; at < _nba.Count; at++)
             {
-                Event e = _nba[at];
-                int s = e.Index, low = e.Lowest, high = e.Lowest + e.Value.Width;
+                ref Event e = ref _nba.Items[at];
+                int s = e.Index, low = e.Lowest, high = e.Lowest + e.Width;
                 if (_nbaStamp[s] == _nbaChunk)
                 {
                     // Within the span this delta has written of the signal, and so perhaps on a bit it wrote: asked of
@@ -1011,7 +1316,7 @@ namespace BitSorter.Sim
             _nbaAt = at;
             if (_nbaAt == _nba.Count)
             {
-                _nba.Clear();
+                _nba.Count = 0;
                 _nbaAt = 0;
             }
         }
@@ -1021,8 +1326,8 @@ namespace BitSorter.Sim
         {
             for (int i = from; i < to; i++)
             {
-                Event e = _nba[i];
-                if (e.Index == s && low < e.Lowest + e.Value.Width && high > e.Lowest)
+                ref Event e = ref _nba.Items[i];
+                if (e.Index == s && low < e.Lowest + e.Width && high > e.Lowest)
                     return true;
             }
 
@@ -1045,20 +1350,20 @@ namespace BitSorter.Sim
                     if (segment.Argument == null || segment.Untracked)
                         continue;
 
-                    LogicVec now = segment.Argument.Evaluate(_values);
+                    LogicVec now = segment.Argument.Evaluate(Values);
                     if (!changed && !Matching.SameBits(now, _monitorLast[i]))
                         changed = true;
                     _monitorLast[i] = now;
                 }
 
                 if (changed)
-                    Print(_monitor.Severity, _monitor.Render(_values), endLine: true);
+                    Print(_monitor.Severity, _monitor.Render(Values), endLine: true);
             }
 
             if (_strobes.Count > 0)
             {
                 foreach (PrintSpec strobe in _strobes)
-                    Emit(strobe, strobe.Render(_values), endLine: true);
+                    Emit(strobe, strobe.Render(Values), endLine: true);
                 _strobes.Clear();
             }
         }
@@ -1188,7 +1493,7 @@ namespace BitSorter.Sim
         /// <summary>A descriptor's value as a number; 0, which names nothing, when it is unknown.</summary>
         private int Descriptor(Expr e)
         {
-            LogicVec value = e.Evaluate(_values);
+            LogicVec value = e.Evaluate(Values);
             return value.IsKnown && value.Slice(0, Math.Min(32, value.Width)).TryGetUInt64(out ulong d) ? unchecked((int)(uint)d) : 0;
         }
 
@@ -1349,48 +1654,70 @@ namespace BitSorter.Sim
         /// <summary>Inertial scheduling: see the remarks on <see cref="Simulator"/>.</summary>
         private void Schedule(int d, LogicVec value, long now)
         {
-            if (_pendingToken[d] != 0)
+            ref DriverState driver = ref _states[d];
+            if (driver.Token != 0)
             {
                 if (value.Equals(_pendingValue[d]))
                     return;
-
-                if (_pendingTransition[d] >= 0)
-                    _history.EndTransition(_pendingTransition[d], TransitionOutcome.Swallowed, now);
-
-                _pendingToken[d] = 0;
-                _pendingTransition[d] = -1;
+                Swallow(ref driver, now);
             }
 
             if (value.Equals(_output[d]))
                 return;
 
-            DriverInfo driver = _drivers[d];
-            long delay = driver.Delay.For(_output[d], value);
-            long token = ++_tokens;
-
-            _pendingToken[d] = token;
+            long delay = _drivers[d].Delay.For(_output[d], value);
             _pendingValue[d] = value;
+            if (Send(d, ref driver, delay, now) && _options.RecordTransitions)
+                driver.Transition = _history.BeginTransition(d, driver.Target, now, now + delay, value);
+        }
+
+        /// <summary>The same, for a driver of 64 bits or fewer.</summary>
+        private void Schedule(int d, ulong a, ulong b, long now)
+        {
+            ref DriverState driver = ref _states[d];
+            if (driver.Token != 0)
+            {
+                if (a == driver.PendingA && b == driver.PendingB)
+                    return;
+                Swallow(ref driver, now);
+            }
+
+            if (a == driver.OutA && b == driver.OutB)
+                return;
+
+            long delay = driver.Immediate ? 0 : _drivers[d].Delay.For(driver.Width, driver.OutA, driver.OutB, a, b);
+            driver.PendingA = a;
+            driver.PendingB = b;
+            if (Send(d, ref driver, delay, now) && _options.RecordTransitions)
+                driver.Transition = _history.BeginTransition(d, driver.Target, now, now + delay, driver.Width, a, b);
+        }
+
+        /// <summary>The change on its way is taken back.</summary>
+        private void Swallow(ref DriverState driver, long now)
+        {
+            if (driver.Transition >= 0)
+                _history.EndTransition(driver.Transition, TransitionOutcome.Swallowed, now);
+
+            driver.Token = 0;
+            driver.Transition = -1;
+        }
+
+        /// <summary>A driver's pending value set on its way, <paramref name="delay"/> from now; false if it never comes due.</summary>
+        private bool Send(int d, ref DriverState driver, long delay, long now)
+        {
+            driver.Token = ++_tokens;
 
             // A delay past what a run can count never comes due, as a process's does (DelayOf): the change is on its way,
             // so a later one still takes its place, but no event is made for it and no transition is drawn. Added to the
             // time unchecked it came due at once, at a negative time (the 16d sweep, engine-4).
             if (delay > long.MaxValue - now)
-            {
-                _pendingTransition[d] = -1;
-                return;
-            }
+                return false;
 
-            long due = now + delay;
-            _pendingTransition[d] = _options.RecordTransitions
-                ? _history.BeginTransition(d, driver.Target, now, due, value)
-                : -1;
-
-            var e = new Event { Time = due, Seq = ++_seq, Kind = EventKind.DriverUpdate, Index = d, Value = value, Token = token };
-
-            if (delay == 0)
-                _next.Add(e);
-            else
-                _heap.Push(e);
+            ref Event e = ref delay == 0 ? ref _next.Add() : ref _heap.Push(now + delay);
+            e.Kind = EventKind.DriverUpdate;
+            e.Index = d;
+            e.A = driver.Token;
+            return true;
         }
 
         /// <summary>A signal changed: its readers evaluate next, and any process waiting on it may wake.</summary>
@@ -1420,7 +1747,7 @@ namespace BitSorter.Sim
                     }
 
                     force.Pending = Value(force);
-                    _next.Add(new Event { Time = _now, Seq = ++_seq, Kind = EventKind.ForceUpdate, Index = force.Signal });
+                    _next.Add(new Event { Kind = EventKind.ForceUpdate, Index = force.Signal });
                 }
             }
 
@@ -1504,12 +1831,15 @@ namespace BitSorter.Sim
         private long RunSteps(int p)
         {
             Instruction[] code = _processes[p].Code;
+            PackedInstruction[] packed = _shared.Processes[p];
+            Planes[] now = _now0;
+            long most = _options.MaxProcessSteps;
             int pc = _pc[p];
             long steps = 0;
 
             while (true)
             {
-                if (++steps > _options.MaxProcessSteps)
+                if (++steps > most)
                 {
                     _pc[p] = pc;
                     StopOnRunaway(p);
@@ -1517,16 +1847,28 @@ namespace BitSorter.Sim
                 }
 
                 ref Instruction ins = ref code[pc];
+                ref PackedInstruction fast = ref packed[pc];
 
                 switch (ins.Op)
                 {
                     case OpCode.Assign:
-                        Store(ins.Target, ins.TargetWidth, ins.Value.Evaluate(_values));
+                        if (fast.Fast)
+                        {
+                            ref Planes value = ref _code.Evaluate(fast.Value, now, _values);
+                            Store(fast.Target, ins.TargetWidth, value.A, value.B);
+                            pc++;
+                            break;
+                        }
+
+                        Store(ins.Target, ins.TargetWidth, ins.Value.Evaluate(Values));
                         pc++;
                         break;
 
                     case OpCode.AssignLater:
-                        ScheduleLater(ref ins);
+                        if (fast.Fast)
+                            ScheduleLater(ref fast, ins.TargetWidth, ins.Other != null);
+                        else
+                            ScheduleLater(ref ins);
                         pc++;
                         break;
 
@@ -1535,26 +1877,39 @@ namespace BitSorter.Sim
                         break;
 
                     case OpCode.JumpUnless:
-                        pc = LogicVec.Truth(ins.Value.Evaluate(_values)) == Logic4.One ? pc + 1 : ins.Jump;
+                        pc = IsTrue(ins.Value, fast) ? pc + 1 : ins.Jump;
                         break;
 
                     case OpCode.JumpIf:
-                        pc = LogicVec.Truth(ins.Value.Evaluate(_values)) == Logic4.One ? ins.Jump : pc + 1;
+                        pc = IsTrue(ins.Value, fast) ? ins.Jump : pc + 1;
                         break;
 
                     case OpCode.JumpIfMatch:
-                        pc = Matching.CaseMatches(ins.Value.Evaluate(_values), ins.Other.Evaluate(_values), ins.Case) ? ins.Jump : pc + 1;
+                        if (fast.Fast)
+                        {
+                            Planes subject = _code.Evaluate(fast.Value, now, _values);
+                            ref Planes label = ref _code.Evaluate(fast.Other, now, _values);
+                            pc = Matches(subject, label, Math.Min(fast.Value.Width, fast.Other.Width), ins.Case) ? ins.Jump : pc + 1;
+                            break;
+                        }
+
+                        pc = Matching.CaseMatches(ins.Value.Evaluate(Values), ins.Other.Evaluate(Values), ins.Case) ? ins.Jump : pc + 1;
                         break;
 
                     case OpCode.Delay:
                     {
-                        long delay = DelayOf(ins.Value.Evaluate(_values));
+                        long delay = fast.Fast ? DelayOf(fast.Value) : DelayOf(ins.Value.Evaluate(Values));
                         _pc[p] = pc + 1;
                         _blockedAt[p] = pc;
                         if (delay == 0)
                             _inactive.Add(p);
                         else
-                            _heap.Push(new Event { Time = _now + delay, Seq = ++_seq, Kind = EventKind.Resume, Index = p, Token = _generation[p] });
+                        {
+                            ref Event e = ref _heap.Push(_now + delay);
+                            e.Kind = EventKind.Resume;
+                            e.Index = p;
+                            e.A = (ulong)_generation[p];
+                        }
                         return steps;
                     }
 
@@ -1565,7 +1920,7 @@ namespace BitSorter.Sim
                         return steps;
 
                     case OpCode.WaitUntil:
-                        if (LogicVec.Truth(ins.Value.Evaluate(_values)) == Logic4.One)
+                        if (IsTrue(ins.Value, fast))
                         {
                             pc++;
                             break;
@@ -1654,10 +2009,10 @@ namespace BitSorter.Sim
                         // The arguments in the caller's values, then its signals aside, the task's started afresh, and the inputs in.
                         var given = new LogicVec[call.Inputs.Length];
                         for (int i = 0; i < given.Length; i++)
-                            given[i] = call.Inputs[i].Evaluate(_values);
+                            given[i] = call.Inputs[i].Evaluate(Values);
                         var saved = new LogicVec[call.Saved.Length];
                         for (int i = 0; i < saved.Length; i++)
-                            saved[i] = _written[call.Saved[i]];
+                            saved[i] = Written(call.Saved[i]);
                         calls.Add(new CallFrame { Spec = call, ReturnPc = pc + 1, Saved = saved });
 
                         for (int i = 0; i < call.Saved.Length; i++)
@@ -1683,7 +2038,7 @@ namespace BitSorter.Sim
                         CallSpec call = frame.Spec;
                         var outputs = new LogicVec[call.OutValues.Length];
                         for (int i = 0; i < outputs.Length; i++)
-                            outputs[i] = call.OutValues[i].Evaluate(_values);
+                            outputs[i] = call.OutValues[i].Evaluate(Values);
                         for (int i = 0; i < call.Saved.Length; i++)
                             Write(call.Saved[i], 0, frame.Saved[i]);
                         for (int i = 0; i < outputs.Length; i++)
@@ -1708,7 +2063,7 @@ namespace BitSorter.Sim
                         break;
 
                     case OpCode.FileOpen:
-                        Store(ins.Target, ins.TargetWidth, LogicVec.FromInt64(Open(ins.Value.Evaluate(_values), ins.Other?.Evaluate(_values)), 32));
+                        Store(ins.Target, ins.TargetWidth, LogicVec.FromInt64(Open(ins.Value.Evaluate(Values), ins.Other?.Evaluate(Values)), 32));
                         pc++;
                         break;
 
@@ -2006,7 +2361,7 @@ namespace BitSorter.Sim
         /// </summary>
         private void Force(ref Instruction ins, bool assigned)
         {
-            int signals = _values.Length;
+            int signals = _signals.Length;
             if (_forces == null)
             {
                 _forces = new List<ForceRecord>[signals];
@@ -2067,7 +2422,7 @@ namespace BitSorter.Sim
                 int s = piece.Signal;
                 SignalInfo info = _design.Signals[s];
                 if (info.Kind == SignalKind.Variable && _driversOf[s].Length == 0)
-                    _written[s] = Shape(Splice(_written[s], piece.Lowest, _values[s].Slice(piece.Lowest, piece.Width)), info);
+                    SetWritten(s, Shape(Splice(Written(s), piece.Lowest, Shown(s).Slice(piece.Lowest, piece.Width)), info));
 
                 Refresh(s);
             }
@@ -2086,14 +2441,14 @@ namespace BitSorter.Sim
                 if (forces == null)
                     continue;
 
-                LogicVec kept = _written[s];
+                LogicVec kept = Written(s);
                 foreach (ForceRecord force in forces)
                     if (force.Assigned && force.Lowest < piece.Lowest + piece.Width && force.Lowest + force.Width > piece.Lowest)
                         kept = Splice(kept, force.Lowest, force.Current);
                 if (!Unforce(s, piece.Lowest, piece.Width, assigned: true))
                     continue;
 
-                _written[s] = Shape(kept, _design.Signals[s]);
+                SetWritten(s, Shape(kept, _design.Signals[s]));
                 Refresh(s);
             }
         }
@@ -2155,7 +2510,7 @@ namespace BitSorter.Sim
                 (_forceReaders[read] ?? (_forceReaders[read] = new List<ForceRecord>())).Add(part);
         }
 
-        private LogicVec Value(ForceRecord force) => Fit(force.Value.Evaluate(_values), force.Total).Slice(force.Offset, force.Width);
+        private LogicVec Value(ForceRecord force) => Fit(force.Value.Evaluate(Values), force.Total).Slice(force.Offset, force.Width);
 
         /// <summary>A signal's procedural assigns laid over its own value, and its forces over those.</summary>
         private LogicVec Overlay(int s, LogicVec value)
@@ -2177,13 +2532,10 @@ namespace BitSorter.Sim
         private void Refresh(int s)
         {
             LogicVec value = Resolve(s);
-            if (value.Equals(_values[s]))
+            if (value.Equals(Shown(s)))
                 return;
 
-            _values[s] = value;
-            if (_options.RecordChanges && !_design.Signals[s].Local)
-                _history.RecordChange(s, _now, _delta, value);
-
+            Show(s, value);
             Changed(s);
         }
 
@@ -2192,10 +2544,10 @@ namespace BitSorter.Sim
             switch (spec.Kind)
             {
                 case PrintKind.Display:
-                    Emit(spec, spec.Render(_values), endLine: true);
+                    Emit(spec, spec.Render(Values), endLine: true);
                     return;
                 case PrintKind.Write:
-                    Emit(spec, spec.Render(_values), endLine: false);
+                    Emit(spec, spec.Render(Values), endLine: false);
                     return;
                 case PrintKind.Strobe:
                     _strobes.Add(spec);
@@ -2225,7 +2577,7 @@ namespace BitSorter.Sim
             if (e == null)
                 return fallback;
 
-            LogicVec value = e.Evaluate(_values);
+            LogicVec value = e.Evaluate(Values);
             if (!value.IsKnown)
                 return fallback;
             if (value.IsSigned)
@@ -2348,7 +2700,7 @@ namespace BitSorter.Sim
             long step = start <= end ? 1 : -1;
             for (long at = start; ; at += step)
             {
-                words.Add(_values[memory.First.Index + (int)(at - memory.Lowest)]);
+                words.Add(Shown(memory.First.Index + (int)(at - memory.Lowest)));
                 if (at == end)
                     break;
             }
@@ -2372,13 +2724,25 @@ namespace BitSorter.Sim
         {
             _waitingAt[p] = pc;
 
-            WaitSpec wait = _processes[p].Code[pc].Wait;
-            if (wait == null)
+            ref Instruction ins = ref _processes[p].Code[pc];
+            if (ins.Op != OpCode.WaitEvent)
+            {
+                // A wait (c) is asked whether it holds, not what changed. One that calls a function or draws a random number is
+                // still worked out here once more, as it always was: it leaves something behind.
+                if (!_shared.Processes[p][pc].Fast)
+                    ins.Value.Evaluate(Values);
                 return;
+            }
 
+            WaitSpec wait = ins.Wait;
+            PackedItem[] items = _shared.Processes[p][pc].Items;
             LogicVec[] last = _last[p];
-            for (int i = 0; i < wait.Items.Length; i++)
-                last[i] = wait.Items[i].Value.Evaluate(_values);
+            Planes[] lastPacked = _lastPacked[p];
+            for (int i = 0; i < items.Length; i++)
+                if (items[i].Value.Made)
+                    lastPacked[i] = _code.Evaluate(items[i].Value, _now0, _values);
+                else
+                    last[i] = wait.Items[i].Value.Evaluate(Values);
         }
 
         /// <summary>Whether a change wakes a process waiting at <paramref name="pc"/>; it notes the new values either way.</summary>
@@ -2394,32 +2758,87 @@ namespace BitSorter.Sim
         private bool Fired(int p, int pc, bool between, out bool edge, out int by)
         {
             ref Instruction ins = ref _processes[p].Code[pc];
+            ref PackedInstruction packed = ref _shared.Processes[p][pc];
             edge = false;
             by = -1;
 
             if (ins.Op == OpCode.WaitUntil)
-                return !between && LogicVec.Truth(ins.Value.Evaluate(_values)) == Logic4.One;
+                return !between && IsTrue(ins.Value, packed);
 
-            EventItem[] items = ins.Wait.Items;
+            PackedItem[] items = packed.Items;
             LogicVec[] last = _last[p];
+            Planes[] lastPacked = _lastPacked[p];
             bool fired = false;
 
             for (int i = 0; i < items.Length; i++)
             {
-                if (between && !items[i].HearsEachUpdate(_design.Signals))
+                ref PackedItem item = ref items[i];
+                if (between && !item.HearsEachUpdate)
                     continue;
 
-                LogicVec now = items[i].Value.Evaluate(_values);
-                if (!fired && Matching.Fires(items[i].Edge, last[i], now))
+                if (item.Value.Made)
+                {
+                    ref Planes value = ref _code.Evaluate(item.Value, _now0, _values);
+                    ref Planes before = ref lastPacked[i];
+                    if (!fired && Fires(item.Edge, before, value))
+                    {
+                        fired = true;
+                        edge = item.Edge != EdgeKind.Any && (before.B | value.B) == 0;
+                        by = item.Signal;
+                        if (packed.Fast)
+                            return true;   // the wait begins afresh next time, so what the rest read now is asked of none
+                    }
+
+                    before = value;
+                    continue;
+                }
+
+                LogicVec now = ins.Wait.Items[i].Value.Evaluate(Values);
+                if (!fired && Matching.Fires(item.Edge, last[i], now))
                 {
                     fired = true;
-                    edge = items[i].Edge != EdgeKind.Any && !last[i].IsEmpty && last[i].IsKnown && now.IsKnown;
-                    by = items[i].Signal;
+                    edge = item.Edge != EdgeKind.Any && !last[i].IsEmpty && last[i].IsKnown && now.IsKnown;
+                    by = item.Signal;
                 }
                 last[i] = now;
             }
 
             return fired;
+        }
+
+        /// <summary><see cref="Matching.Fires"/>, of two values of one expression as planes.</summary>
+        private static bool Fires(EdgeKind edge, in Planes before, in Planes after)
+        {
+            ulong differ = (before.A ^ after.A) | (before.B ^ after.B);
+            if (edge == EdgeKind.Any)
+                return differ != 0;
+            if ((differ & 1) == 0 || (before.B & after.B & 1) != 0)
+                return false;
+
+            // One of the two is known, so a rise is from 0 or to 1, and a fall from 1 or to 0.
+            bool rises = ((before.A | before.B) & 1) == 0 || (after.A & ~after.B & 1) != 0;
+            return edge == EdgeKind.Edge || (edge == EdgeKind.Posedge ? rises : !rises);
+        }
+
+        /// <summary><see cref="Matching.CaseMatches"/>, as planes.</summary>
+        private static bool Matches(in Planes subject, in Planes label, int width, CaseKind kind)
+        {
+            ulong differ = ((subject.A ^ label.A) | (subject.B ^ label.B)) & LogicVec.LowMask(width);
+            if (kind == CaseKind.Z)
+                differ &= ~((~subject.A & subject.B) | (~label.A & label.B));
+            else if (kind == CaseKind.X)
+                differ &= ~(subject.B | label.B);
+            return differ == 0;
+        }
+
+        /// <summary>Whether an instruction's value is true: x, z and 0 are not.</summary>
+        private bool IsTrue(Expr value, in PackedInstruction fast)
+        {
+            if (!fast.Fast)
+                return LogicVec.Truth(value.Evaluate(Values)) == Logic4.One;
+
+            ref Planes now = ref _code.Evaluate(fast.Value, _now0, _values);
+            return (now.A & ~now.B) != 0;
         }
 
         /// <summary>
@@ -2437,6 +2856,131 @@ namespace BitSorter.Sim
                 return value.TryGetInt64(out long signed) && signed >= 0 ? Math.Min(signed, never) : never;
 
             return value.TryGetUInt64(out ulong unsigned) ? (long)Math.Min(unsigned, (ulong)never) : never;
+        }
+
+        private long DelayOf(in PackedExpr e)
+        {
+            ref Planes value = ref _code.Evaluate(e, _now0, _values);
+            if (value.B != 0)
+                return 0;
+
+            ulong never = (ulong)(long.MaxValue - _now);
+            if (e.Signed && (value.A >> (e.Width - 1) & 1) != 0)
+                return (long)never;
+            return (long)Math.Min(value.A, never);
+        }
+
+        /// <summary>A blocking write of up to 64 bits to packed signals: <see cref="Store(LPiece[], int, LogicVec)"/>.</summary>
+        private void Store(PackedPiece[] target, int total, ulong a, ulong b)
+        {
+            int offset = total;
+            for (int i = 0; i < target.Length; i++)
+            {
+                ref PackedPiece piece = ref target[i];
+                offset -= piece.Width;
+                if (!TryPlace(ref piece, out int signal, out int lowest))
+                    continue;
+
+                ulong mask = LogicVec.LowMask(piece.Width);
+                Write(signal, lowest, piece.Width, a >> offset & mask, b >> offset & mask);
+            }
+        }
+
+        /// <summary>Which signal a piece writes and from which bit; false when either is unknown, or a word is outside its memory.</summary>
+        private bool TryPlace(ref PackedPiece piece, out int signal, out int lowest)
+        {
+            signal = piece.Signal;
+            lowest = piece.Lowest;
+            if (piece.HasOffset && !TryOffset(piece.Offset, out lowest))
+                return false;
+
+            if (piece.HasWord)
+            {
+                if (!TryOffset(piece.Word, out int word) || word < 0 || word >= piece.Depth)
+                    return false;
+                signal += word;
+            }
+
+            return true;
+        }
+
+        private bool TryOffset(in PackedExpr offset, out int lowest)
+        {
+            lowest = 0;
+            ref Planes value = ref _code.Evaluate(offset, _now0, _values);
+            if (value.B != 0)
+                return false;
+
+            if (offset.Signed)
+            {
+                long signed = PackedCode.Signed(value.A, offset.Width);
+                lowest = unchecked((int)signed);
+                return lowest == signed;
+            }
+
+            lowest = unchecked((int)value.A);
+            return value.A <= int.MaxValue;
+        }
+
+        /// <summary>A blocking write of up to 64 bits, from <paramref name="lowest"/>, to a packed signal.</summary>
+        private void Write(int s, int lowest, int width, ulong a, ulong b)
+        {
+            ref SignalState state = ref _signals[s];
+            if (!Clip(state.Width, ref lowest, ref width, ref a, ref b))
+                return;
+
+            ulong bits = LogicVec.LowMask(width) << lowest;
+            a = (state.WrittenA & ~bits) | (a << lowest);
+            b = (state.WrittenB & ~bits) | (b << lowest);
+            if (state.TwoState)
+            {
+                a &= ~b;
+                b = 0;
+            }
+
+            state.WrittenA = a;
+            state.WrittenB = b;
+
+            // A forced variable takes the write underneath, and shows the force until it is released.
+            if (_forces != null)
+            {
+                LogicVec forced = Overlay(s, Written(s));
+                a = forced.LowA;
+                b = forced.LowB;
+            }
+
+            if (a == _now0[s].A && b == _now0[s].B)
+                return;
+
+            Show(s, a, b);
+            if (_writer != NoOrigin)
+                MarkOrigin(s, _writer, _writerWrote >= 0 ? _writerWrote : s);
+
+            Changed(s);
+        }
+
+        /// <summary><see cref="Clip(int, ref int, ref LogicVec)"/>, of a piece's planes.</summary>
+        private static bool Clip(int size, ref int lowest, ref int width, ref ulong a, ref ulong b)
+        {
+            long top = (long)lowest + width;
+            if (lowest >= size || top <= 0)
+                return false;
+
+            if (lowest >= 0 && top <= size)
+                return true;
+
+            if (lowest < 0)
+            {
+                a >>= -lowest;   // by less than the piece's width, since some of it is inside
+                b >>= -lowest;
+                width = (int)top;
+                lowest = 0;
+            }
+
+            width = Math.Min(width, size - lowest);
+            a &= LogicVec.LowMask(width);
+            b &= LogicVec.LowMask(width);
+            return true;
         }
 
         /// <summary>A blocking write: each piece of the target takes its bits of the value, now.</summary>
@@ -2482,6 +3026,12 @@ namespace BitSorter.Sim
             if (!Clip(info.Width, ref lowest, ref part))
                 return;
 
+            if (_signals[s].Packed)
+            {
+                Write(s, lowest, part.Width, part.LowA, part.LowB);
+                return;
+            }
+
             LogicVec next = Shape(Splice(_written[s], lowest, part), info);
             _written[s] = next;
 
@@ -2492,9 +3042,7 @@ namespace BitSorter.Sim
             if (next.Equals(_values[s]))
                 return;
 
-            _values[s] = next;
-            if (_options.RecordChanges && !info.Local)
-                _history.RecordChange(s, _now, _delta, next);
+            Show(s, next);
             if (_writer != NoOrigin)
                 MarkOrigin(s, _writer, _writerWrote >= 0 ? _writerWrote : s);
 
@@ -2558,17 +3106,20 @@ namespace BitSorter.Sim
         {
             if (_markedInRegion.Count > 0)
             {
-                foreach ((int p, int trigger, int clock, int pc) in _sampled)
+                for (int i = 0; i < _sampled.Count; i++)
                 {
+                    (int p, int trigger, int clock, int pc) = _sampled[i];
                     if (trigger < 0)
                         continue;
-                    HashSet<int> reads = ReadsFrom(p, pc);
+                    ulong[] reads = null;
                     foreach (int r in _markedInRegion)
                     {
-                        if (!reads.Contains(r))
-                            continue;
+                        // The writer that made the edge itself -- a testbench's clock -- is the commonest, and asked first.
                         int q = _origin[r];
-                        if (q < 0 || q == p)
+                        if (q < 0 || q == p || q == trigger)
+                            continue;
+                        reads ??= ReadsFrom(p, pc);
+                        if ((reads[r >> 6] >> (r & 63) & 1) == 0)
                             continue;
                         // Ordered after all, by a chain of causes (the 15i-3 review): the writer made the edge, however far
                         // back; the reader, or what woke it, set the writer going; or one forked the other.
@@ -2622,13 +3173,13 @@ namespace BitSorter.Sim
         /// waits -- a delay, an event, a wait, a fork, a stop or its end -- as the wake that took up there runs. An asynchronous
         /// reset its body tests is read like any value.
         /// </summary>
-        private HashSet<int> ReadsFrom(int p, int pc)
+        private ulong[] ReadsFrom(int p, int pc)
         {
-            long key = ((long)p << 32) | (uint)pc;
-            if (_readsFrom.TryGetValue(key, out HashSet<int> known))
-                return known;
-
             Instruction[] code = _processes[p].Code;
+            ulong[][] known = _readsFrom[p] ?? (_readsFrom[p] = new ulong[code.Length][]);
+            if (known[pc] != null)
+                return known[pc];
+
             var reads = new HashSet<int>();
             var seen = new HashSet<int>();
             var todo = new Stack<int>();
@@ -2684,18 +3235,51 @@ namespace BitSorter.Sim
                         break;
                 }
             }
-            _readsFrom[key] = reads;
-            return reads;
+
+            var bits = new ulong[(_signals.Length + 63) >> 6];
+            foreach (int s in reads)
+                bits[s >> 6] |= 1UL << (s & 63);
+            return known[pc] = bits;
+        }
+
+        /// <summary>A nonblocking write of up to 64 bits to packed signals.</summary>
+        private void ScheduleLater(ref PackedInstruction ins, int total, bool delayed)
+        {
+            ref Planes worked = ref _code.Evaluate(ins.Value, _now0, _values);
+            ulong valueA = worked.A, valueB = worked.B;   // its slot may be used again below
+            long delay = delayed ? DelayOf(ins.Other) : 0;
+
+            int offset = total;
+            for (int i = 0; i < ins.Target.Length; i++)
+            {
+                ref PackedPiece piece = ref ins.Target[i];
+                offset -= piece.Width;
+                if (!TryPlace(ref piece, out int signal, out int lowest))
+                    continue;
+
+                int width = piece.Width;
+                ulong mask = LogicVec.LowMask(width), a = valueA >> offset & mask, b = valueB >> offset & mask;
+                if (!Clip(_signals[signal].Width, ref lowest, ref width, ref a, ref b))
+                    continue;
+
+                ref Event e = ref delay == 0 ? ref _nba.Add() : ref _heap.Push(_now + delay);
+                e.Kind = EventKind.Nba;
+                e.Index = signal;
+                e.Lowest = lowest;
+                e.Width = width;
+                e.A = a;
+                e.B = b;
+            }
         }
 
         /// <summary>A nonblocking write: the value and where it goes are worked out now; it lands in an NBA region.</summary>
         private void ScheduleLater(ref Instruction ins)
         {
-            LogicVec value = ins.Value.Evaluate(_values);
+            LogicVec value = ins.Value.Evaluate(Values);
             if (value.Width != ins.TargetWidth)
                 value = value.Extend(ins.TargetWidth, false);
 
-            long delay = ins.Other == null ? 0 : DelayOf(ins.Other.Evaluate(_values));
+            long delay = ins.Other == null ? 0 : DelayOf(ins.Other.Evaluate(Values));
 
             int offset = ins.TargetWidth;
             foreach (LPiece piece in ins.Target)
@@ -2713,16 +3297,16 @@ namespace BitSorter.Sim
                 if (!Clip(_design.Signals[signal].Width, ref lowest, ref part))
                     continue;
 
-                var e = new Event { Time = _now + delay, Seq = ++_seq, Kind = EventKind.Nba, Index = signal, Lowest = lowest, Value = part };
+                Event e = Carrying(EventKind.Nba, signal, lowest, part);
                 if (delay == 0)
                     _nba.Add(e);
                 else
-                    _heap.Push(e);
+                    _heap.Push(_now + delay, e);
             }
         }
 
         /// <summary>Where a select worked out at run time puts its piece; false if that is unknown.</summary>
-        private bool TryOffset(Expr offset, out int lowest) => TryOffset(offset, _values, out lowest);
+        private bool TryOffset(Expr offset, out int lowest) => TryOffset(offset, Values, out lowest);
 
         /// <summary>A select's place, worked out from <paramref name="values"/>: false when it is unknown or too large.</summary>
         internal static bool TryOffset(Expr offset, LogicVec[] values, out int lowest)
@@ -2784,16 +3368,56 @@ namespace BitSorter.Sim
             int[] drivers = _driversOf[s];
 
             if (drivers.Length == 0)
-                return _written[s];
+                return Written(s);
 
+            if (_pieces[s] != null)
+                return Shape(_pieces[s].Copy(), info);
             if (_sliced[s])
                 return Shape(ResolveSlices(info, drivers), info);
 
-            LogicVec value = _output[drivers[0]];
+            LogicVec value = Output(drivers[0]);
             for (int i = 1; i < drivers.Length; i++)
-                value = LogicVec.ResolveWire(value, _output[drivers[i]]);
+                value = LogicVec.ResolveWire(value, Output(drivers[i]));
 
             return Shape(value, info);
+        }
+
+        /// <summary>A packed signal's own value, with no force anywhere: <see cref="ResolveOwn"/>, as planes.</summary>
+        private void ResolvePacked(int s, out ulong a, out ulong b)
+        {
+            ref SignalState state = ref _signals[s];
+            int[] drivers = _driversOf[s];
+            if (drivers.Length == 0)
+            {
+                a = state.WrittenA;
+                b = state.WrittenB;
+                return;
+            }
+
+            if (state.Apart)
+            {
+                a = state.OwnA;
+                b = state.OwnB;
+            }
+            else if (!_sliced[s])
+            {
+                a = _states[drivers[0]].OutA;
+                b = _states[drivers[0]].OutB;
+                for (int i = 1; i < drivers.Length; i++)
+                    LogicVec.ResolvePlanes(a, b, _states[drivers[i]].OutA, _states[drivers[i]].OutB, out a, out b);
+            }
+            else
+            {
+                LogicVec value = ResolveOwn(s);
+                a = value.LowA;
+                b = value.LowB;
+            }
+
+            if (state.TwoState)
+            {
+                a &= ~b;
+                b = 0;
+            }
         }
 
         /// <summary>
@@ -2806,23 +3430,29 @@ namespace BitSorter.Sim
         {
             bool net = info.Kind != SignalKind.Variable;
             if (info.Width > 64)
-            {
-                var pieces = new LogicVec.Pieces(net ? Logic4.Z : Logic4.X, info.Width);
-                foreach (int d in drivers)
-                    if (net)
-                        pieces.Resolve(_drivers[d].TargetLowest, _output[d]);
-                    else
-                        pieces.Put(_drivers[d].TargetLowest, _output[d]);
-                return pieces.ToValue();
-            }
+                return PiecesOf(info, drivers).ToValue();
 
             // One word: made afresh for each piece, which allocates nothing.
             LogicVec undriven = LogicVec.Fill(net ? Logic4.Z : Logic4.X, info.Width), value = undriven;
             foreach (int d in drivers)
-                value = net ? LogicVec.ResolveWire(value, Splice(undriven, _drivers[d].TargetLowest, _output[d]))
-                    : Splice(value, _drivers[d].TargetLowest, _output[d]);
+                value = net ? LogicVec.ResolveWire(value, Splice(undriven, _drivers[d].TargetLowest, Output(d)))
+                    : Splice(value, _drivers[d].TargetLowest, Output(d));
             return value;
         }
+
+        private LogicVec.Pieces PiecesOf(SignalInfo info, int[] drivers)
+        {
+            bool net = info.Kind != SignalKind.Variable;
+            var pieces = new LogicVec.Pieces(net ? Logic4.Z : Logic4.X, info.Width);
+            foreach (int d in drivers)
+                if (net)
+                    pieces.Resolve(_drivers[d].TargetLowest, Output(d));
+                else
+                    pieces.Put(_drivers[d].TargetLowest, Output(d));
+            return pieces;
+        }
+
+        private void PutPiece(int s, int d) => _pieces[s].Put(_states[d].Lowest, Output(d));
 
         /// <summary><paramref name="into"/> with <paramref name="part"/> in place of its bits from <paramref name="lowest"/>.</summary>
         internal static LogicVec Splice(LogicVec into, int lowest, LogicVec part)
@@ -2849,8 +3479,9 @@ namespace BitSorter.Sim
             int shown = 0;
 
             bool forced = false;
-            foreach (Event e in _current)
+            for (int i = 0; i < _current.Count; i++)
             {
+                Event e = _current.Items[i];
                 if (e.Kind != EventKind.DriverUpdate && e.Kind != EventKind.ForceUpdate || shown == 8)
                     continue;
 
@@ -2862,8 +3493,9 @@ namespace BitSorter.Sim
 
             // And what is to be worked out again, a driver a process's write set going (the 16d sweep, engine-17: a loop through
             // a process and an assign was named by nothing), and the processes woken.
-            foreach (int d in _toEvaluate)
+            for (int i = 0; i < _toEvaluateCount; i++)
             {
+                int d = _toEvaluate[i];
                 if (shown == 8)
                     break;
 
@@ -2946,7 +3578,7 @@ namespace BitSorter.Sim
                 return;
 
             _signalStamp[s] = _stamp;
-            _dirty.Add(s);
+            _dirty[_dirtyCount++] = s;
         }
 
         private void MarkToEvaluate(int d)
@@ -2955,7 +3587,7 @@ namespace BitSorter.Sim
                 return;
 
             _driverStamp[d] = _evalEpoch;
-            _toEvaluate.Add(d);
+            _toEvaluate[_toEvaluateCount++] = d;
         }
 
         /// <summary>A value at a signal's width and signedness: how it is held.</summary>
@@ -2975,38 +3607,66 @@ namespace BitSorter.Sim
         private static LogicVec Fit(LogicVec value, int width) =>
             (value.Width == width ? value : value.Extend(width, false)).AsUnsigned();
 
-        /// <summary>A binary min-heap of events by time, then by when they were scheduled. Grows, never shrinks, allocates nothing once grown.</summary>
+        /// <summary>
+        /// A binary min-heap of events by time, then by when they were scheduled. Grows, never shrinks, allocates nothing once
+        /// grown. The heap moves only times and places: the events stay where they were put.
+        /// </summary>
         private sealed class EventHeap
         {
-            private Event[] _items = new Event[64];
+            private struct Item
+            {
+                public long Time, Seq;
+                public int At;
+            }
+
+            private Item[] _items = new Item[64];
+            private Event[] _events = new Event[64];
+            private long _seq;
 
             public int Count { get; private set; }
 
-            public Event Peek() => _items[0];
+            public long NextTime => _items[0].Time;
 
-            public void Push(Event e)
+            public void Push(long time, in Event e) => Push(time) = e;
+
+            /// <summary>Room for an event at <paramref name="time"/>, to be filled in at once.</summary>
+            public ref Event Push(long time)
             {
                 if (Count == _items.Length)
-                    Array.Resize(ref _items, _items.Length * 2);
+                {
+                    int was = _items.Length;
+                    Array.Resize(ref _items, was * 2);
+                    Array.Resize(ref _events, was * 2);
+                    for (int k = was; k < _items.Length; k++)
+                        _items[k].At = k;
+                }
+                else if (_seq == 0)
+                {
+                    for (int k = 0; k < _items.Length; k++)
+                        _items[k].At = k;
+                }
 
+                // Past the heap each item keeps a place that is free.
                 int i = Count++;
+                var item = new Item { Time = time, Seq = ++_seq, At = _items[i].At };
                 while (i > 0)
                 {
                     int parent = (i - 1) >> 1;
-                    if (!Before(e, _items[parent]))
+                    if (!Before(item, _items[parent]))
                         break;
                     _items[i] = _items[parent];
                     i = parent;
                 }
 
-                _items[i] = e;
+                _items[i] = item;
+                return ref _events[item.At];
             }
 
-            public Event Pop()
+            /// <summary>The next event, good until another is pushed.</summary>
+            public ref Event Pop()
             {
-                Event top = _items[0];
-                Event last = _items[--Count];
-                _items[Count] = default;
+                int at = _items[0].At;
+                Item last = _items[--Count];
 
                 if (Count > 0)
                 {
@@ -3027,10 +3687,11 @@ namespace BitSorter.Sim
                     _items[i] = last;
                 }
 
-                return top;
+                _items[Count].At = at;
+                return ref _events[at];
             }
 
-            private static bool Before(in Event a, in Event b) => a.Time < b.Time || (a.Time == b.Time && a.Seq < b.Seq);
+            private static bool Before(in Item a, in Item b) => a.Time < b.Time || (a.Time == b.Time && a.Seq < b.Seq);
         }
     }
 }

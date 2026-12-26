@@ -95,40 +95,89 @@ namespace BitSorter.Sim
     /// </summary>
     public sealed class History
     {
-        private readonly Buffer<ValueChange>[] _changes;
-        private readonly Buffer<Transition> _transitions = new Buffer<Transition>(64);
+        // Kept as plain words, nothing in them for the garbage collector to follow: a run of 100,000 cycles keeps over a
+        // million records, and each held a LogicVec's array reference to be walked, though only a value over 64 bits has one.
+        // Those are kept in a list of their own, and a record holds the place there in its A.
+
+        private struct PackedChange
+        {
+            public long Time;
+            public ulong A, B;
+            public int Delta;
+        }
+
+        private struct PackedTransition
+        {
+            public long ScheduledAt, DueAt, EndedAt;
+            public ulong A, B;
+            public int Driver, Target, Width;
+            public TransitionOutcome Outcome;
+        }
+
+        private readonly Buffer<PackedChange>[] _changes;
+        private readonly int[] _widths;
+        private readonly bool[] _signed;
+        private readonly Buffer<PackedTransition> _transitions = new Buffer<PackedTransition>(64);
+        private readonly List<LogicVec> _wide = new List<LogicVec>();
         private readonly List<SimMessage> _messages = new List<SimMessage>();
         private readonly List<long> _suspensions = new List<long>();
 
-        internal History(int signalCount)
+        internal History(IReadOnlyList<SignalInfo> signals)
         {
-            _changes = new Buffer<ValueChange>[signalCount];
-            for (int i = 0; i < signalCount; i++)
-                _changes[i] = new Buffer<ValueChange>(4);
+            _changes = new Buffer<PackedChange>[signals.Count];
+            _widths = new int[signals.Count];
+            _signed = new bool[signals.Count];
+            for (int i = 0; i < signals.Count; i++)
+            {
+                _changes[i] = new Buffer<PackedChange>(4);
+                _widths[i] = signals[i].Width;
+                _signed[i] = signals[i].Signed;
+            }
         }
+
+        /// <summary>A change's value, made from its words.</summary>
+        private LogicVec ValueOf(int signal, in PackedChange change) =>
+            _widths[signal] > 64 ? _wide[(int)change.A] : LogicVec.FromPlanes(_widths[signal], _signed[signal], change.A, change.B);
+
+        /// <summary>Whether two of one signal's changes hold the same value.</summary>
+        private bool Same(int signal, in PackedChange a, in PackedChange b) =>
+            _widths[signal] > 64 ? _wide[(int)a.A].Equals(_wide[(int)b.A]) : a.A == b.A && a.B == b.B;
 
         /// <summary>How many changes a signal has had, its starting value included.</summary>
         public int ChangeCount(SignalId signal) => _changes[signal.Index].Count;
 
         /// <summary>One of a signal's changes, in order: the first is its value at time 0, before anything ran.</summary>
-        public ValueChange Change(SignalId signal, int index) => _changes[signal.Index][index];
+        public ValueChange Change(SignalId signal, int index)
+        {
+            ref PackedChange change = ref _changes[signal.Index].Ref(index);
+            return new ValueChange(change.Time, change.Delta, ValueOf(signal.Index, change));
+        }
+
+        /// <summary>When one of a signal's changes was, for a reader that wants no more of it.</summary>
+        public long ChangeTime(SignalId signal, int index) => _changes[signal.Index].Ref(index).Time;
+
+        /// <summary>Whether two of a signal's changes are to the same value.</summary>
+        public bool SameValue(SignalId signal, int first, int second) =>
+            Same(signal.Index, _changes[signal.Index].Ref(first), _changes[signal.Index].Ref(second));
 
         /// <summary>A signal's changes, each the last of its time step: what a waveform and a VCD show.</summary>
         public List<ValueChange> SettledChanges(SignalId signal)
         {
-            Buffer<ValueChange> all = _changes[signal.Index];
+            Buffer<PackedChange> all = _changes[signal.Index];
             var settled = new List<ValueChange>(all.Count);
+            int last = -1;
 
             for (int i = 0; i < all.Count; i++)
             {
-                bool lastOfItsTime = i == all.Count - 1 || all[i + 1].Time != all[i].Time;
+                bool lastOfItsTime = i == all.Count - 1 || all.Ref(i + 1).Time != all.Ref(i).Time;
                 if (!lastOfItsTime)
                     continue;
 
-                if (settled.Count > 0 && settled[settled.Count - 1].Value.Equals(all[i].Value))
+                if (last >= 0 && Same(signal.Index, all.Ref(last), all.Ref(i)))
                     continue;
 
-                settled.Add(all[i]);
+                last = i;
+                settled.Add(Change(signal, i));
             }
 
             return settled;
@@ -137,13 +186,13 @@ namespace BitSorter.Sim
         /// <summary>A signal's value once time step <paramref name="time"/> has settled.</summary>
         public LogicVec ValueAt(SignalId signal, long time)
         {
-            Buffer<ValueChange> changes = _changes[signal.Index];
+            Buffer<PackedChange> changes = _changes[signal.Index];
 
             int low = 0, high = changes.Count - 1, found = 0;
             while (low <= high)
             {
                 int mid = (low + high) >> 1;
-                if (changes[mid].Time <= time)
+                if (changes.Ref(mid).Time <= time)
                 {
                     found = mid;
                     low = mid + 1;
@@ -154,7 +203,7 @@ namespace BitSorter.Sim
                 }
             }
 
-            return changes[found].Value;
+            return ValueOf(signal.Index, changes.Ref(found));
         }
 
         /// <summary>
@@ -163,13 +212,13 @@ namespace BitSorter.Sim
         /// </summary>
         public LogicVec ValueBefore(SignalId signal, long time)
         {
-            Buffer<ValueChange> changes = _changes[signal.Index];
+            Buffer<PackedChange> changes = _changes[signal.Index];
 
             int low = 0, high = changes.Count - 1, found = 0;
             while (low <= high)
             {
                 int mid = (low + high) >> 1;
-                if (changes[mid].Time <= time)
+                if (changes.Ref(mid).Time <= time)
                 {
                     found = mid;
                     low = mid + 1;
@@ -180,24 +229,23 @@ namespace BitSorter.Sim
                 }
             }
 
-            LogicVec now = changes[found].Value;
             for (int i = found - 1; i >= 0; i--)
-                if (!changes[i].Value.Equals(now))
-                    return changes[i].Value;
-            return now;
+                if (!Same(signal.Index, changes.Ref(i), changes.Ref(found)))
+                    return ValueOf(signal.Index, changes.Ref(i));
+            return ValueOf(signal.Index, changes.Ref(found));
         }
 
         /// <summary>The first time after <paramref name="time"/> at which any signal changed, if one did.</summary>
         public long? NextChangeAfter(long time)
         {
             long? next = null;
-            foreach (Buffer<ValueChange> changes in _changes)
+            foreach (Buffer<PackedChange> changes in _changes)
             {
                 for (int i = 0; i < changes.Count; i++)
                 {
-                    if (changes[i].Time > time)
+                    if (changes.Ref(i).Time > time)
                     {
-                        if (next == null || changes[i].Time < next) next = changes[i].Time;
+                        if (next == null || changes.Ref(i).Time < next) next = changes.Ref(i).Time;
                         break;
                     }
                 }
@@ -210,13 +258,13 @@ namespace BitSorter.Sim
         public long? LastChangeBefore(long time)
         {
             long? last = null;
-            foreach (Buffer<ValueChange> changes in _changes)
+            foreach (Buffer<PackedChange> changes in _changes)
             {
                 for (int i = changes.Count - 1; i >= 0; i--)
                 {
-                    if (changes[i].Time < time)
+                    if (changes.Ref(i).Time < time)
                     {
-                        if (last == null || changes[i].Time > last) last = changes[i].Time;
+                        if (last == null || changes.Ref(i).Time > last) last = changes.Ref(i).Time;
                         break;
                     }
                 }
@@ -228,7 +276,63 @@ namespace BitSorter.Sim
         /// <summary>How many transitions were recorded.</summary>
         public int TransitionCount => _transitions.Count;
 
-        public Transition TransitionAt(int index) => _transitions[index];
+        public Transition TransitionAt(int index)
+        {
+            ref PackedTransition t = ref _transitions.Ref(index);
+            return new Transition
+            {
+                Driver = t.Driver,
+                Target = new SignalId(t.Target),
+                ScheduledAt = t.ScheduledAt,
+                DueAt = t.DueAt,
+                Value = t.Width > 64 ? _wide[(int)t.A] : LogicVec.FromPlanes(t.Width, false, t.A, t.B),
+                Outcome = t.Outcome,
+                EndedAt = t.EndedAt,
+            };
+        }
+
+        /// <summary>When the last of a signal's settled changes was (<see cref="SettledChanges"/>), found from the end without making the list; -1 for none.</summary>
+        public long LastSettledChange(SignalId signal)
+        {
+            Buffer<PackedChange> all = _changes[signal.Index];
+            int found = all.Count - 1;
+            for (int i = found - 1; i >= 0; i--)
+            {
+                if (all.Ref(i).Time == all.Ref(i + 1).Time)
+                    continue;   // not the last of its time
+                if (!Same(signal.Index, all.Ref(i), all.Ref(found)))
+                    break;
+                found = i;   // the same value again: it had settled there already
+            }
+
+            return found < 0 ? -1 : all.Ref(found).Time;
+        }
+
+        /// <summary>When the last transition to arrive or be swallowed did; 0 for none.</summary>
+        public long LastTransitionEnd()
+        {
+            long last = 0;
+            for (int i = 0; i < _transitions.Count; i++)
+            {
+                ref PackedTransition t = ref _transitions.Ref(i);
+                if (t.Outcome != TransitionOutcome.Pending)
+                    last = Math.Max(last, t.EndedAt);
+            }
+
+            return last;
+        }
+
+        /// <summary>A transition's times and what became of it, without its value: what reading a run takes of each.</summary>
+        public TransitionOutcome OutcomeOf(int index, out long scheduledAt, out long dueAt)
+        {
+            ref PackedTransition t = ref _transitions.Ref(index);
+            scheduledAt = t.ScheduledAt;
+            dueAt = t.DueAt;
+            return t.Outcome;
+        }
+
+        /// <summary>When a transition was scheduled, for a search through them.</summary>
+        public long ScheduledAt(int index) => _transitions.Ref(index).ScheduledAt;
 
         public IReadOnlyList<SimMessage> Messages => _messages;
 
@@ -254,31 +358,65 @@ namespace BitSorter.Sim
 
         internal void RecordChange(int signal, long time, int delta, LogicVec value)
         {
-            _changes[signal].Add(new ValueChange(time, delta, value));
+            if (value.Width <= 64)
+            {
+                RecordChange(signal, time, delta, value.LowA, value.LowB);
+                return;
+            }
+
+            ref PackedChange change = ref _changes[signal].Next();
+            change.Time = time;
+            change.Delta = delta;
+            change.A = (ulong)_wide.Count;
+            change.B = 0;
+            _wide.Add(value);
             Recorded++;
             RecordedBytes += 48 + WordsOf(value);
         }
 
-        internal int BeginTransition(int driver, SignalId target, long scheduledAt, long dueAt, LogicVec value)
+        /// <summary>A change to a value of 64 bits or fewer, as its planes.</summary>
+        internal void RecordChange(int signal, long time, int delta, ulong a, ulong b)
+        {
+            ref PackedChange change = ref _changes[signal].Next();
+            change.Time = time;
+            change.Delta = delta;
+            change.A = a;
+            change.B = b;
+            Recorded++;
+            RecordedBytes += 48;
+        }
+
+        internal int BeginTransition(int driver, int target, long scheduledAt, long dueAt, LogicVec value)
+        {
+            if (value.Width <= 64)
+                return BeginTransition(driver, target, scheduledAt, dueAt, value.Width, value.LowA, value.LowB);
+
+            _wide.Add(value);
+            RecordedBytes += WordsOf(value);
+            return BeginTransition(driver, target, scheduledAt, dueAt, value.Width, (ulong)(_wide.Count - 1), 0);
+        }
+
+        /// <summary>A transition to a value of 64 bits or fewer, as its planes.</summary>
+        internal int BeginTransition(int driver, int target, long scheduledAt, long dueAt, int width, ulong a, ulong b)
         {
             Recorded++;
-            RecordedBytes += 72 + WordsOf(value);
-            _transitions.Add(new Transition
-            {
-                Driver = driver,
-                Target = target,
-                ScheduledAt = scheduledAt,
-                DueAt = dueAt,
-                Value = value,
-                Outcome = TransitionOutcome.Pending,
-            });
-
+            RecordedBytes += 72;
+            ref PackedTransition t = ref _transitions.Next();
+            t.Driver = driver;
+            t.Target = target;
+            t.ScheduledAt = scheduledAt;
+            t.DueAt = dueAt;
+            t.EndedAt = 0;
+            t.Width = width;
+            t.A = a;
+            t.B = b;
+            t.Outcome = TransitionOutcome.Pending;
             return _transitions.Count - 1;
         }
 
         internal void EndTransition(int index, TransitionOutcome outcome, long at)
         {
-            ref Transition t = ref _transitions.Ref(index);
+            ref PackedTransition t = ref _transitions.Ref(index);
             t.Outcome = outcome;
             t.EndedAt = at;
         }
@@ -300,8 +438,8 @@ namespace BitSorter.Sim
     }
 
     /// <summary>
-    /// A list of structs that grows by doubling and hands out references, so a recorded transition can
-    /// be updated in place. List&lt;T&gt; cannot: its indexer returns a copy.
+    /// A list of structs that grows by doubling and hands out references, so a record is written, read and
+    /// updated in place. List&lt;T&gt; cannot: its indexer returns a copy.
     /// </summary>
     internal sealed class Buffer<T>
     {
@@ -311,16 +449,15 @@ namespace BitSorter.Sim
 
         public int Count { get; private set; }
 
-        public T this[int index] => _items[index];
-
         public ref T Ref(int index) => ref _items[index];
 
-        public void Add(T item)
+        /// <summary>One more, at the end, to be filled in where it is: what it held before is not cleared.</summary>
+        public ref T Next()
         {
             if (Count == _items.Length)
                 Array.Resize(ref _items, _items.Length * 2);
 
-            _items[Count++] = item;
+            return ref _items[Count++];
         }
     }
 }

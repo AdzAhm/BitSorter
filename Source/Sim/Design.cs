@@ -450,6 +450,9 @@ namespace BitSorter.Sim
 
         /// <summary>The order its processes start in as ModelSim begins time 0, worked out once a design (<see cref="Sim.ModelSimStart"/>, M5).</summary>
         internal int[] ModelSimStart;
+
+        /// <summary>What every run of it shares, worked out for the first (<see cref="PackedDesign.Of"/>).</summary>
+        internal PackedDesign Packed;
     }
 
     /// <summary>
