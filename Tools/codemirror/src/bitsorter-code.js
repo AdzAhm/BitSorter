@@ -3,7 +3,7 @@
 // never reaches into the game. Bundled by build.mjs into App/page/codemirror.js.
 
 import { EditorState, Compartment } from "@codemirror/state";
-import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, tooltips } from "@codemirror/view";
+import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab, redo, simplifySelection } from "@codemirror/commands";
 import { bracketMatching, codeFolding, foldGutter, foldKeymap } from "@codemirror/language";
 import { setDiagnostics, lintGutter } from "@codemirror/lint";
@@ -104,8 +104,6 @@ const api = {
       writing, suggesting, bracketMatching(), highlightActiveLine(), lintGutter(),
       // Folding (5.1): the +/- in the margin, as the desktop's editor has it, by the same rules (folds.js).
       verilogFolds, codeFolding({ placeholderText: "…" }), foldGutter({ markerDOM: foldMarker }),
-      // The suggestions stay over the code: the game's panels round it are not theirs to cover.
-      tooltips({ tooltipSpace: () => state.host.getBoundingClientRect() }),
       search({ top: true }),
       keymap.of([indentWithTab, ...searchKeymap, ...foldKeymap, ...defaultKeymap, ...historyKeymap]),
       look,

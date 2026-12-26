@@ -60,3 +60,12 @@ test("code is written in the game's own inks for it, the desktop's, and in the l
   for (const ink of [colours.accent, colours.one, colours.muted, colours.warning])
     assert.ok(fallback.includes(ink), "the look's " + ink + " where no ink is given");
 });
+
+test("the code, find and what is said of a fault are in the page's own faces, and no scrollbar is the browser's white", () => {
+  // The page loads its faces as bs1 and bs3: named otherwise, find and a fault's words were in Times and the code in whatever
+  // the computer had (Ahmad, 2026-12-26).
+  const rules = rulesOf(themeOf(colours));
+  assert.match(rule(rules, ".cm-scroller"), /font-family: bs3/);
+  for (const part of [".cm-panels", ".cm-tooltip"]) assert.match(rule(rules, part), /font-family: bs1/, part);
+  assert.ok(rules.some((r) => r.includes(".cm-scroller") && r.includes("scrollbar-color: " + colours.muted)));
+});
