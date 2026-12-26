@@ -25,7 +25,7 @@ Debt: found by names, in one module.
 ## Unity out of the repository (2026-12-24)
 As planned in ADR-004. Gone with Unity's builds, and not replaced: QUIT, full screen, vertical sync, the frame cap, drawing less while
 still, the reference shots and the GIF recorder. App is built and tested by the CI.
-Debt: `CodeEditorView` and `FoldedView` still hold the code editor Unity's desktop build had, which the page's CodeMirror replaced; the README's pictures are 5.1's.
+Debt: the README's pictures are 5.1's.
 Found by GitHub's run and fixed: the code's box stayed on the page when its scene was taken down with the code up. Run the interface's
 tests all in one go before a push, as the CI does: split four ways here, no part of them showed it.
 
@@ -55,3 +55,9 @@ get stuck on, and the empty class the view called in place of Unity's analytics.
 ## 6.1.0 (2026-12-25)
 Ahmad's yes to the number and the Windows release: pull requests 187 to 197, the fix of 6.0.0's opened-file bug among them. The site
 already had all of it and says 6.0.0 until it is next published, which waits for a yes of its own.
+
+## The old code editor gone, and a click before a freeze (2026-12-26)
+Ahmad: "make sure nothing is still on". The field Unity's desktop build typed code in was still built, and hidden behind the page's
+CodeMirror, on the site and in the download alike. It went, with what only it used: `FoldedView`, `CodeFolds`, `CodeEdits` and
+`CodeDocument`'s history of the typing, which CodeMirror keeps. The fixture `folds.js` is held to stays.
+And 6.1.0's fault with a double-click after a freeze: `InputState.Held` holds the view's time to the browser's count of clicks both ways.

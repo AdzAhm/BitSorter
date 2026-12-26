@@ -46,19 +46,11 @@ namespace UnityEngine
         }
     }
 
-    public struct DisplayInfo { public int width, height; public string name; }
-
     public static class Screen
     {
         /// <summary>The window's drawing, in the display's own pixels.</summary>
         public static int width { get; internal set; } = 1920;
         public static int height { get; internal set; } = 1080;
-        public static bool fullScreen { get; set; }
-        public static FullScreenMode fullScreenMode { get; set; }
-        public static DisplayInfo mainWindowDisplayInfo => new DisplayInfo { width = width, height = height };
-        public static Resolution currentResolution => new Resolution { width = width, height = height };
-        public static void SetResolution(int w, int h, bool full) { }
-        public static void SetResolution(int w, int h, FullScreenMode mode) { }
 
         /// <param name="density">How many of the screen's pixels are one of the page's: 2 on a sharp screen.</param>
         public static void Set(int w, int h, float density = 1f)
@@ -96,8 +88,6 @@ namespace UnityEngine
         public static float PagePixelsPerUnit => UnitScale / _density;
     }
 
-    public enum FullScreenMode { ExclusiveFullScreen, FullScreenWindow, MaximizedWindow, Windowed }
-    public struct Resolution { public int width, height; }
     public enum RuntimePlatform { OSXEditor = 0, OSXPlayer = 1, WindowsPlayer = 2, WindowsEditor = 7, LinuxPlayer = 13, WebGLPlayer = 17 }
 
     public static class Application

@@ -834,7 +834,9 @@ assembler here.
   workbench to take it out (2026-10-27).
   **A double-click is counted on the game's clock**
   (`Time.timeAsDouble`), which a test drives, so a test's double-click is one
-  however loaded the machine; nothing in the game changes the time scale.
+  however loaded the machine, and that clock is held to the browser's own count of clicks where frames are slow
+  (`InputState.Held`): a frame passes a third of a second of it at most, so a click from before a longer freeze was
+  half of the double-click after it, and the field it opened shut again (6.1.0); nothing in the game changes the time scale.
 - **`UiText` arbitrates the keyboard.** The 4.x game's first text field went
   into a game that bound N, M, Q, E, H, R, Space, Enter and Escape in seventeen
   places, so typing "Adder" would have muted the sound (it had some then); the
@@ -844,26 +846,20 @@ assembler here.
   there being no keyboard, so while a name is typed each simply sees none.
   `UiTextTests` refuses a script under View that reads `Keyboard.current`
   itself. **A field may read a key it answers itself** through `UiText.FieldKeys`
-  -- the code editor's Ctrl+Enter, which TextMesh Pro would type as a new line
-  (Part 12d) -- and since Part 14g its Ctrl+Z, Ctrl+S, Ctrl+/ and Tab, some of which
-  the game binds too: it reads them from `UiText.Keyboard`, null while a field holds
-  the keys, so the two never both answer one press. **The code editor answers the keys a
-  writer reaches for, in both builds** (Part 14g, asked 2026-10-27: "is Ctrl+V
+  -- the program window's Ctrl+Enter: the game reads its keys from `UiText.Keyboard`, null while a field holds
+  the keys, so the two never both answer one press. **The code editor is the page's CodeMirror, on the site and in
+  the download alike** (`CodeMirrorBridge`; the TextMesh Pro field Unity's desktop build had was built and hidden behind it
+  until 2026-12-26), and answers the keys a writer reaches for (Part 14g, asked 2026-10-27: "is Ctrl+V
   taken?" -- it is the circuit's paste only while nothing is typed in): Ctrl+Z and
-  Ctrl+Y through the typing (`CodeDocument.UndoTyping`), Tab and Shift+Tab indenting
-  the lines by four spaces and Ctrl+/ commenting them (`CodeEdits`), Ctrl+S applying
-  as Ctrl+Enter does. TextMesh Pro's field had only Ctrl+A, C, V and X -- Tab typed a
-  tab and Ctrl+Z did nothing -- and the browser's CodeMirror had the rest but find;
-  it takes `@codemirror/search` now (Ctrl+F, Ctrl+D), and the keyboard map lists the
-  lot under IN THE CODE. **Code folds, in both builds alike** (5.1, Ahmad: "the +/- thing in code that expands and
+  Ctrl+Y through the typing, Tab and Shift+Tab indenting
+  the lines by four spaces and Ctrl+/ commenting them, Ctrl+S applying
+  as Ctrl+Enter does, Ctrl+F and Ctrl+D finding; the keyboard map lists the
+  lot under IN THE CODE. **Code folds** (5.1, Ahmad: "the +/- thing in code that expands and
   unexpands things"): a - or + in the margin by each line a block starts on -- a keyword's, `module` to `endmodule` and
-  `begin` to `end` among them, a bracket's of more than one line, a `/* */` or a run of `//` lines (`CodeFolds`; the
-  browser's `folds.js` held to the same answer by a fixture both builds' tests read) -- Ctrl+Shift+[ and ] folding and
+  `begin` to `end` among them, a bracket's of more than one line, a `/* */` or a run of `//` lines (`folds.js`, held
+  to a fixture) -- Ctrl+Shift+[ and ] folding and
   opening the block round the caret and Ctrl+Alt+[ and ] every block. A folded block shows on one line, `module ha ( …
-  endmodule`. On the desktop the field shows a folded view of the code (`FoldedView`) and every edit is taken back to the
-  code itself, so the document, its drafts and its undo never see a fold: text typed on a folded line lands where it
-  shows, a deletion that takes a fold's mark takes the block it hides, a place sent to inside a fold opens it, and the
-  margin keeps the code's own line numbers. CodeMirror's undo starts from the block's code
+  endmodule`, and the document, its drafts and its undo never see a fold. CodeMirror's undo starts from the block's code
   (`CodeMirrorBridge.Load`): put in as a change, it was a step of that undo, and Ctrl+Z
   after the first thing typed left the editor empty (the 14g browser smoke test). **In a browser the page's code editor
   counts as typing too** (`CodeMirrorBridge.Focused`, asked once a frame) -- its box,

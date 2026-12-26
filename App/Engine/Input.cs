@@ -197,28 +197,41 @@ namespace UnityEngine.EventSystems
         /// <summary>How much of the view's time may pass between a press and its second, less than a double-click has, and in one frame of it.</summary>
         private const double Within = 0.35, AFrame = 0.05;
 
+        /// <summary>More of that time than a double-click has, and how near two presses have to be to be one.</summary>
+        private const double Past = 0.45, Near = 8.0;
+
         private static double _sincePress = double.PositiveInfinity, _owed;
+        private static float _pressX, _pressY;
 
         /// <summary>
         /// The view counts a double-click on its own time, and a few slow frames can put its two presses too far apart, though the student
         /// was quick and the browser says so. So just after a press a slow frame passes less of that time, and the rest is given back once
-        /// the next press has come or is too late to be a second. Frames that keep up are never touched.
+        /// the next press has come or is too late to be a second. Frames that keep up are never touched. **And a press the browser counts
+        /// as a first is never a second**: a frame passes a third of a second at most, so after a longer one a click from before it was
+        /// taken for half of the double-click after it. Such a press passes what is missing.
         /// </summary>
         internal static double Held(double step)
         {
-            int clicks = 0;
+            Told press = default;
             foreach (Told told in Waiting)
                 if (told.What == What.Down)
                 {
-                    clicks = told.Clicks;
+                    press = told;
                     break;
                 }
 
+            int clicks = press.Clicks;
             if (_sincePress < Within)
             {
                 double most = clicks > 1 ? Within - _sincePress : clicks == 1 ? double.PositiveInfinity : AFrame;
                 _owed += step - Math.Min(step, most);
                 step = Math.Min(step, most);
+            }
+            if (clicks == 1 && _sincePress + step < Past && Math.Abs(press.X - _pressX) <= Near && Math.Abs(press.Y - _pressY) <= Near)
+            {
+                double missing = Past - _sincePress - step;
+                _owed = Math.Max(0.0, _owed - missing);
+                step += missing;
             }
             _sincePress += step;
             if (_sincePress >= Within && clicks < 2)
@@ -227,7 +240,11 @@ namespace UnityEngine.EventSystems
                 _owed = 0.0;
             }
             if (clicks > 0)
+            {
                 _sincePress = 0.0;
+                _pressX = press.X;
+                _pressY = press.Y;
+            }
             return step;
         }
 

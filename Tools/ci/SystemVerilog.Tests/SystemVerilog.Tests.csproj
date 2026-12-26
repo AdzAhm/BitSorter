@@ -3,8 +3,7 @@
   <!--
     The tests of BitSorter 5.0's SystemVerilog layer: its 4-state values and operators first, its
     lexer, parser and printer as later parts add them. They need nothing but the layer itself, so
-    they live here and run under dotnet, in CI and locally in seconds; Unity builds the layer too,
-    which proves its compiler accepts it.
+    they live here and run under dotnet, in CI and locally in seconds.
 
     ReferenceVec is a second, deliberately slow implementation of every operator, written bit by bit
     from the standard's own tables, that the fast one is held to on random values.

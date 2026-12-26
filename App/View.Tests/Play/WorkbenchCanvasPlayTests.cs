@@ -1674,6 +1674,45 @@ namespace BitSorter.PlayMode.Tests
         }
 
         /// <summary>
+        /// A click, the computer standing still for a second, and then a double-click: the click before it is no part of it. The view's
+        /// time takes a third of a second for such a frame, so the three were counted as a double-click and a click, and the second
+        /// press of the double-click took the keyboard from the field the first had opened (found on Windows in 6.1.0).
+        /// </summary>
+        [UnityTest]
+        public IEnumerator AClickBeforeTheComputerStoodStill_IsNoPartOfTheDoubleClickAfterIt()
+        {
+            yield return TestScene.Load();
+            yield return OpenTheReference();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            GatePart and = Top(workbench).Parts.OfType<GatePart>().Single(g => g.Kind == BitSorter.Sim.GateKind.And && g.Fall == 3);
+            Vector2 at = workbench.ScreenPointOf(MiddleOf(workbench, and.Id));
+            Move(_mouse.position, at);
+            yield return null;
+
+            void Click(int count)
+            {
+                UnityEngine.EventSystems.InputState.Pressed(at.x, Screen.height - at.y, 0, count, 0);   // counted as the browser counts them
+                UnityEngine.EventSystems.InputState.Released(at.x, Screen.height - at.y, 0, 0);
+            }
+
+            Click(1);
+            yield return null;
+            Running.Frame(1.0);
+            yield return null;
+            Click(1);
+            yield return null;
+            Assert.IsFalse(UiText.Typing, "one click, a second after the last, opens nothing");
+            for (int frame = 0; frame < 6; frame++)
+                yield return null;
+            Click(2);
+            yield return null;
+            yield return null;
+            yield return null;
+            Assert.IsNotNull(workbench.Inspection, "the double-click inspects the AND");
+            Assert.IsTrue(UiText.Typing, "and leaves its field with the keyboard");
+        }
+
+        /// <summary>
         /// The plan's exit for Part 10c, its first half, docked (Part 11b-2): a double-click on the reference's AND puts
         /// the keyboard in the inspector's bar, a new rise typed and Enter make it -- one step -- and the run is played
         /// again with it. A width the document forbids is refused in the bar, in its words, and REVERT puts it back.

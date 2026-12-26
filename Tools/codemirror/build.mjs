@@ -1,5 +1,5 @@
 // Bundles src/bitsorter-code.js and the CodeMirror packages it imports into one file, App/page/codemirror.js,
-// which Unity puts at the head of a browser build's code: the editor ships with the game and is never fetched at run time.
+// the page's code editor, on the site and in the download: it ships with BitSorter and is never fetched at run time.
 // Its header names every package bundled, its version and its licence, as the MIT licence asks.
 
 import { build } from "esbuild";

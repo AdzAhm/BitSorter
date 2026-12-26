@@ -460,9 +460,7 @@ namespace TMPro
         public float scrollSensitivity { get; set; } = 1f;
         public Color caretColor { get; set; }
         public bool customCaretColor { get; set; }
-        public int caretWidth { get; set; } = 1;
         public Color selectionColor { get; set; }
-        public Func<string, int, char, char> onValidateInput { get; set; }
         public UnityEvent<string> onValueChanged { get; } = new UnityEvent<string>();
         public UnityEvent<string> onEndEdit { get; } = new UnityEvent<string>();
         public bool isFocused { get; private set; }
