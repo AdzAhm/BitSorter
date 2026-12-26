@@ -38,73 +38,6 @@ namespace BitSorter.ViewModel.Tests
         }
 
         /// <summary>
-        /// The typing's own history (Part 14g): a burst of typing is one step back, an edit of whole lines one of its own, a
-        /// step forward again after, and what it comes to applies once it pauses, as typing does; an undo of the document
-        /// starts it afresh.
-        /// </summary>
-        [Test]
-        public void CtrlZInTheEditor_StepsBackThroughTheTyping_ABurstAStep_AndAppliesAsTypingDoes()
-        {
-            WorkbenchSession session = Inside();
-            CodeDocument code = session.Code;
-            string start = code.Text;
-            Assert.IsFalse(code.CanUndoTyping, "nothing typed yet");
-
-            code.Type(start + "// a", 0);
-            code.Type(start + "// ab", 300);
-            code.Type(start + "// abc", 600);   // one burst
-            code.Type(start + "// abc d", 2000);   // after a pause: a step of its own
-            code.Edit(CodeEdits.Indent(code.Text, 0, 0).Text, 2100);
-            string indented = code.Text;
-
-            Assert.IsTrue(code.UndoTyping(2200));
-            Assert.AreEqual(start + "// abc d", code.Text, "the indent was a step of its own");
-            Assert.IsTrue(code.UndoTyping(2300));
-            Assert.AreEqual(start + "// abc", code.Text, "the pause made a step");
-            Assert.IsTrue(code.UndoTyping(2400));
-            Assert.AreEqual(start, code.Text, "the burst was one step");
-            Assert.IsFalse(code.UndoTyping(2500), "and nothing before it");
-
-            Assert.IsTrue(code.RedoTyping(2600));
-            Assert.AreEqual(start + "// abc", code.Text);
-            code.Type(start + "// abcX", 2700);
-            Assert.IsFalse(code.CanRedoTyping, "typing after a step back drops the steps forward");
-            Assert.AreNotEqual(indented, code.Text);
-
-            // What it comes to applies once it pauses, as typing does.
-            Assert.IsTrue(code.Frame(2700 + CodeDocument.PauseMilliseconds + 1));
-            Assert.AreEqual(start + "// abcX", code.Applied);
-            Assert.IsTrue(code.CanUndoTyping, "applying keeps the typing's history");
-
-            // The document undone under the editor: the text is not what the typing remembers.
-            Assert.IsTrue(session.Undo());
-            code.Frame(5000);
-            Assert.AreEqual(start, code.Text, "the editor follows the document");
-            Assert.IsFalse(code.CanUndoTyping, "and its typing starts afresh");
-        }
-
-        /// <summary>
-        /// A burst of typing that comes back to the text it began from -- a letter typed and taken out -- is no step: Ctrl+Z
-        /// passes over it rather than doing nothing and moving the caret (the 14g review).
-        /// </summary>
-        [Test]
-        public void ABurstThatComesBackToWhereItBegan_IsNoStep()
-        {
-            CodeDocument code = Inside().Code;
-            string start = code.Text;
-            code.Type(start + "x", 0);
-            code.Type(start, 200);
-            Assert.IsFalse(code.UndoTyping(300), "nothing to go back to: the text is where it began");
-            Assert.AreEqual(start, code.Text);
-
-            code.Type(start + "y", 2000);
-            code.Type(start + "yz", 4000);
-            code.Type(start + "y", 4100);
-            Assert.IsTrue(code.UndoTyping(4200));
-            Assert.AreEqual(start, code.Text, "the step back to \"y\", the text as it is, is passed over");
-        }
-
-        /// <summary>
         /// A written block opens as its drawing (Part 15h-4d: Ahmad wanted the drawing first, CODE a click away), and CODE
         /// shows its text, nothing drawn.
         /// </summary>
@@ -219,19 +152,6 @@ namespace BitSorter.ViewModel.Tests
             code.Revert();
             Assert.AreEqual(WorkbenchSamples.AdderSource, code.Text);
             Assert.IsFalse(code.HasErrors);
-        }
-
-        [Test]
-        public void AMarksPlace_IsAnOffsetInTheText()
-        {
-            WorkbenchSession session = Inside();
-            CodeDocument code = session.Code;
-            code.Type("ab\ncde\n\nf", 0);
-            Assert.AreEqual(0, code.OffsetOf(1, 1));
-            Assert.AreEqual(4, code.OffsetOf(2, 2));
-            Assert.AreEqual(6, code.OffsetOf(2, 99), "no further than its line's end");
-            Assert.AreEqual(7, code.OffsetOf(3, 1));
-            Assert.AreEqual(9, code.OffsetOf(9, 1), "a line past the end is the end");
         }
 
         /// <summary>

@@ -88,8 +88,7 @@ namespace BitSorter.ViewModel
         /// <summary>
         /// The keys of a written block's code while it has the keyboard (Part 14g): the editor's own, which no key of the
         /// workbench takes from it -- every one of those is dead while anything is typed in (<c>UiText</c>). Ctrl+V pastes
-        /// text there and parts only on the circuit. The browser's editor answers all of them; the desktop build's answers all
-        /// but the three said to be a browser's.
+        /// text there and parts only on the circuit. The page's CodeMirror answers all of them.
         /// </summary>
         public static readonly IReadOnlyList<KeyMapEntry> CodeKeys = new[]
         {
@@ -101,9 +100,9 @@ namespace BitSorter.ViewModel
             new KeyMapEntry("CLICK - OR +", "in the margin: fold a block to one line, or open it"),
             new KeyMapEntry("CTRL SHIFT [", "fold the block the caret is in; CTRL SHIFT ] opens it"),
             new KeyMapEntry("CTRL ALT [", "fold every block; CTRL ALT ] opens them all"),
-            new KeyMapEntry("ALT UP", "move the lines up, ALT DOWN down: in a browser"),
-            new KeyMapEntry("CTRL F", "find and replace: in a browser"),
-            new KeyMapEntry("CTRL D", "select the next match: in a browser"),
+            new KeyMapEntry("ALT UP", "move the lines up, ALT DOWN down"),
+            new KeyMapEntry("CTRL F", "find and replace"),
+            new KeyMapEntry("CTRL D", "select the next match"),
             new KeyMapEntry("ESC", "close find, then let the code go"),
         };
 

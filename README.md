@@ -193,8 +193,8 @@ new circuit shows a starter module, so NEW CIRCUIT, then CODE, is a circuit writ
 scratch. Code that does not read is kept as a draft, marked, and the circuit stays drawn
 until it does.
 
-Code is coloured as SystemVerilog, in the editor and the CODE tab alike, on the desktop and
-in a browser: keywords, numbers and strings, comments, and system tasks and operators each
+Code is coloured as SystemVerilog, in the editor and the CODE tab alike:
+keywords, numbers and strings, comments, and system tasks and operators each
 in a colour of the look in use, every one readable against the background. A **-** in the
 margin folds a block -- a module, a `begin … end`, a port list, a comment -- to one line, and
 **+** opens it; `Ctrl`+`Shift`+`[` and `]` do the same where the caret is.

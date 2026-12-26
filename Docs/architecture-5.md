@@ -5423,6 +5423,9 @@ and the CODE tab's listing on both builds wrote it all in the text's colour.
 decimals were there, as UNSIGNED and SIGNED; they are UNSIGNED DECIMAL and SIGNED DECIMAL now (`WaveRowMenu.Caption`), the
 menu's items widened to hold them, and a test measures that every radix's caption fits its item.
 
+*Since 2026-12-26 the desktop's half of this -- `CodeFolds`, `FoldedView` and the field -- is gone with the rest of the editor
+Unity's desktop build had: CodeMirror is the code editor everywhere, and `folds.js` alone says where code folds.*
+
 **As built in 5.1: code folding** (Ahmad, 2026-11-11, pointing at Notepad++'s margin: "the +/- thing in code that expands
 and unexpands things").
 - **Where code folds** (`CodeFolds`, the view-model's): every block of more than one line -- a keyword's, from its opening
