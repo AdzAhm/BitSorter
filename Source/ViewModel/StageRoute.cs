@@ -24,11 +24,25 @@ namespace BitSorter.ViewModel
         /// <summary>How many straight pieces a bend is drawn with: enough that none shows as a facet.</summary>
         private const int CornerSteps = 8;
 
+        /// <summary>
+        /// How many in a drawing of more than <see cref="ManyRoutes"/> wires, where the bends are most of what the page holds and
+        /// draws: a bend is a fifth of a pixel off its curve at the most, before the view is zoomed in.
+        /// </summary>
+        public const int FewCornerSteps = 4;
+
+        /// <summary>The most wires a drawing has with its bends drawn as finely as can be.</summary>
+        public const int ManyRoutes = 1000;
+
         private readonly Vec2[] _points;
         private readonly float[] _distances;
         private readonly Vec2[] _normals;
 
-        public StageRoute(params Vec2[] corners)
+        public StageRoute(params Vec2[] corners) : this(corners, CornerSteps)
+        {
+        }
+
+        /// <summary>A route whose every bend is drawn with <paramref name="steps"/> straight pieces.</summary>
+        public StageRoute(Vec2[] corners, int steps)
         {
             if (corners == null || corners.Length < 2)
                 throw new ArgumentException("A route needs at least two points.", nameof(corners));
@@ -56,9 +70,9 @@ namespace BitSorter.ViewModel
                 Vec2 entry = corner + (previous - corner) * (Arith.Min(CornerRadius, into * 0.5f) / into);
                 Vec2 exit = corner + (next - corner) * (Arith.Min(CornerRadius, outOf * 0.5f) / outOf);
 
-                for (int s = 0; s <= CornerSteps; s++)
+                for (int s = 0; s <= steps; s++)
                 {
-                    float u = s / (float)CornerSteps;
+                    float u = s / (float)steps;
                     Add(points, (1f - u) * (1f - u) * entry + 2f * (1f - u) * u * corner + u * u * exit);
                 }
             }
