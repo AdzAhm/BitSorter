@@ -223,6 +223,7 @@ namespace BitSorter.Sim
                 bool latched = LintLatches(scope, block) || block.Kind == ProcessKind.AlwaysLatch;
                 List<ProcessInfo> made = Made(p, kind);
                 made[0].Holds = latched;
+                LintList(p, block);
                 foreach (ProcessInfo info in made)
                     _instructions += info.Code.Length;   // the process and its forks' branches
                 return made;

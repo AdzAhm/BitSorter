@@ -30,6 +30,7 @@ namespace BitSorter.Sim.Tests
         private static readonly string[] DesignCodes =
         {
             ElaborationCodes.Undriven, ElaborationCodes.NeverRead, ElaborationCodes.SeveralDrivers, ElaborationCodes.Truncated,
+            ElaborationCodes.SharedVariable, ElaborationCodes.MissingFromList, ElaborationCodes.NoEdge,
         };
 
         [Test]
@@ -217,6 +218,78 @@ endmodule");
 endmodule");
 
             StringAssert.StartsWith("q is 4 bits, and {d[7], d[2:0], d[0]} is 5: its top 1 bit is dropped.", Said(e, ElaborationCodes.Truncated).Single().Message);
+        }
+
+        /// <summary>A register set in one block and reset in another, a student's usual way to it, and what is no such thing.</summary>
+        [Test]
+        public void AVariableTwoAlwaysBlocksWrite_IsSaid_AtTheSecond_NamingTheFirst()
+        {
+            Elaboration e = Elaborate(@"module top (input logic clk, rst, d, output logic q);
+    always_ff @(posedge clk) q <= d;
+    always_ff @(posedge rst) q <= 1'b0;
+endmodule");
+            Diagnostic said = Said(e, ElaborationCodes.SharedVariable).Single();
+            Assert.AreEqual(3, said.Location.Line);
+            StringAssert.StartsWith("q is written here and by the always_ff on line 2 too.", said.Message);
+            Assert.IsNotNull(e.Design, "a warning: it still runs");
+
+            Assert.AreEqual(1, Said(Elaborate(@"module top (input logic clk, input logic [1:0] a, b, input logic [7:0] d, output logic [7:0] q);
+    logic [7:0] m [0:3];
+    always_ff @(posedge clk) m[a] <= d;
+    always @(posedge clk) m[b] <= ~d;
+    assign q = m[a];
+endmodule"), ElaborationCodes.SharedVariable).Length, "a memory, once and not a word at a time");
+
+            Assert.AreEqual(1, Said(Elaborate(@"module top (input logic clk, input logic [2:0] i, input logic d, output logic [7:0] q);
+    always_ff @(posedge clk) q[i] <= d;
+    always_ff @(negedge clk) q[7] <= d;
+endmodule"), ElaborationCodes.SharedVariable).Length, "a bit picked as it runs may be the other's");
+        }
+
+        [Test]
+        public void BitsApart_AFirstValue_AndTwoPlainAlways_AreNotSaidShared()
+        {
+            foreach (string body in new[]
+            {
+                "always_ff @(posedge clk) q[3:0] <= d[3:0];\n always_ff @(posedge clk) q[7:4] <= d[7:4];",
+                "for (genvar i = 0; i < 8; i++) begin : g always_ff @(posedge clk) q[i] <= d[i]; end",
+                "initial q = 0;\n always_ff @(posedge clk) q <= d;",
+                "always @(posedge clk) q <= d;\n always @(negedge clk) q <= ~d;",
+                "always_ff @(posedge clk) begin q <= d; if (d[0]) q <= 0; end",
+            })
+                Assert.IsEmpty(Said(Elaborate("module top (input logic clk, input logic [7:0] d, output logic [7:0] q);\n " + body + "\nendmodule"),
+                    ElaborationCodes.SharedVariable), body);
+        }
+
+        [Test]
+        public void AListThatLeavesOutWhatIsRead_IsSaid_ButNotAFullOne_NorATestbenchs()
+        {
+            Diagnostic said = Said(Elaborate(@"module top (input logic a, b, c, output logic y);
+    always @(a) y = a & b | c;
+endmodule"), ElaborationCodes.MissingFromList).Single();
+            StringAssert.StartsWith("This always reads b and c, which are not in its list", said.Message);
+
+            foreach (string body in new[]
+            {
+                "always @(a or b or c) y = a & b | c;", "always @(a, b, c) y = a & b | c;", "always @* y = a & b | c;",
+                "always @(a) $display(\"%b %b\", a, b);", "always @(a) begin #1 y = b; end", "always @(posedge a) y = b;",
+                "always @(a) y = ~y;",
+            })
+                Assert.IsEmpty(Said(Elaborate("module top (input logic a, b, c, output logic y);\n " + body + "\nendmodule"), ElaborationCodes.MissingFromList), body);
+        }
+
+        [Test]
+        public void AResetWithNoEdge_InAClockedList_IsSaid()
+        {
+            Diagnostic said = Said(Elaborate(@"module top (input logic clk, rst, d, output logic q);
+    always_ff @(posedge clk or rst) if (rst) q <= 0; else q <= d;
+endmodule"), ElaborationCodes.NoEdge).Single();
+            Assert.AreEqual(2, said.Location.Line);
+            StringAssert.StartsWith("rst has no edge here", said.Message);
+
+            Assert.IsEmpty(Said(Elaborate(@"module top (input logic clk, rst, d, output logic q);
+    always_ff @(posedge clk or posedge rst) if (rst) q <= 0; else q <= d;
+endmodule"), ElaborationCodes.NoEdge));
         }
 
         /// <summary>

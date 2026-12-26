@@ -739,13 +739,13 @@ namespace BitSorter.Sim
                     ? Expr.Constant(LogicVec.AllX(info.Width, info.Signed))
                     : Expr.Read(info.Word((int)k), info.Width);
 
-            return Expr.WordOf(info.First, info.Depth, info.Width, WordOffset(BuildSelf(index.Index), info));
+            return Expr.WordOf(info.First, info.Depth, info.Width, WordOffset(BuildSelf(index.Index), info, TypeOf(index.Index).Signed));
         }
 
         /// <summary>Which word an index picks, counted from the memory's lowest.</summary>
-        private static Expr WordOffset(Expr index, MemoryInfo info)
+        private static Expr WordOffset(Expr index, MemoryInfo info, bool signed)
         {
-            Expr wide = Expr.Resize(index, Math.Max(index.Width, 32), false);
+            Expr wide = Expr.Resize(index, Math.Max(index.Width, 32), signed);
             return info.Lowest == 0 ? wide : Expr.Apply(BinaryOp.Subtract, wide, Expr.Constant(LogicVec.FromInt64(info.Lowest, wide.Width)));
         }
 
@@ -1365,15 +1365,15 @@ namespace BitSorter.Sim
 
             // A variable index: shift it to count from bit 0, then the engine's own bit-select -- or, for
             // an element of a packed array, a part-select an element wide.
-            Expr offset = OffsetFrom(BuildSelf(index.Index), type.Msb, type.Lsb);
+            Expr offset = OffsetFrom(BuildSelf(index.Index), type.Msb, type.Lsb, TypeOf(index.Index).Signed);
             return type.Element == null
                 ? Expr.Bit(target, offset)
                 : AsSigned(Expr.Part(target, offset, width, width), signed);
         }
 
-        private static Expr OffsetFrom(Expr index, int msb, int lsb)
+        private static Expr OffsetFrom(Expr index, int msb, int lsb, bool signed = false)
         {
-            Expr wide = Expr.Resize(index, Math.Max(index.Width, 32), false);
+            Expr wide = Expr.Resize(index, Math.Max(index.Width, 32), signed);
             if (msb >= lsb)
                 return lsb == 0 ? wide : Expr.Apply(BinaryOp.Subtract, wide, Expr.Constant(LogicVec.FromInt64(lsb, wide.Width)));
             return Expr.Apply(BinaryOp.Subtract, Expr.Constant(LogicVec.FromInt64(lsb, wide.Width)), wide);
@@ -1549,7 +1549,7 @@ namespace BitSorter.Sim
         /// one concatenation, as deep as its deepest part (<see cref="Expr.Concat(IReadOnlyList{Expr})"/>, the Part 16d sweep).
         /// </summary>
         private static Expr Joined(List<Expr> parts) =>
-            parts.Count == 0 ? null : parts.Count == 1 ? parts[0] : Expr.Concat(parts);
+            parts.Count == 0 ? null : parts.Count == 1 ? Expr.WithSignedness(parts[0], false) : Expr.Concat(parts);
 
         private Expr BuildBinary(BinaryExpression b, int width, bool signed)
         {
@@ -3165,7 +3165,7 @@ namespace BitSorter.Sim
                     Expr i = BuildSelf(index.Index);
                     if (Failed)
                         return false;
-                    word = WordOffset(i, memory);
+                    word = WordOffset(i, memory, TypeOf(index.Index).Signed);
                     signal = WordEntry(m, memory.First);
                     picked = memory;
                 }
@@ -3243,7 +3243,7 @@ namespace BitSorter.Sim
             if (inner.Whole && type.Element == null)
             {
                 // A bit of a whole vector: an index outside it writes nothing, which the engine sees to.
-                place = inner.Moved(OffsetFrom(i, type.Msb, type.Lsb), 1, element);
+                place = inner.Moved(OffsetFrom(i, type.Msb, type.Lsb, TypeOf(index.Index).Signed), 1, element);
                 return true;
             }
 
@@ -3314,7 +3314,7 @@ namespace BitSorter.Sim
                     if (inner.Whole && type.Element == null && descending)
                     {
                         // Part of a whole vector: bits past its ends are not written, which the engine sees to.
-                        Expr offset = OffsetFrom(baseExpr, type.Msb, type.Lsb);
+                        Expr offset = OffsetFrom(baseExpr, type.Msb, type.Lsb, TypeOf(range.Left).Signed);
                         if (!up)
                             offset = Expr.Apply(BinaryOp.Subtract, offset, Expr.Constant(LogicVec.FromInt64(w - 1, offset.Width)));
                         place = inner.Moved(offset, (int)w, slice);
