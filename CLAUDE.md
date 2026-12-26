@@ -784,9 +784,13 @@ assembler here.
   whole) -- and, past 400 wires following it, carries along unrouted, with no bends, a
   wire between two of them (`CanvasEditor.RoutedUpTo`; the 16d sweep: all of a
   thousand-part drawing dragged was half a second a step), never on a drag of a few,
-  where a wire carried ran through what it passed over; and a route tried asks only what lies on its own lines, the
-  tries nearest the best asked first (`WireObstacles`, `WireGeometry.Avoiding`) -- every route as it was, held to the character on fifty
-  drawings. In a browser, a drawing slow to draw again says once a run that the
+  where a wire carried ran through what it passed over; and a route tried asks only what lies on its own lines
+  (`WireObstacles`, `WireGeometry.Avoiding`). **A layout makes its wires' ways with its parts' places** (2026-12-26, Ahmad: "Yes
+  lets do those"; `LayeredLayout`, `.10x/adrs/005-*`): an import, TIDY and the drawing of code each keep room for every wire
+  among the parts, so none runs through a part or along another net's (`LaidWireTests` holds every sample and exercise answer to it),
+  and opening routes nothing: 4,000 gates open in under 4 seconds in a browser, not 11. The way is kept with the wire (`Route.Laid`, `laid` in the
+  save) and holds while both its pins stand where it ends and no part is put on it; past that the wire finds its own, and a save from
+  before has none, so its circuit looks as it did. A drawing of over 1,000 wires has its bends drawn with fewer points (`StageRoute`). In a browser, a drawing slow to draw again says once a run that the
   desktop version is faster (`DesktopHint`). **A double-click on a part or a wire, or Enter
   with one selected, puts the keyboard in its inspector** (Part 10c): the side panel,
   every field two to a row and the part's line under them (a gate's rise is Tpdlh, its fall Tpdhl), following the selection.

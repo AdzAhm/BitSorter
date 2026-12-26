@@ -1672,6 +1672,8 @@ gesture of the brief's D3 and D4 is on the canvas.
   ends; and with nothing clear it stays the automatic route. Wires are routed in the module's order, each clear of
   those before it, so a wire added never moves one already there. A wire being drawn keeps clear of the same
   things (`WireDraft.PathTo`), so it is made where it was drawn. A route the student bent keeps its bends.
+  **Since 2026-12-26 this is the way of a wire with no way laid** -- one drawn by hand, or one whose part was moved; a
+  drawing laid out has its wires' ways made with it (`.10x/adrs/005-*`, and "The wires laid with the parts" below).
 - **The ports' rows keep the layout's order** (`WaveList.FollowPorts`): top to bottom, then left to right, which is
   the order the rows come back in when a circuit is opened again, since the layout alone makes them then. A port
   placed was given a row at the end, so a half adder built a, b, then y and z read a, b, y, z, and a, y, b, z after
@@ -3421,6 +3423,15 @@ the slower of the two, and it was made more than once an edit.
 - **And only where it could be clear** (2026-12-24, `WireObstacles.Reach`): a route runs along its two pins' lines to where it
   turns, so nothing past the first thing in its way on either is tried. The route is the one trying everything found, to the bit
   (`RouteSearchTests`); a drawing of 4,004 parts routes in 0.8 s where it took 13.7.
+- **The wires laid with the parts** (2026-12-26, `.10x/adrs/005-*`): opening routed every wire by search, 9 of the 11 seconds
+  4,000 gates took in a browser, and wires that found nothing clear ran through parts all the same. Now `LayeredLayout` gives
+  each net a line of its own through every column it passes, ordered among the parts and kept straight, and a track up or
+  down in each gap; past 25,000 lines the nets that go furthest take lanes over and under the drawing. A register outside any
+  loop stands in line as a gate does (`Loops`), what hangs together moves as one (`Gather`), and empty bands are closed
+  (`Close`). The way is `Route.Laid`, saved as `laid`. The search (`WireSearch`) is left for a wire with no way that holds,
+  looks less far, and so no longer finds every route it did: the paragraphs here that say so are how it was before.
+  Over the everyday drawings: wires over others 3,688 to 0, through parts 2,233 to 0, crossings 144,835 to 26,183, with
+  27,362 bends for 19,476 and an eighth more wire. `DrawingFaults` counts the faults and `LaidWireTests` allows none.
 - **Every route is as it was**: a dump of every wire's points and every junction, over every sample, adders of 4, 16 and
   64 bits, every exercise's solution and the oracle's designs -- fifty drawn modules -- is the same to the character before
   and after, and the reference shots to the pixel.
@@ -3758,7 +3769,7 @@ instances inside written code stepped into, and GATES opening its small operator
   - **Every wire on a signal's net is named for the signal**, so the drawing finds its values by name as any drawing
     does; and the drawing remembers which netlist net each wire carries.
 - **`LayeredLayout`**: columns by the longest way in from the inputs, a register a column past what gives it its next
-  value and its loop back drawn round, the outputs last. Within a column, parts are ordered by the mean place of what
+  value and its loop back drawn round -- one in no loop in line, as a gate is, since 2026-12-26 -- the outputs last. Within a column, parts are ordered by the mean place of what
   they link to, down and up six times, and each stands level with what feeds it where it fits. The same netlist draws
   the same every time.
 - **The workbench**: DRAWING, at the right of the code's top strip over a written module's code, shows the
