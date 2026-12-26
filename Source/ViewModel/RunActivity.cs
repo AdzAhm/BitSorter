@@ -28,7 +28,7 @@ namespace BitSorter.ViewModel
                 SignalTrack track = model.TrackOf(signal);
                 for (int i = 1; track != null && i < track.Count; i++)
                 {
-                    long time = track[i].Time;
+                    long time = track.TimeOf(i);
                     if (time < 0 || time > model.End)
                         continue;
                     into[Math.Min(into.Length - 1, (int)((double)time / model.End * into.Length))]++;

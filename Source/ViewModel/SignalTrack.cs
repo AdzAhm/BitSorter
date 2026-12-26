@@ -7,7 +7,7 @@ namespace BitSorter.ViewModel
 {
     /// <summary>
     /// One signal's settled changes -- the last of each time step, repeats dropped, what a waveform
-    /// shows -- grown as the run grows, each with its text.
+    /// shows -- grown as the run grows, each with its text once that is asked for.
     /// </summary>
     /// <remarks>
     /// <see cref="History.SettledChanges"/> answers the same question for a finished run, but builds a
@@ -23,14 +23,22 @@ namespace BitSorter.ViewModel
     /// **The one step that can go on is the one a <c>$stop</c> suspended** (Part 9b-3): running on carries
     /// it on at the same time, so a change can come at the time of the last one read. It then replaces
     /// what the step had settled on, as the one-shot list would have it.
+    ///
+    /// **It keeps where each settled change is in the history, not a copy**, and writes a value out only when something
+    /// shows it: a run of 100,000 cycles has over a million, and a screen shows a few hundred.
     /// </remarks>
     public sealed class SignalTrack
     {
         private readonly History _history;
         private readonly SignalId _signal;
         private readonly Func<LogicVec, string> _text;
-        private readonly List<ValueChange> _settled = new List<ValueChange>(4);
-        private readonly List<string> _texts = new List<string>(4);
+
+        /// <summary>The settled changes, each by its place among the signal's changes.</summary>
+        private int[] _settled = new int[4];
+        private int _count;
+
+        /// <summary>Their texts, null where none has been asked for.</summary>
+        private string[] _texts = Array.Empty<string>();
 
         /// <summary>How many raw changes have been read.</summary>
         private int _read;
@@ -43,12 +51,23 @@ namespace BitSorter.ViewModel
         }
 
         /// <summary>How many settled changes it has, its starting value included.</summary>
-        public int Count => _settled.Count;
+        public int Count => _count;
 
-        public ValueChange this[int index] => _settled[index];
+        public ValueChange this[int index] => _history.Change(_signal, At(index));
+
+        /// <summary>When a settled change was.</summary>
+        public long TimeOf(int index) => _history.ChangeTime(_signal, At(index));
+
+        private int At(int index) => index < _count ? _settled[index] : throw new ArgumentOutOfRangeException(nameof(index));
 
         /// <summary>A settled change's value as the workbench writes it.</summary>
-        public string Text(int index) => _texts[index];
+        public string Text(int index)
+        {
+            int at = At(index);
+            if (index >= _texts.Length)
+                Array.Resize(ref _texts, _settled.Length);
+            return _texts[index] ?? (_texts[index] = _text(_history.Change(_signal, at).Value));
+        }
 
         /// <summary>
         /// The first place the last <see cref="Grow"/> gave another change than it had -- a step a <c>$stop</c> suspended,
@@ -74,32 +93,34 @@ namespace BitSorter.ViewModel
             int i = _read;
             for (; i < count; i++)
             {
-                ValueChange change = _history.Change(_signal, i);
-                if (change.Time > upTo)
+                long time = _history.ChangeTime(_signal, i);
+                if (time > upTo)
                     break;
 
                 // The last of its time: the next change is at a later time, or there is none yet --
                 // and none can come at this time any more, since its step is finished.
-                bool lastOfItsTime = i == count - 1 || _history.Change(_signal, i + 1).Time != change.Time;
+                bool lastOfItsTime = i == count - 1 || _history.ChangeTime(_signal, i + 1) != time;
                 if (!lastOfItsTime)
                     continue;
 
                 // A step a $stop suspended, carried on: what it settles on now replaces what it had.
-                int last = _settled.Count - 1;
-                if (last >= 0 && _settled[last].Time == change.Time)
+                int last = _count - 1;
+                if (last >= 0 && TimeOf(last) == time)
                 {
-                    _settled.RemoveAt(last);
-                    _texts.RemoveAt(last);
+                    _count = last;
+                    if (last < _texts.Length)
+                        _texts[last] = null;
                     changed = true;
                     if (RewroteFrom < 0 || last < RewroteFrom)
                         RewroteFrom = last;
                 }
 
-                if (_settled.Count > 0 && _settled[_settled.Count - 1].Value.Equals(change.Value))
+                if (_count > 0 && _history.SameValue(_signal, _settled[_count - 1], i))
                     continue;
 
-                _settled.Add(change);
-                _texts.Add(_text(change.Value));
+                if (_count == _settled.Length)
+                    Array.Resize(ref _settled, _count * 2);
+                _settled[_count++] = i;
                 changed = true;
             }
 
@@ -114,12 +135,12 @@ namespace BitSorter.ViewModel
         public int IndexAt(double time)
         {
             long step = (long)Math.Floor(time + 1e-9);
-            int low = 0, high = _settled.Count - 1, found = 0;
+            int low = 0, high = _count - 1, found = 0;
 
             while (low <= high)
             {
                 int mid = (low + high) >> 1;
-                if (_settled[mid].Time <= step) { found = mid; low = mid + 1; }
+                if (TimeOf(mid) <= step) { found = mid; low = mid + 1; }
                 else high = mid - 1;
             }
 
@@ -129,12 +150,12 @@ namespace BitSorter.ViewModel
         /// <summary>The last settled change at or before <paramref name="time"/> exactly, or -1: where a gate's flash starts from.</summary>
         public int LastAtOrBefore(double time)
         {
-            int low = 0, high = _settled.Count - 1, found = -1;
+            int low = 0, high = _count - 1, found = -1;
 
             while (low <= high)
             {
                 int mid = (low + high) >> 1;
-                if (_settled[mid].Time <= time) { found = mid; low = mid + 1; }
+                if (TimeOf(mid) <= time) { found = mid; low = mid + 1; }
                 else high = mid - 1;
             }
 
@@ -145,14 +166,14 @@ namespace BitSorter.ViewModel
         public long? NextEdgeAfter(long time)
         {
             int i = LastAtOrBefore(time) + 1;
-            return i < _settled.Count ? _settled[i].Time : (long?)null;
+            return i < _count ? TimeOf(i) : (long?)null;
         }
 
         /// <summary>The last settled change before <paramref name="time"/>, at a time after 0: the previous edge.</summary>
         public long? LastEdgeBefore(long time)
         {
             int i = LastAtOrBefore(time - 1);
-            return i >= 1 ? _settled[i].Time : (long?)null;
+            return i >= 1 ? TimeOf(i) : (long?)null;
         }
     }
 }
