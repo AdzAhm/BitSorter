@@ -95,6 +95,7 @@ namespace BitSorter.ViewModel
             new KeyMapEntry("CTRL ENTER", "apply the code now; it applies itself when typing pauses"),
             new KeyMapEntry("CTRL S", "apply it now, as saving would"),
             new KeyMapEntry("CTRL Z", "undo the typing; CTRL Y or CTRL SHIFT Z redoes it"),
+            new KeyMapEntry("CTRL SPACE", "suggest words and names; TAB or ENTER takes one"),
             new KeyMapEntry("TAB", "indent the lines by four spaces; SHIFT TAB outdents"),
             new KeyMapEntry("CTRL /", "comment the lines out, or back in"),
             new KeyMapEntry("CLICK - OR +", "in the margin: fold a block to one line, or open it"),
@@ -102,7 +103,7 @@ namespace BitSorter.ViewModel
             new KeyMapEntry("CTRL ALT [", "fold every block; CTRL ALT ] opens them all"),
             new KeyMapEntry("ALT UP", "move the lines up, ALT DOWN down"),
             new KeyMapEntry("CTRL F", "find and replace"),
-            new KeyMapEntry("CTRL D", "select the next match"),
+            new KeyMapEntry("CTRL D", "select the next match too, and write in both"),
             new KeyMapEntry("ESC", "close find, then let the code go"),
         };
 

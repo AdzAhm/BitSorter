@@ -511,6 +511,76 @@ const tests = {
     await p.waitForTimeout(200);
     check('Escape lets the code go', await p.evaluate(() => !document.activeElement.closest('.cm-editor')));
   },
+  // Written as a programmer writes it: suggestions, brackets that close themselves, an else under its if, several carets.
+  async 'writing code with suggestions'(p) {
+    await press(p, 'WRITTEN ADDER');
+    await p.waitForTimeout(400);
+    await p.mouse.click(1357, 203, { delay: 40 }); // CODE
+    const code = () => p.evaluate(() => window.BitSorterCode.getText());
+    const list = p.locator('.cm-tooltip-autocomplete'), lit = () => p.locator('.cm-tooltip-autocomplete li[aria-selected]').innerText();
+    // The list for this word: the last word's stays, greyed out and taking no key, until it is ready.
+    const shown = () => p.locator('.cm-tooltip-autocomplete:not(.cm-tooltip-autocomplete-disabled)').waitFor({ timeout: 5000 }).then(() => p.waitForTimeout(150));
+    const line = p.locator('.cm-line');
+    await line.first().waitFor({ timeout: 5000 });
+    // The code is a box the page lays over everything the view draws: it must leave the window's edge, and the arrows on it, in sight.
+    const under = await p.evaluate(() => {
+      const box = document.getElementById('bitsorter-code').getBoundingClientRect();
+      const arrows = [...document.querySelectorAll('#shell .b')].map((b) => b.getBoundingClientRect()).filter((r) => r.width > 4 && r.width < 20 && r.height > 20 && r.height < 50);
+      return { arrows: arrows.length, covered: arrows.filter((r) => r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom).length };
+    });
+    check('the code covers neither side panel\'s arrow', under.arrows === 2 && under.covered === 0, JSON.stringify(under));
+    const whole = await code(), tall = await p.evaluate(() => document.getElementById('bitsorter-code').style.height);
+    await line.nth(5).click(); // ");", its header's last
+    await p.keyboard.press('End');
+    await p.keyboard.type('\nlogic tally;\nassign tall');
+    await shown(); // so that a list is up as the next word is begun
+    await p.keyboard.type('y = ');
+    await p.keyboard.type('c');
+    await shown();
+    check('a name of the code is suggested, with what it is', /^c(in|out|arry)?[\s\S]*logic/.test(await lit()), await lit());
+    await picture(p, 'suggested');
+    await p.keyboard.press('Escape');
+    check('Escape shuts the suggestions and no more', !(await list.count()) && await p.evaluate(() => window.BitSorterCode.focused()));
+    await p.keyboard.press('Backspace');
+    await p.keyboard.type('1;\nalways_c');
+    await shown();
+    await p.keyboard.press('Tab');
+    check('Tab writes the block', /\n {4}always_comb begin\n {8}\n {4}end/.test(await code()), await code());
+    await p.keyboard.press('Control+z');
+    check('and one Ctrl+Z takes it out', !/always_comb begin\n {8}\n {4}end/.test(await code()), await code());
+    await line.first().click();
+    await p.keyboard.press('Control+a');
+    await p.keyboard.type('module m(\ninput logic a, b,\noutput logic y\n);\nalways_comb\nif (a)\ny = b;\nelse\ny = 0;\nendmodule');
+    check('a module typed straight through is laid out right', (await code()) === 'module m(\n    input logic a, b,\n    output logic y\n);\n    always_comb\n        if (a)\n            y = b;\n        else\n            y = 0;\nendmodule', await code());
+    await p.locator('.cm-line').nth(6).click();
+    await p.keyboard.press('Home');
+    for (let i = 0; i < 2; i++) await p.keyboard.press('Control+d');
+    await p.keyboard.type('q');
+    check('Ctrl+D writes in both places', (await code()).match(/\bq\b/g)?.length === 2, await code());
+    // From the block's own code, which has no fault, once the box has its whole height back: with a fault listed already it
+    // may stay as it is.
+    await p.keyboard.press('Control+a');
+    await p.keyboard.insertText(whole);
+    await p.waitForFunction((h) => document.getElementById('bitsorter-code').style.height === h, tall, { timeout: 5000 });
+    await answered(p);
+    // The faults listed under the code take room from it: the line being typed stays in sight, looked at as soon as the
+    // box is made shorter, since a frame later it had come back and only flickered.
+    await p.evaluate(() => {
+      const api = window.BitSorterCode, lay = api.place;
+      window.laid = [];
+      api.place = (...where) => {
+        lay(...where);
+        const caret = document.querySelector('.cm-cursor-primary')?.getBoundingClientRect(), room = document.querySelector('.cm-scroller').getBoundingClientRect();
+        window.laid.push({ caret: caret && [caret.top, caret.bottom], room: [room.top, room.bottom], in: !!caret && caret.top >= room.top && caret.bottom <= room.bottom + 1 });
+      };
+    });
+    await p.keyboard.press('Control+End');
+    await p.keyboard.type('\n'.repeat(30) + 'nonsense');
+    await p.waitForFunction(() => window.laid.length > 0, undefined, { timeout: 5000 });
+    await answered(p);
+    const laid = await p.evaluate(() => window.laid);
+    check('the line typed stays in sight as its fault is listed', laid.every((l) => l.in), JSON.stringify(laid));
+  },
   async 'a processor'(p) {
     await press(p, 'PIPELINED RISC-V');
     check('it opens', await sees(p, /^PROGRAM: SUM/, 20000));

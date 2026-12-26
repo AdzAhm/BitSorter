@@ -174,7 +174,10 @@ you fix it or press **REVERT**. (A browser runs nothing as its tab closes, so th
 you typed in the last two seconds before closing it may not be kept.) **Ctrl+Z** and
 **Ctrl+Y** undo and redo the typing, **Tab** and **Shift+Tab** indent and outdent by four
 spaces, and **Ctrl+/** comments lines out or back in. In a browser **Ctrl+F** finds and replaces and **Ctrl+D**
-selects the next match. While you type, none of the workbench's own keys act.
+selects the next match too, to write in both. **Suggestions** come up as you type: SystemVerilog's
+words, whole blocks such as `always_ff`, and the names your code declares, each with what it is.
+**Tab** or **Enter** takes one, **Escape** shuts them and **Ctrl+Space** asks for them. Brackets
+close themselves. While you type, none of the workbench's own keys act.
 
 The classic first slips are answered with what to write instead: an `assign` inside an
 `always`, `logic s[1:0]` used as a bus, an `if`, `for` or `case` on a signal outside an

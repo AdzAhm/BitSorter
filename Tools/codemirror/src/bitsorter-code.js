@@ -3,15 +3,16 @@
 // never reaches into the game. Bundled by build.mjs into App/page/codemirror.js.
 
 import { EditorState, Compartment } from "@codemirror/state";
-import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, highlightSpecialChars } from "@codemirror/view";
-import { defaultKeymap, history, historyKeymap, indentWithTab, redo } from "@codemirror/commands";
-import { StreamLanguage, bracketMatching, indentOnInput, indentUnit, codeFolding, foldGutter, foldKeymap } from "@codemirror/language";
-import { verilog } from "@codemirror/legacy-modes/mode/verilog";
+import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars } from "@codemirror/view";
+import { defaultKeymap, history, historyKeymap, indentWithTab, redo, simplifySelection } from "@codemirror/commands";
+import { bracketMatching, codeFolding, foldGutter, foldKeymap } from "@codemirror/language";
 import { setDiagnostics, lintGutter } from "@codemirror/lint";
 import { search, searchKeymap, searchPanelOpen, closeSearchPanel } from "@codemirror/search";
 import { blockState, gameText } from "./game-text.js";
 import { lookIn, restyled } from "./theme.js";
 import { verilogFolds } from "./folds.js";
+import { suggesting } from "./suggest.js";
+import { writing } from "./writing.js";
 
 const state = {
   host: null,         // the box over the canvas
@@ -42,6 +43,14 @@ function layOut() {
   state.host.style.width = Math.max(0, p.width * sx) + "px";
   state.host.style.height = Math.max(0, p.height * sy) + "px";
   state.host.style.fontSize = Math.max(1, p.font * sy) + "px";
+}
+
+/** Whether the editor has the keyboard and its caret is where it can be seen. */
+function caretInSight() {
+  if (!state.view || !state.view.hasFocus)
+    return false;
+  const caret = state.view.coordsAtPos(state.view.state.selection.main.head), room = state.view.scrollDOM.getBoundingClientRect();
+  return !!caret && caret.bottom > room.top && caret.top < room.bottom;
 }
 
 const api = {
@@ -87,6 +96,8 @@ const api = {
         run: (view) => {
           if (searchPanelOpen(view.state))
             return closeSearchPanel(view);
+          if (simplifySelection(view))   // several carets are one again
+            return true;
           state.escaped = true;
           view.contentDOM.blur();
           return true;
@@ -97,14 +108,12 @@ const api = {
     const look = lookIn(state.theme, state.colours);
     state.extensions = [
       ours,
-      lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), drawSelection(),
-      indentOnInput(), bracketMatching(), highlightActiveLine(), lintGutter(),
+      lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(),
+      writing, suggesting, bracketMatching(), highlightActiveLine(), lintGutter(),
       // Folding (5.1): the +/- in the margin, as the desktop's editor has it, by the same rules (folds.js).
       verilogFolds, codeFolding({ placeholderText: "…" }), foldGutter({ markerDOM: foldMarker }),
-      indentUnit.of("    "), EditorState.tabSize.of(4),
       search({ top: true }),
       keymap.of([indentWithTab, ...searchKeymap, ...foldKeymap, ...defaultKeymap, ...historyKeymap]),
-      StreamLanguage.define(verilog),
       look,
       state.locked.of(EditorState.readOnly.of(false)),
       EditorView.updateListener.of((update) => {
@@ -125,7 +134,14 @@ const api = {
       state.watched = canvas;
       new ResizeObserver(layOut).observe(canvas);
     }
+    const kept = caretInSight();
     layOut();
+    // Made shorter, as by a fault listed under it, the box went over the line being typed (2026-12-26).
+    if (kept) {
+      const head = state.view.state.selection.main.head;
+      state.view.dispatch({ effects: EditorView.scrollIntoView(head) });
+      state.view.coordsAtPos(head);   // asking where it is scrolls it now, not in the next frame, which showed as a flicker
+    }
   },
 
   show(shown) {

@@ -32,7 +32,13 @@ namespace BitSorter.View
         /// <summary>Room left along the top for the breadcrumb, which the shell draws over the window's top-left corner.</summary>
         private const float TopStrip = 46f;
 
-        private const float ListLeft = 94f, Pad = 10f, ProblemHeight = 26f, RevertWidth = 110f, ButtonHeight = 32f;
+        /// <summary>
+        /// Room left round the code for the window's own edge and the side panels' arrows that stand on it: the code is a box
+        /// the page lays over everything the view draws, and it hid the edge and cut both arrows in half (Ahmad, 2026-12-26).
+        /// </summary>
+        private const float Edge = 6f;
+
+        private const float Pad = 10f, ProblemHeight = 26f, RevertWidth = 110f, ButtonHeight = 32f;
 
         /// <summary>
         /// The room kept at the top strip's right end for the panel's DRAWING switch (Part 15h-4): over the strip, not the code,
@@ -362,8 +368,8 @@ namespace BitSorter.View
             float problems = ProblemRows() * ProblemHeight + (ProblemRows() > 0 ? Pad : 0f);
             WorkbenchPanel.TopLeft(_status.rectTransform, new Vector2(Pad, 8f), new Vector2(Mathf.Max(0f, size.x - 2f * Pad - RevertWidth - Pad - SwitchRoom - (_keepsLockRoom ? LockRoom : 0f)), ButtonHeight));
             WorkbenchPanel.TopLeft((RectTransform)_revert.transform, new Vector2(size.x - Pad - RevertWidth - SwitchRoom - (_keepsLockRoom ? LockRoom : 0f), 8f), new Vector2(RevertWidth, ButtonHeight));
-            WorkbenchPanel.TopLeft(_body, new Vector2(0f, TopStrip), new Vector2(size.x, Mathf.Max(0f, size.y - TopStrip - problems)));
-            WorkbenchPanel.TopLeft(_problems, new Vector2(ListLeft, size.y - problems), new Vector2(Mathf.Max(0f, size.x - ListLeft - Pad), problems));
+            WorkbenchPanel.TopLeft(_body, new Vector2(Edge, TopStrip), new Vector2(Mathf.Max(0f, size.x - 2f * Edge), Mathf.Max(0f, size.y - TopStrip - Mathf.Max(Edge, problems))));
+            WorkbenchPanel.TopLeft(_problems, new Vector2(Edge + Pad, size.y - problems), new Vector2(Mathf.Max(0f, size.x - 2f * (Edge + Pad)), problems));   // in line with the numbers it names
             for (int i = 0; i < _problemLabels.Count; i++)
                 WorkbenchPanel.TopLeft(_problemLabels[i].rectTransform, new Vector2(0f, i * ProblemHeight), new Vector2(_problems.sizeDelta.x, ProblemHeight));
         }
