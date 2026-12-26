@@ -61,3 +61,7 @@ Ahmad: "make sure nothing is still on". The field Unity's desktop build typed co
 CodeMirror, on the site and in the download alike. It went, with what only it used: `FoldedView`, `CodeFolds`, `CodeEdits` and
 `CodeDocument`'s history of the typing, which CodeMirror keeps. The fixture `folds.js` is held to stays.
 And 6.1.0's fault with a double-click after a freeze: `InputState.Held` holds the view's time to the browser's count of clicks both ways.
+
+## 6.2.0 (2026-12-26)
+Ahmad's choice of number, over 6.1.1, since it adds things: pull requests 200 to 205, the new wire
+drawing among them at Ahmad's word. The site and the Windows download go out together, at Ahmad's word ("No will make a new release"), so the site's number is right again.

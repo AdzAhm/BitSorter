@@ -14,18 +14,19 @@ back out again. It runs in a browser and as a download.
 
 https://github.com/user-attachments/assets/6a1562a4-2837-4ba8-ade4-51901979df2e
 
-Version 6.1.0.
+Version 6.2.0.
 
-**New in 6.1:** the RISC-V processors run your own machine code; all your work backs up to one
-file; an input is set beside the circuit; big circuits open much faster; and a security bug
-in 6.0.0 is fixed, so replace that download.
+**New in 6.2:** the code editor suggests words, blocks and names as you type; wires laid out for you
+keep clear of the parts and of each other; the time slider shows where the signals change; PARTS
+and the start page show pictures of what they open; and three common slips in `always` blocks
+are warned of.
 
 ## Where to run it
 
 | Version | Where |
 | --- | --- |
 | **BitSorter, in a browser** | [GitHub Pages](https://adzahm.github.io/BitSorter/). Nothing to install, no account. |
-| **BitSorter 6.1, on Windows** | [The latest release](https://github.com/AdzAhm/BitSorter/releases/latest), one program in a zip. Faster than the browser, and for bigger designs. |
+| **BitSorter 6.2, on Windows** | [The latest release](https://github.com/AdzAhm/BitSorter/releases/latest), one program in a zip. Faster than the browser, and for bigger designs. |
 
 **Want to help?** Bug reports, exercise ideas and code are all welcome.
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to open an issue, fork the project

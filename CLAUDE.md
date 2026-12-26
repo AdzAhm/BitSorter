@@ -28,7 +28,7 @@ branch made from `main` for it.
 unity/ things that are not needed from the project"; `.10x/adrs/001-*` and `004-*`, `App/README.md`). Unity's project -- scenes,
 settings, packages, editor code, the browser template, the tests only the editor could run -- is in the `v5.1.0` tag and not
 here. Where a paragraph below tells a fault met in Unity, it is history kept for its lesson. **It was 6.0.0** (his choice of number,
-2026-12-25), and then **6.1.0** (the same day), on GitHub Pages and as a Windows download on its GitHub release (`Docs/release/6.1.0/notes.md`).
+2026-12-25), then **6.1.0** (the same day), and then **6.2.0** (2026-12-26), on GitHub Pages and as a Windows download on its GitHub release (`Docs/release/6.2.0/notes.md`).
  BitSorter was re-founded as a SystemVerilog simulator for the course, with the
 thirty levels kept as side *Exercises* (the brief's decisions, 2026-10-11).
 **`Docs/architecture-5.md` is the architecture, the data model and the parts --
