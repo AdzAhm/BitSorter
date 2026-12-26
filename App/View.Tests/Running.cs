@@ -35,6 +35,9 @@ public sealed class Running
     private static string _folder;
     private static double _now;
 
+    /// <summary>The time of the last frame, which the tests drive.</summary>
+    internal static double Now => _now;
+
     /// <summary>Whether the page is handed the drawings: not for a test that runs no frames, which would never send them.</summary>
     internal static bool Drawn = true;
 
@@ -371,13 +374,26 @@ namespace UnityEngine.InputSystem
             InputState.Moved(_x, _y, _held);
         }
 
+        private static double _pressedAt = double.NegativeInfinity;
+        private static float _pressedX, _pressedY;
+        private static int _pressed, _count;
+
+        /// <summary>Which press in a row this is, as a browser counts them: the same button, near the last and soon after it.</summary>
+        private static int Counted(int button)
+        {
+            bool again = button == _pressed && Running.Now - _pressedAt <= 0.4 && Math.Abs(_x - _pressedX) <= 4f && Math.Abs(_y - _pressedY) <= 4f;
+            _count = again ? _count + 1 : 1;
+            (_pressed, _pressedAt, _pressedX, _pressedY) = (button, Running.Now, _x, _y);
+            return _count;
+        }
+
         private static void Tell(ButtonControl control, bool down)
         {
             for (int button = 0; button < 3; button++)
                 if (Mouse.current.Of(button) == control)
                 {
                     if (down)
-                        InputState.Pressed(_x, _y, button, 1, _held);
+                        InputState.Pressed(_x, _y, button, Counted(button), _held);
                     else
                         InputState.Released(_x, _y, button, _held);
                     return;
