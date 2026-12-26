@@ -521,6 +521,13 @@ const tests = {
     const shown = () => list.waitFor({ timeout: 5000 }).then(() => p.waitForTimeout(150));
     const line = p.locator('.cm-line');
     await line.first().waitFor({ timeout: 5000 });
+    // The code is a box the page lays over everything the view draws: it must leave the window's edge, and the arrows on it, in sight.
+    const under = await p.evaluate(() => {
+      const box = document.getElementById('bitsorter-code').getBoundingClientRect();
+      const arrows = [...document.querySelectorAll('#shell .b')].map((b) => b.getBoundingClientRect()).filter((r) => r.width > 4 && r.width < 20 && r.height > 20 && r.height < 50);
+      return { arrows: arrows.length, covered: arrows.filter((r) => r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom).length };
+    });
+    check('the code covers neither side panel\'s arrow', under.arrows === 2 && under.covered === 0, JSON.stringify(under));
     await line.nth(5).click(); // ");", its header's last
     await p.keyboard.press('End');
     await p.keyboard.type('\nlogic tally;\nassign tally = ');
