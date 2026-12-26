@@ -95,19 +95,37 @@ namespace BitSorter.View
 
         /// <summary>
         /// The chip's edge and words for what it says: CHECK's verdict bold, in the error's colour where it failed and the
-        /// accent where it is solved. A failed check was in the same small grey as "waiting", and went unseen.
+        /// accent where it is solved. A failed check was in the same small grey as "waiting", and went unseen. **What the run is
+        /// doing wears no box** (2026-12-26), only a dot, lit while changes are on their way: "waiting" stood in a box as wide as a
+        /// long refusal needs. Anything else said -- a notice, why playing stopped -- has the box.
         /// </summary>
         private void DressChip(string says)
         {
-            int wears = _verdict == null || !ReferenceEquals(says, _verdict) ? 0 : LastGrade != null && LastGrade.Solved ? 1 : 2;
+            int running = InFlightWords(says);
+            int wears = running > 0 ? 4 : running == 0 ? 3
+                : _verdict == null || !ReferenceEquals(says, _verdict) ? 0 : LastGrade != null && LastGrade.Solved ? 1 : 2;
             if (wears == _chipWears || Chip == null)
                 return;
             _chipWears = wears;
             SchematicPalette palette = SchematicPalette.Current;
+            bool status = wears >= 3, verdict = wears == 1 || wears == 2;
             Color colour = wears == 1 ? palette.Accent : palette.Unknown;
-            ShellTheme.Outline(Chip, wears == 0 ? palette.ChipEdge : colour, palette.Chip);
-            _chipLabel.style.color = wears == 0 ? palette.TextDim : palette.Legible(colour, palette.Chip);
-            ShellTheme.Bold(_chipLabel, wears != 0);
+            ShellTheme.Outline(Chip, status ? palette.Ground : verdict ? colour : palette.ChipEdge, status ? palette.Ground : palette.Chip);
+            _chipLabel.style.color = verdict ? palette.Legible(colour, palette.Chip) : palette.TextDim;
+            ShellTheme.Bold(_chipLabel, verdict);
+            _chipDot.style.display = status ? DisplayStyle.Flex : DisplayStyle.None;
+            _chipDot.style.backgroundColor = wears == 4 ? palette.Playhead : palette.Muted;
+        }
+
+        /// <summary>Whether the chip's words are the run's own: 1 for changes on their way, 0 for none and for a run settled, -1 for anything else.</summary>
+        private int InFlightWords(string says)
+        {
+            if (ReferenceEquals(says, _settledText))
+                return 0;
+            for (int i = 0; i < _inFlightTexts.Length; i++)
+                if (ReferenceEquals(says, _inFlightTexts[i]))
+                    return i == 0 ? 0 : 1;
+            return -1;
         }
 
         /// <summary>How the exercise open is headed: its number in the run and its title.</summary>

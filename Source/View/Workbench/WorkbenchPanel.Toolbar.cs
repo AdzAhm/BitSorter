@@ -21,6 +21,12 @@ namespace BitSorter.View
         private VisualElement _header, _controls, _timeline;
         private Label _description, _chipLabel, _timeLabel, _speedLabel;
         private ShellButton _playButton, _sampleButton;
+        private DrawnSheet _playSign;
+        private bool _playSaysPause = true;
+        private VisualElement _chipDot;
+
+        /// <summary>The run's buttons: how wide each is, the room between two, and the sign at each one's left.</summary>
+        private const float RestartWidth = 130f, PlayWidth = 116f, StepBackWidth = 146f, StepWidth = 98f, ControlGap = 8f, SignLeft = 14f, SignSize = 14f;
         private ShellSlider _slider;
         private TextField _runToField;
 
@@ -171,26 +177,44 @@ namespace BitSorter.View
         }
 
         /// <summary>
-        /// The first row of the controls: RESTART, PLAY, STEP BACK and STEP, each with its key over it, and the chip saying
-        /// what the run is doing, or why playing stopped.
+        /// The first row of the controls: RESTART, PLAY, STEP BACK and STEP, each with its sign and its key over it, PLAY the
+        /// one solid button of the row, and the chip saying what the run is doing, or why playing stopped.
         /// </summary>
         private void BuildControls(SchematicPalette palette)
         {
             _controls = Strip("controls", ControlsTop, UiTheme.ButtonHeight);
 
-            ShellButton Control(string name, string caption, string key, float x, float width, System.Action chosen)
+            float x = 0f;
+            ShellButton Control(string name, string caption, string key, float width, System.Action chosen,
+                System.Action<Painter2D, float, float, float> sign, bool solid = false)
             {
                 ShellButton button = ShellTheme.Button(name, caption, palette, chosen);
                 ShellTheme.Place(button, x, 0f, width, UiTheme.ButtonHeight);
+                button.style.paddingLeft = SignLeft + SignSize - 4f;   // the words in the middle of what the sign leaves
+                if (solid)
+                {
+                    ShellTheme.Outline(button, palette.Text, palette.Text);
+                    button.style.color = palette.Ground;
+                    ShellTheme.Bold(button, true);
+                }
+                button.Add(Glyphs.Beside(solid ? palette.Ground : palette.TextDim, SignLeft, SignSize, sign));
                 ShellTheme.KeyOver(button, width, key, palette);
                 _controls.Add(button);
+                x += width + ControlGap;
                 return button;
             }
 
-            Control(RestartButton, "RESTART", "R", 0f, 120f, Restart);
-            _playButton = Control(PlayButton, "PAUSE", "SPACE", 132f, 110f, TogglePlay);
-            Control(StepBackButton, "STEP BACK", ",", 254f, 120f, () => StepEdge(forward: false));
-            Control(StepButton, "STEP", ".", 386f, 90f, () => StepEdge(forward: true));
+            Control(RestartButton, "RESTART", "R", RestartWidth, Restart, Glyphs.Restart);
+            _playButton = Control(PlayButton, "PAUSE", "SPACE", PlayWidth, TogglePlay, (painter, left, top, size) =>
+            {
+                if (_playSaysPause)
+                    Glyphs.Pause(painter, left, top, size);
+                else
+                    Glyphs.Play(painter, left, top, size);
+            }, solid: true);
+            _playSign = UQueryExtensions.Q<DrawnSheet>(_playButton);
+            Control(StepBackButton, "STEP BACK", ",", StepBackWidth, () => StepEdge(forward: false), Glyphs.StepBack);
+            Control(StepButton, "STEP", ".", StepWidth, () => StepEdge(forward: true), Glyphs.Step);
 
             // The chip takes the row's room right of STEP, as far as a sentence needs, one line high. A notice longer than
             // that -- a refusal naming every cell of the library -- takes the lines it needs, down over the timeline's row
@@ -202,11 +226,20 @@ namespace BitSorter.View
             chip.style.minHeight = ChipLineHeight;
             chip.style.right = 0f;
             chip.style.maxWidth = ChipMostWidth;
-            _chipLabel = ShellTheme.Label("text", "", UiType.Caption, palette.TextDim, TextAnchor.MiddleCenter);
+            chip.style.flexDirection = FlexDirection.Row;
+            chip.style.alignItems = Align.Center;
+            _chipDot = new VisualElement { name = "dot", pickingMode = PickingMode.Ignore };
+            _chipDot.style.width = _chipDot.style.height = 8f;
+            _chipDot.style.marginLeft = 8f;
+            _chipDot.style.flexShrink = 0f;
+            _chipDot.style.borderTopLeftRadius = _chipDot.style.borderTopRightRadius = _chipDot.style.borderBottomLeftRadius = _chipDot.style.borderBottomRightRadius = 4f;
+            chip.Add(_chipDot);
+            _chipLabel = ShellTheme.Label("text", "", UiType.Caption, palette.TextDim, TextAnchor.MiddleLeft);
             _chipLabel.style.flexGrow = 1f;
+            _chipLabel.style.flexShrink = 1f;
             _chipLabel.style.whiteSpace = WhiteSpace.Normal;
             _chipLabel.style.paddingTop = _chipLabel.style.paddingBottom = 2f;   // a line and these within the chip's one line
-            _chipLabel.style.paddingLeft = _chipLabel.style.paddingRight = 6f;
+            _chipLabel.style.paddingLeft = _chipLabel.style.paddingRight = 8f;
             chip.Add(_chipLabel);
             _controls.Add(chip);
         }

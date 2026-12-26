@@ -345,6 +345,8 @@ assembler here.
   value made by reflection anywhere the game runs). **A window under 900 units tall is a laptop's**
   (`ShellLayout.IsShort`, `WorkbenchPanel.Short.cs`; Ahmad's list, 2026-12-24: small words, a small circuit): the timeline
   goes beside STEP, the run's chip into the header in the description's place, the dock's tabs closer and the dock's share 0.42.
+  **The run's buttons carry a player's signs** (`Glyphs`, 2026-12-26), PLAY the one solid button of the
+  workbench, and what the run is doing stands beside them with a dot and no box; only a notice has the box.
   **A window nearer square, 1440 by 900, is tall and narrow**, and its dock's tools are laid out for their room too
   (`LayDockTabs`, by the dock's width: the tabs closer, then the waves' buttons, then no keys beside them; EXPORT ran off the
   edge). A fit keeps clear of TIDY and CODE in every window. Only App makes one so far, by holding words to a size that reads
