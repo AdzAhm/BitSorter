@@ -50,6 +50,15 @@ namespace BitSorter.Sim
         /// <summary>An <c>assign</c> inside an always: a procedural continuous assignment, which runs, where the assignment alone was likely meant (M4).</summary>
         public const string ProceduralAssign = "SV0406";
 
+        /// <summary>One variable written by two always blocks, one of them an always_ff, always_comb or always_latch, whose variables are its own (IEEE 1800, 9.2.2).</summary>
+        public const string SharedVariable = "SV0407";
+
+        /// <summary>An <c>always @(a)</c> whose assignments read something its list leaves out.</summary>
+        public const string MissingFromList = "SV0408";
+
+        /// <summary>A clocked always with a signal in its list and no edge named for it: <c>@(posedge clk or rst)</c>.</summary>
+        public const string NoEdge = "SV0409";
+
         // A gate library: errors, as a drawn gate off the library is refused.
 
         /// <summary>Written code held to a gate library that breaks it: a gate it has no cell for, off its delays, logic written with operators, or a constant where it takes none (Part 14g).</summary>

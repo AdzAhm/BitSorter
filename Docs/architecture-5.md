@@ -2684,6 +2684,13 @@ computed and measured, registers given a clock to Q and a setup, a library mode 
   - **SV0405**, a plain value -- a name, a select, a concatenation of those -- given to something narrower, its top
     bits dropped. Anything with an operator is sized by its context, a number or a named constant fits or is cut as
     written, an int is a testbench walking its values and a real is converted, so none of those is said.
+  - Added on 2026-12-26, for three slips a student makes that were run and said nothing of:
+    - **SV0407**, a variable two always blocks write on the same bits, one of them an `always_ff`, `always_comb` or
+      `always_latch` (IEEE 1800, 9.2.2). It still runs, the last to write winning. An `initial` giving a first value is
+      left alone, though the standard is stricter, and so are two plain `always`, which it allows.
+    - **SV0408**, a plain `always @(a)` that assigns from something its list leaves out. One that waits again inside, or
+      assigns nothing, is a testbench's and is left alone.
+    - **SV0409**, a signal with no edge in a list that has one: `@(posedge clk or rst)`.
 - A port is left alone by the first two -- what is outside drives or reads it, and an input of an instance left
   unconnected is SV0313 where it is placed -- though its drivers inside are held to SV0404; and a process's own working
   variable, an event and a memory are left alone by all.
@@ -2692,7 +2699,7 @@ computed and measured, registers given a clock to Q and a setup, a library mode 
   `BoardRules` already said an input nothing drives, and refuses two drivers on a wire and wires of different widths;
   14e adds **a gate, a MUX or a register that drives nothing** -- a splitter's spare bit, an unused input and a block's
   spare output being the ordinary way of things.
-- **Icarus is a quieter judge** (`Docs/oracle-notes.md`, "Lint"): `-Wall` says none of the four, and
+- **Icarus is a quieter judge** (`Docs/oracle-notes.md`, "Lint"): `-Wall` says none of the first four, and
   `-Wfloating-nets` says every net with no driver, the top's inputs included. The oracle's whole corpus raises none.
 - **Checked.** `DesignLintTests`: each warning raised by a design written to raise it, at its line, and not by the
   cases it leaves alone -- an interface's signal, a top's, two tri-state gates or two assignments that let go, bits of

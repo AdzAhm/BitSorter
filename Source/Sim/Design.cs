@@ -766,6 +766,9 @@ namespace BitSorter.Sim
         /// <summary>An expression reading a signal of this design, at its own width.</summary>
         public Expr Read(SignalId signal) => Expr.Read(signal, _signals[signal.Index].Width);
 
+        /// <summary>What is known so far of the signal at <paramref name="index"/>: its name, for lint.</summary>
+        internal SignalInfo InfoOf(int index) => _signals[index];
+
         /// <summary>A signal's declaration as it stands while the design is being built.</summary>
         internal SignalInfo InfoOf(SignalId signal) => _signals[signal.Index];
 

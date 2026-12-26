@@ -80,6 +80,8 @@ namespace BitSorter.Sim
                         written.Add(w);
                 }
 
+                LintSharedVariables(design);
+
                 // Whether a signal can be z: every driver of it can let go -- a net passed on, as a port is, lets go when
                 // what drives it does. Round a loop it is taken to, for lint errs towards silence.
                 var floating = new Dictionary<int, bool>();
@@ -119,6 +121,151 @@ namespace BitSorter.Sim
                             $"{name} has {count} drivers on the same bits, and not all of them can let go, so where they disagree it reads x. " +
                             "A bus's drivers are tri-state: bufif1, or a value that is z when it is not driving.");
                 }
+            }
+
+            /// <summary>
+            /// A variable two always blocks write on the same bits, one of them an <c>always_ff</c>, <c>always_comb</c> or
+            /// <c>always_latch</c> (SV0407): what one of those writes, no other process may (IEEE 1800, 9.2.2) -- a register set in
+            /// one block and reset in another, as a student's often is. It still runs, the last to write winning, as in Icarus.
+            /// An <c>initial</c> that gives the register its first value is said nothing of, though the standard has it no
+            /// other way, nor are two plain <c>always</c> blocks, which it allows. A bit picked as the design runs may be any.
+            /// </summary>
+            private void LintSharedVariables(Design design)
+            {
+                // Whole signals first, a memory being one: what a single block writes has no other to meet, and a memory of
+                // sixty thousand words is then never gone through word by word.
+                var blocks = new List<(ProcessInfo By, LPiece Piece)>();
+                var writers = new Dictionary<int, ProcessInfo>();   // the block that writes it, or null for more than one
+                foreach (ProcessInfo process in design.Processes)
+                {
+                    ProcessInfo by = process;
+                    while (by.Parent != null)
+                        by = by.Parent;   // a fork's branch writes for the block it is in
+                    if (!by.Kind.StartsWith("always", StringComparison.Ordinal))
+                        continue;
+
+                    foreach (Instruction ins in process.Code)
+                        foreach (LPiece piece in ins.Target ?? Array.Empty<LPiece>())
+                        {
+                            if (piece.Signal < 0 || piece.Signal >= design.Signals.Count || design.Signals[piece.Signal].Local)
+                                continue;
+                            blocks.Add((by, piece));
+                            int whole = Whole(piece.Signal);
+                            writers[whole] = !writers.TryGetValue(whole, out ProcessInfo one) || one == by ? by : null;
+                        }
+                }
+
+                var writes = new Dictionary<int, List<(ProcessInfo By, long Low, long High)>>();
+                var seen = new HashSet<(ProcessInfo, int, long, long)>();
+                foreach ((ProcessInfo by, LPiece piece) in blocks)
+                {
+                    if (writers[Whole(piece.Signal)] != null)
+                        continue;
+                    long low = piece.Offset == null ? piece.Lowest : 0, high = piece.Offset == null ? (long)piece.Lowest + piece.Width : long.MaxValue;
+                    for (int w = 0; w < (piece.Word == null ? 1 : piece.Depth); w++)
+                    {
+                        int s = piece.Signal + w;
+                        if (s >= design.Signals.Count || !seen.Add((by, s, low, high)))
+                            continue;
+                        if (!writes.TryGetValue(s, out List<(ProcessInfo, long, long)> on))
+                            writes[s] = on = new List<(ProcessInfo, long, long)>();
+                        on.Add((by, low, high));
+                    }
+                }
+
+                var signals = new List<int>(writes.Keys);
+                signals.Sort();
+                foreach (int s in signals)
+                {
+                    List<(ProcessInfo By, long Low, long High)> on = writes[s];
+                    on.Sort((a, b) => a.Low != b.Low ? a.Low.CompareTo(b.Low) : a.By.Index.CompareTo(b.By.Index));
+
+                    // Along the bits: the furthest reaching so far, and the furthest by another block, are all one can meet.
+                    (ProcessInfo By, long Low, long High) first = default, second = default;
+                    foreach ((ProcessInfo By, long Low, long High) now in on)
+                    {
+                        ProcessInfo other = Meets(first, now) ? first.By : Meets(second, now) ? second.By : null;
+                        if (other != null)
+                        {
+                            SaySharedVariable(design.Signals[s], other, now.By);
+                            break;
+                        }
+                        if (first.By == null || now.By == first.By)
+                            first = first.By == null || now.High > first.High ? now : first;
+                        else if (now.High > first.High)
+                            (first, second) = (now, first);
+                        else if (second.By == null || now.High > second.High)
+                            second = now;
+                    }
+                }
+
+                int Whole(int signal) => design.Signals[signal].Memory?.First.Index ?? signal;
+
+                static bool Meets((ProcessInfo By, long Low, long High) before, (ProcessInfo By, long Low, long High) now) =>
+                    before.By != null && before.By != now.By && before.High > now.Low && (before.By.Kind != "always" || now.By.Kind != "always");
+            }
+
+            /// <summary>A signal's own name, without where it is; a memory's for a word of it.</summary>
+            private static string LastName(SignalInfo info)
+            {
+                string full = info.Memory != null ? info.Memory.Name : info.Name;
+                return full.Substring(full.LastIndexOf('.') + 1);
+            }
+
+            private void SaySharedVariable(SignalInfo info, ProcessInfo a, ProcessInfo b)
+            {
+                ProcessInfo earlier = a.Index <= b.Index ? a : b, later = earlier == a ? b : a;
+                string name = LastName(info);
+                string own = earlier.Kind != "always" ? earlier.Kind : later.Kind;
+                Lint(later.At, ElaborationCodes.SharedVariable,
+                    $"{name} is written here and by the {earlier.Kind} on line {earlier.At.Line} too. What an {own} writes, no other block may: " +
+                    $"set {name} in one block, its reset included.");
+            }
+
+            /// <summary>
+            /// The list an <c>always</c> starts with. With an edge in it, a signal with none (SV0409): <c>@(posedge clk or rst)</c>
+            /// runs as rst falls as well as rises, so the register is clocked by its reset's end. With none, a signal the block's
+            /// assignments read and the list leaves out (SV0408): <c>always @(a) y = a &amp; b;</c> keeps y as b changes. A block that
+            /// waits again inside, or sets nothing, is a testbench's and is left alone.
+            /// </summary>
+            private void LintList(Proc p, ProceduralBlock block)
+            {
+                if ((block.Kind != ProcessKind.Always && block.Kind != ProcessKind.AlwaysFf)
+                    || !(block.Body is TimedStatement timed && timed.Control is EventControl control) || control.Implicit)
+                    return;
+
+                EventExpression edge = control.Events.Find(e => e.Edge != null), bare = control.Events.Find(e => e.Edge == null);
+                if (bare == null)
+                    return;
+                if (edge != null)
+                {
+                    string name = Printer.Print(bare.Value);
+                    Lint(bare.Location, ElaborationCodes.NoEdge,
+                        $"{name} has no edge here, so this {ProcessName(block.Kind)} runs when {name} falls as well as when it rises. " +
+                        $"Write posedge {name}, or negedge {name} where it is active low.");
+                    return;
+                }
+
+                if (block.Kind != ProcessKind.Always || p.Code.Count == 0 || p.Code[0].Op != OpCode.WaitEvent || p.Writes.Count == 0)
+                    return;
+                for (int i = 1; i < p.Code.Count; i++)
+                    if (p.Code[i].Op == OpCode.WaitEvent || p.Code[i].Op == OpCode.WaitUntil || p.Code[i].Op == OpCode.Delay)
+                        return;
+
+                var listed = new HashSet<int>();
+                foreach (EventItem item in p.Code[0].Wait.Items)
+                    item.Value?.CollectReads(listed);
+                var missing = new List<string>();
+                foreach (EventItem item in Sensitivity(p, 1, p.Here, excludeWritten: true).Items)
+                    if (item.Signal >= 0 && !listed.Contains(item.Signal) && LastName(_builder.InfoOf(item.Signal)) is string name && !missing.Contains(name))
+                        missing.Add(name);
+                if (missing.Count == 0)
+                    return;
+
+                string names = missing.Count == 1 ? missing[0] : string.Join(", ", missing.GetRange(0, missing.Count - 1)) + " and " + missing[missing.Count - 1];
+                Lint(block.Location, ElaborationCodes.MissingFromList,
+                    $"This always reads {names}, which {(missing.Count == 1 ? "is" : "are")} not in its list, so it does not run when " +
+                    $"{(missing.Count == 1 ? "it changes" : "they change")}. Write always_comb, which waits on everything it reads.");
             }
 
             /// <summary>

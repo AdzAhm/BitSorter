@@ -551,8 +551,11 @@ narrower (SV0405). Icarus 12 is a quieter judge, so the oracle checks the lint o
 | `-Wfloating-nets` | a warning for every net with no driver -- the top's own inputs included, which a testbench drives | SV0402 for a net or a variable that is read: an input is left alone, and a variable reads x |
 | `assign n = x;`, four bits into two | silent | SV0405, unless the value is a sum, a number, an int or a real |
 | two `assign`s to one `wire` | silent; the bits resolve, x where they disagree | SV0404, unless every driver can let go: a tri-state gate, or a value that can be z |
+| two `always_ff` writing one variable (probed 2026-12-26) | silent; the last to write wins | SV0407, and runs the same |
+| `always @(a) y = a & b;` (probed 2026-12-26) | silent | SV0408 |
+| `always_ff @(posedge clk or rst)` (probed 2026-12-26) | a warning: the list should "only be edge sensitive" | SV0409, for a plain `always` too |
 
-The corpus is held to none of the four (`DesignLintTests.TheCorpus_RaisesNone`): every one of its designs is
+The corpus is held to none of them (`DesignLintTests.TheCorpus_RaisesNone`): every one of its designs is
 driven, read, driven once and sized to fit, which is the course's style. Every design means each top a file has,
 each testbench of `mcpu.sv` and each cell of `cells.sv`, and each imported project read as a whole (Part 16d).
 
