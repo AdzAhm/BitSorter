@@ -529,6 +529,7 @@ const tests = {
       return { arrows: arrows.length, covered: arrows.filter((r) => r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom).length };
     });
     check('the code covers neither side panel\'s arrow', under.arrows === 2 && under.covered === 0, JSON.stringify(under));
+    const whole = await code();
     await line.nth(5).click(); // ");", its header's last
     await p.keyboard.press('End');
     await p.keyboard.type('\nlogic tally;\nassign tall');
@@ -556,6 +557,11 @@ const tests = {
     for (let i = 0; i < 2; i++) await p.keyboard.press('Control+d');
     await p.keyboard.type('q');
     check('Ctrl+D writes in both places', (await code()).match(/\bq\b/g)?.length === 2, await code());
+    // From the block's own code, which has no fault: with one listed already the box may stay as it is.
+    await p.keyboard.press('Control+a');
+    await p.keyboard.insertText(whole);
+    await p.waitForFunction(() => !document.querySelector('.cm-lint-marker'), undefined, { timeout: 5000 });
+    await answered(p);
     // The faults listed under the code take room from it: the line being typed stays in sight, looked at as soon as the
     // box is made shorter, since a frame later it had come back and only flickered.
     await p.evaluate(() => {
