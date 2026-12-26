@@ -511,6 +511,42 @@ const tests = {
     await p.waitForTimeout(200);
     check('Escape lets the code go', await p.evaluate(() => !document.activeElement.closest('.cm-editor')));
   },
+  // Written as a programmer writes it: suggestions, brackets that close themselves, an else under its if, several carets.
+  async 'writing code with suggestions'(p) {
+    await press(p, 'WRITTEN ADDER');
+    await p.waitForTimeout(400);
+    await p.mouse.click(1357, 203, { delay: 40 }); // CODE
+    const code = () => p.evaluate(() => window.BitSorterCode.getText());
+    const list = p.locator('.cm-tooltip-autocomplete'), lit = () => p.locator('.cm-tooltip-autocomplete li[aria-selected]').innerText();
+    const shown = () => list.waitFor({ timeout: 5000 }).then(() => p.waitForTimeout(150));
+    const line = p.locator('.cm-line');
+    await line.first().waitFor({ timeout: 5000 });
+    await line.nth(5).click(); // ");", its header's last
+    await p.keyboard.press('End');
+    await p.keyboard.type('\nlogic tally;\nassign tally = ');
+    await p.keyboard.type('c');
+    await shown();
+    check('a name of the code is suggested, with what it is', /^c(in|out|arry)?[\s\S]*logic/.test(await lit()), await lit());
+    await picture(p, 'suggested');
+    await p.keyboard.press('Escape');
+    check('Escape shuts the suggestions and no more', !(await list.count()) && await p.evaluate(() => window.BitSorterCode.focused()));
+    await p.keyboard.press('Backspace');
+    await p.keyboard.type('1;\nalways_c');
+    await shown();
+    await p.keyboard.press('Tab');
+    check('Tab writes the block', /\n {4}always_comb begin\n {8}\n {4}end/.test(await code()), await code());
+    await p.keyboard.press('Control+z');
+    check('and one Ctrl+Z takes it out', !/always_comb begin\n {8}\n {4}end/.test(await code()), await code());
+    await line.first().click();
+    await p.keyboard.press('Control+a');
+    await p.keyboard.type('module m(\ninput logic a, b,\noutput logic y\n);\nalways_comb\nif (a)\ny = b;\nelse\ny = 0;\nendmodule');
+    check('a module typed straight through is laid out right', (await code()) === 'module m(\n    input logic a, b,\n    output logic y\n);\n    always_comb\n        if (a)\n            y = b;\n        else\n            y = 0;\nendmodule', await code());
+    await p.locator('.cm-line').nth(6).click();
+    await p.keyboard.press('Home');
+    for (let i = 0; i < 2; i++) await p.keyboard.press('Control+d');
+    await p.keyboard.type('q');
+    check('Ctrl+D writes in both places', (await code()).match(/\bq\b/g)?.length === 2, await code());
+  },
   async 'a processor'(p) {
     await press(p, 'PIPELINED RISC-V');
     check('it opens', await sees(p, /^PROGRAM: SUM/, 20000));

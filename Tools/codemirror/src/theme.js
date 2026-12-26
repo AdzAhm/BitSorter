@@ -20,6 +20,14 @@ export function themeOf(c) {
     ".cm-lintRange-error": { backgroundImage: "none", textDecoration: "underline wavy " + c.error },
     ".cm-lintRange-warning": { backgroundImage: "none", textDecoration: "underline wavy " + c.warning },
     ".cm-tooltip": { backgroundColor: c.ground, color: c.text, border: "1px solid " + c.muted },
+    // Suggestions: the one lit on the selection's ground, what each is beside it.
+    ".cm-tooltip.cm-tooltip-autocomplete > ul": { fontFamily: "'IBM Plex Mono', ui-monospace, Consolas, Menlo, monospace", maxHeight: "12em" },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { padding: "2px 8px", lineHeight: "1.4" },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: c.selection, color: c.text },
+    ".cm-completionMatchedText": { textDecoration: "none", fontWeight: "bold" },
+    ".cm-completionDetail": { color: c.muted, fontStyle: "normal", marginLeft: "1.5em" },
+    "li[aria-selected] .cm-completionDetail": { color: c.text },
+    ".cm-snippetField": { backgroundColor: c.selection },
     // Find and replace (Part 14g), in the game's colours like the rest.
     ".cm-panels": { backgroundColor: c.ground, color: c.text },
     ".cm-panels.cm-panels-top": { borderBottom: "1px solid " + c.muted },

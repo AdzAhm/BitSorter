@@ -865,7 +865,14 @@ assembler here.
   Ctrl+Y through the typing, Tab and Shift+Tab indenting
   the lines by four spaces and Ctrl+/ commenting them, Ctrl+S applying
   as Ctrl+Enter does, Ctrl+F and Ctrl+D finding; the keyboard map lists the
-  lot under IN THE CODE. **Code folds** (5.1, Ahmad: "the +/- thing in code that expands and
+  lot under IN THE CODE. **It suggests as code is typed** (Ahmad, 2026-12-26; `Tools/codemirror/src/suggest.js`):
+  the language's words, whole blocks, the simulator's `$` tasks and the names the code declares, each with what it is
+  (`namesOf`, read from the words alone, so half-typed code still gives them). Its word lists are held to the simulator's source
+  by `test/suggest.test.mjs`, and only what runs here is offered: `final` and `const` are left out. A word typed out in full takes
+  nothing on Enter, or `y = a` and Enter stayed on its line; none come in a comment, a string, a number or where a new name is
+  being made up. `writing.js` is how typing is laid out: brackets close themselves (never `'`, which a number has), a `)` typed over
+  the one that closed itself on the next line is that one, and an `else` with no `begin` about it goes under its own `if`, where
+  CodeMirror's Verilog mode put it under the `always`. **Code folds** (5.1, Ahmad: "the +/- thing in code that expands and
   unexpands things"): a - or + in the margin by each line a block starts on -- a keyword's, `module` to `endmodule` and
   `begin` to `end` among them, a bracket's of more than one line, a `/* */` or a run of `//` lines (`folds.js`, held
   to a fixture) -- Ctrl+Shift+[ and ] folding and

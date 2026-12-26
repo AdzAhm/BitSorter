@@ -46,7 +46,7 @@ namespace BitSorter.ViewModel.Tests
         public void TheCodesKeys_AreListedUnderInTheCode_AndCtrlEnterOnlyThere()
         {
             KeyMapGroup code = KeyMap.Groups.Single(g => g.Title == "IN THE CODE");
-            foreach (string cap in new[] { "CTRL ENTER", "CTRL S", "CTRL Z", "TAB", "CTRL /", "CTRL F", "ESC" })
+            foreach (string cap in new[] { "CTRL ENTER", "CTRL S", "CTRL Z", "CTRL SPACE", "TAB", "CTRL /", "CTRL F", "ESC" })
                 Assert.IsTrue(code.Entries.Any(e => e.Cap == cap), $"{cap} is listed");
             Assert.IsFalse(KeyMap.CircuitGestures.Any(e => e.Cap.Contains("ENTER")), "Ctrl+Enter is the code's, listed with it");
         }
