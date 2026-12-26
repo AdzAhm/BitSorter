@@ -32,6 +32,9 @@ namespace BitSorter.View
         private const float ZoomSaysRoom = 230f + 460f;
 
         private Button _zoomOut, _zoomIn;
+
+        /// <summary>The ground behind the zoom's controls: a circuit zoomed in ran its wires through the bars and the percent.</summary>
+        private VisualElement _zoomBack;
         private Label _zoomSays;
         private int _zoomPercent = -1;
         private WaveRangeBar _wavesRange;
@@ -49,6 +52,11 @@ namespace BitSorter.View
 
         private void BuildZoomSliders(SchematicPalette palette)
         {
+            _zoomBack = new VisualElement { name = "zoom ground", pickingMode = PickingMode.Ignore };
+            Absolute(_zoomBack, 0f, CrumbHeight + 4f);
+            _zoomBack.style.top = 6f;
+            ShellTheme.Outline(_zoomBack, palette.Ground, palette.Ground, 0f, 9f);
+            _circuitPanel.Add(_zoomBack);
             _circuitZoom = ShellTheme.Slider(CircuitZoomName, palette, zoom: true);
             Absolute(_circuitZoom, ZoomSliderWidth, ZoomSliderHeight);
             _circuitZoom.style.top = 8f + (CrumbHeight - ZoomSliderHeight) * 0.5f;
@@ -126,6 +134,7 @@ namespace BitSorter.View
                 Shown(_circuitZoom, shown);
                 Shown(_zoomOut, shown);
                 Shown(_zoomIn, shown);
+                Shown(_zoomBack, shown);
                 Shown(_zoomSays, shown && _circuitZoom.style.left.value.value + ZoomSaysRoom < SizeOf(_regions.Circuit).x);
                 if (shown)
                 {
@@ -139,6 +148,12 @@ namespace BitSorter.View
                         _circuitZoom.style.left = left;
                         _zoomIn.style.left = left + ZoomSliderWidth + ZoomGap;
                         _zoomSays.style.left = left + ZoomSliderWidth + ZoomGap + ZoomButton + 10f;
+                    }
+                    float back = 2f * (ZoomButton + ZoomGap) + ZoomSliderWidth + 8f + (_zoomSays.style.display == DisplayStyle.Flex ? 54f : 0f);
+                    if (!Mathf.Approximately(_zoomBack.style.left.value.value, first - 4f) || !Mathf.Approximately(_zoomBack.style.width.value.value, back))
+                    {
+                        _zoomBack.style.left = first - 4f;
+                        _zoomBack.style.width = back;
                     }
                     int percent = Mathf.RoundToInt(_viewState.Zoom * 100f);
                     if (_zoomPercent != percent)
