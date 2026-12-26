@@ -2943,7 +2943,7 @@ namespace BitSorter.PlayMode.Tests
             StringAssert.Contains("which the library has no cell for: it has INV, BUF", workbench.ChipText, "sanity: COURSE CELLS refused, the cells named");
 
             Assert.Greater(chip.layout.height, OneLine + 10f, "the whole refusal, on the lines it needs, where it was cut off");
-            var words = (UnityEngine.UIElements.TextElement)chip[0];
+            var words = UnityEngine.UIElements.UQueryExtensions.Q<UnityEngine.UIElements.Label>(chip);
             Vector2 needs = words.MeasureTextSize(words.text, words.contentRect.width, UnityEngine.UIElements.VisualElement.MeasureMode.Exactly,
                 0f, UnityEngine.UIElements.VisualElement.MeasureMode.Undefined);
             Assert.LessOrEqual(needs.y, words.contentRect.height + 0.5f, "every line of it inside the chip");
@@ -4127,6 +4127,27 @@ namespace BitSorter.PlayMode.Tests
 
             Rect cap = WorldRect(key), padlock = WorldRect((RectTransform)workbench.LockButton.transform);
             Assert.IsFalse(padlock.Overlaps(cap), $"the padlock {padlock} stands over FIT's key {cap}");
+        }
+
+        /// <summary>
+        /// PARTS shows each part's symbol over its name (2026-12-26), a block a name alone; and in a laptop's window all of
+        /// the fixed parts, MUX and REG among them, stand in it with nothing to scroll.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Parts_ShowTheirSymbols_AndALaptopsWindowHoldsThemAll()
+        {
+            yield return TestScene.Load();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            yield return null;
+            foreach (string key in new[] { "input", "clock", "and", "xnor", "mux", "register", "lamp" })
+            {
+                var button = ShellPanel.Find<UnityEngine.UIElements.Button>(WorkbenchPanel.PartButtonName(key));
+                var symbol = UnityEngine.UIElements.UQueryExtensions.Q<DrawnSheet>(button);
+                Assert.IsNotNull(symbol, key);
+                Assert.Greater(symbol.layout.height, 10f, key);
+                Assert.LessOrEqual(symbol.layout.yMax, button.layout.height, $"{key}'s symbol inside its button");
+            }
+            Assert.AreEqual(0f, workbench.PartsOverflow, "every part in sight");
         }
 
         /// <summary>

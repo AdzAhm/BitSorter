@@ -204,6 +204,28 @@ namespace BitSorter.PlayMode.Tests
             Assert.IsNull(slider.TipShown, "gone with the pointer");
         }
 
+        /// <summary>What the run is doing is written with a dot and no box round it (2026-12-26); anything else the chip says has its box.</summary>
+        [UnityTest]
+        public IEnumerator WhatTheRunIsDoing_WearsNoBox_AndANoticeDoes()
+        {
+            yield return TestScene.Load();
+            WorkbenchPanel workbench = Find<WorkbenchPanel>();
+            SchematicPalette palette = SchematicPalette.Current;
+            workbench.Pause();
+            yield return DragTo(5f);
+            StringAssert.IsMatch("waiting|in flight", workbench.ChipText, "sanity: the run's own words");
+            UnityEngine.UIElements.VisualElement dot = workbench.Chip[0];
+            Assert.AreEqual(palette.Ground, workbench.Chip.style.borderLeftColor.value);
+            Assert.AreEqual(UnityEngine.UIElements.DisplayStyle.Flex, dot.style.display.value);
+
+            workbench.RemoveModule("no_such_module");
+            yield return null;
+            yield return null;
+            StringAssert.DoesNotMatch("waiting|in flight", workbench.ChipText, "sanity: refused, and said so");
+            Assert.AreEqual(palette.ChipEdge, workbench.Chip.style.borderLeftColor.value, "a notice has its box");
+            Assert.AreEqual(UnityEngine.UIElements.DisplayStyle.None, dot.style.display.value);
+        }
+
         [UnityTest]
         public IEnumerator Restart_StartsAgainFromNothing()
         {

@@ -56,12 +56,13 @@ namespace BitSorter.View
         private void RefreshPartsPanel()
         {
             if (_session == null || (ReferenceEquals(_partsProject, _session.Project) && _session.ShowsDrawingOfCode == _partsDrawing
-                    && _session.ShowsController == _partsController && _session.ShowsCode == _partsShowCode))
+                    && _session.ShowsController == _partsController && _session.ShowsCode == _partsShowCode
+                    && ShellLayout.IsShort(Window) == _partsShort))
                 return;
             _partsProject = _session.Project;
             if (ModulesOf(_partsProject) != _partsModules || !ReferenceEquals(_partsProject.Settings?.Library, _partsLibrary)
                 || _session.ShowsCode != _partsShowCode || _session.ShowsDrawingOfCode != _partsDrawing
-                || _session.ShowsController != _partsController)
+                || _session.ShowsController != _partsController || ShellLayout.IsShort(Window) != _partsShort)
             {
                 BuildPartsPanel(SchematicPalette.Current);
                 return;
@@ -76,12 +77,16 @@ namespace BitSorter.View
         private void NotePartsBuilt()
         {
             _partsProject = _session?.Project;
+            _partsShort = ShellLayout.IsShort(Window);
             _partsModules = ModulesOf(_partsProject);
             _partsLibrary = _partsProject?.Settings?.Library;
             _partsShowCode = _session != null && _session.ShowsCode;
             _partsDrawing = _session != null && _session.ShowsDrawingOfCode;
             _partsController = _session != null && _session.ShowsController;
         }
+
+        /// <summary>Whether PARTS was made for a laptop's window, whose tiles are lower.</summary>
+        private bool _partsShort;
 
         /// <summary>Whether PARTS was made for a controller's diagram or tables (Part 15h-6e), where nothing is placed.</summary>
         private bool _partsController;

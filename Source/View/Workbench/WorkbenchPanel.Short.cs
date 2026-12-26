@@ -15,7 +15,7 @@ namespace BitSorter.View
     public sealed partial class WorkbenchPanel
     {
         /// <summary>Where the timeline starts in the buttons' row: a gap past STEP.</summary>
-        private const float TimelineBeside = ChipLeft - 4f;
+        private const float TimelineBeside = ChipLeft;
 
         /// <summary>Where the header is free past its menus, and how much of its right end SAMPLE takes.</summary>
         private float _headerFree, _headerEnd;

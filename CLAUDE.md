@@ -345,6 +345,8 @@ assembler here.
   value made by reflection anywhere the game runs). **A window under 900 units tall is a laptop's**
   (`ShellLayout.IsShort`, `WorkbenchPanel.Short.cs`; Ahmad's list, 2026-12-24: small words, a small circuit): the timeline
   goes beside STEP, the run's chip into the header in the description's place, the dock's tabs closer and the dock's share 0.42.
+  **The run's buttons carry a player's signs** (`Glyphs`, 2026-12-26), PLAY the one solid button of the
+  workbench, and what the run is doing stands beside them with a dot and no box; only a notice has the box.
   **A window nearer square, 1440 by 900, is tall and narrow**, and its dock's tools are laid out for their room too
   (`LayDockTabs`, by the dock's width: the tabs closer, then the waves' buttons, then no keys beside them; EXPORT ran off the
   edge). A fit keeps clear of TIDY and CODE in every window. Only App makes one so far, by holding words to a size that reads
@@ -569,8 +571,12 @@ assembler here.
   everything under the header, and while it is up the workbench reads no keys and
   no pointer of its own -- but ? and S, the sample chip's key, which shows the next
   sample and leaves the page (Part 15g: it did nothing there); so is EXERCISES' page (`WorkbenchPanel.Exercises.cs`), and
-  either up is `PageShowing`. **In a window too narrow for its four columns it has two, and on a phone
-  held upright one, with large words, each scrolled** (`HomeLook`, 2026-12-25), and says the workbench needs a wider screen. **The start page gives the three RISC-V processors a section
+  either up is `PageShowing`. **In a wide window it is a rail, START, HELP and RECENT, beside SAMPLES over
+  EXERCISES and the processors** (2026-12-26): a sample's card has its own circuit drawn on it, in the values its run gives its wires
+  (`SamplePicture`, made one a frame while the page is up, none for a processor, whose run is too much for a frame), and EXERCISES a mark
+  for each one solved. The page has a ground of its own behind the header too: a browser left the strip of the circuit's canvas still in sight there undrawn.
+  **In a window too narrow for that it has two columns, and on a phone
+  held upright one, with large words** (`HomeLook`, 2026-12-25), and says the workbench needs a wider screen. **The start page gives the three RISC-V processors a section
   of their own** (Part 15h-6c, Ahmad, 2026-11-02): RISC-V PROCESSORS under EXERCISES, a card each
   with its name, a line on what it shows, and SUM, FIBONACCI and ISA, each opening it on that
   program, and YOURS; they are not rows of SAMPLES, though the S key still steps through them -- a click on the chip itself, which
@@ -811,7 +817,8 @@ assembler here.
   panel's foot, up while some of the drawing is out of sight, moves the view on a
   click. A part in hand, a wire being drawn, or a drag
   takes Escape before the workbench does. **The parts are a panel of the shell**
-  (Part 11b), and **the splitter over the dock is a shell control**, so a drag on
+  (Part 11b), each its symbol over its name (`CircuitPainter`, 2026-12-26: the canvas's own bodies, so a button shows what its
+  click places), lower and with no headings in a laptop's window, which holds them all without scrolling; and **the splitter over the dock is a shell control**, so a drag on
   it is never the circuit's; the wheel over the waves' names scrolls their rows.
   **A row's name dragged up or down moves the row** (5.1, asked 2026-11-11; `WavePointer`,
   `WaveList.DropGap` and `MoveTo`): past four pixels a press on a name is a drag, a line

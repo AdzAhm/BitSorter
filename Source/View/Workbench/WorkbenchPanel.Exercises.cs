@@ -95,19 +95,37 @@ namespace BitSorter.View
 
         /// <summary>
         /// The chip's edge and words for what it says: CHECK's verdict bold, in the error's colour where it failed and the
-        /// accent where it is solved. A failed check was in the same small grey as "waiting", and went unseen.
+        /// accent where it is solved. A failed check was in the same small grey as "waiting", and went unseen. **What the run is
+        /// doing wears no box** (2026-12-26), only a dot, lit while changes are on their way: "waiting" stood in a box as wide as a
+        /// long refusal needs. Anything else said -- a notice, why playing stopped -- has the box.
         /// </summary>
         private void DressChip(string says)
         {
-            int wears = _verdict == null || !ReferenceEquals(says, _verdict) ? 0 : LastGrade != null && LastGrade.Solved ? 1 : 2;
+            int running = InFlightWords(says);
+            int wears = running > 0 ? 4 : running == 0 ? 3
+                : _verdict == null || !ReferenceEquals(says, _verdict) ? 0 : LastGrade != null && LastGrade.Solved ? 1 : 2;
             if (wears == _chipWears || Chip == null)
                 return;
             _chipWears = wears;
             SchematicPalette palette = SchematicPalette.Current;
+            bool status = wears >= 3, verdict = wears == 1 || wears == 2;
             Color colour = wears == 1 ? palette.Accent : palette.Unknown;
-            ShellTheme.Outline(Chip, wears == 0 ? palette.ChipEdge : colour, palette.Chip);
-            _chipLabel.style.color = wears == 0 ? palette.TextDim : palette.Legible(colour, palette.Chip);
-            ShellTheme.Bold(_chipLabel, wears != 0);
+            ShellTheme.Outline(Chip, status ? palette.Ground : verdict ? colour : palette.ChipEdge, status ? palette.Ground : palette.Chip);
+            _chipLabel.style.color = verdict ? palette.Legible(colour, palette.Chip) : palette.TextDim;
+            ShellTheme.Bold(_chipLabel, verdict);
+            _chipDot.style.display = status ? DisplayStyle.Flex : DisplayStyle.None;
+            _chipDot.style.backgroundColor = wears == 4 ? palette.Playhead : palette.Muted;
+        }
+
+        /// <summary>Whether the chip's words are the run's own: 1 for changes on their way, 0 for none and for a run settled, -1 for anything else.</summary>
+        private int InFlightWords(string says)
+        {
+            if (ReferenceEquals(says, _settledText))
+                return 0;
+            for (int i = 0; i < _inFlightTexts.Length; i++)
+                if (ReferenceEquals(says, _inFlightTexts[i]))
+                    return i == 0 ? 0 : 1;
+            return -1;
         }
 
         /// <summary>How the exercise open is headed: its number in the run and its title.</summary>
@@ -499,6 +517,7 @@ namespace BitSorter.View
                 _exercisesProgress.text = progress;
             if (_startProgress != null)
                 _startProgress.text = progress;
+            _startMarks?.MarkDirtyRepaint();
             if (_startContinue != null)
             {
                 _startContinue.text = next == null ? "EVERY ONE SOLVED"
@@ -519,14 +538,52 @@ namespace BitSorter.View
             _exercise != null && !solved(_exercise.Id) ? _exercise : ExerciseRun.Next(ExerciseCatalog.Run, solved, after: _exercise?.Id);
 
         /// <summary>The start page's EXERCISES column: carry on with the next, the whole list, and how far the student is.</summary>
-        private VisualElement BuildStartExercises(VisualElement columns, SchematicPalette palette)
+        private void BuildStartExercises(VisualElement columns, SchematicPalette palette)
         {
-            VisualElement column = Column(columns, "EXERCISES", palette, first: false);
+            VisualElement column = Section(columns, "EXERCISES", palette);
             _startContinue = Item(column, StartContinueItem, "", ContinueExercises, palette);
             Item(column, StartExercisesItem, "ALL EXERCISES", ShowExercises, palette);
-            _startProgress = ShellTheme.Label("progress", "", _homeLook.Big ? UiType.Heading : UiType.Label, palette.Muted);
+
+            // A mark an exercise, a gap between two chapters: a tall one in the accent for one solved, a low one for one not.
+            float tall = _homeLook.Big ? 24f : 10f;
+            var marks = new VisualElement { name = "marks", pickingMode = PickingMode.Ignore };
+            marks.style.height = tall;
+            marks.style.marginTop = 2f;
+            marks.style.marginBottom = 6f;
+            _startMarks = new DrawnSheet("solved", (painter, width, height) => PaintSolved(painter, width, height, palette));
+            marks.Add(_startMarks);
+            column.Add(marks);
+
+            _startProgress = ShellTheme.Label("progress", "", _homeLook.Big ? UiType.Heading : UiType.Label, palette.TextDim);
             column.Add(_startProgress);
-            return column;
+        }
+
+        private DrawnSheet _startMarks;
+
+        private static void PaintSolved(Painter2D painter, float width, float height, SchematicPalette palette)
+        {
+            System.Func<string, bool> isSolved = SolvedIn(Store());
+            var chapters = ExerciseRun.Chapters(ExerciseCatalog.Run);
+            const float chapterGap = 0.9f;   // beside a mark and the gap after it, 1
+            float each = width / (ExerciseCatalog.Run.Count + (chapters.Count - 1) * chapterGap), mark = each * 0.7f, x = 0f;
+            foreach ((int _, IReadOnlyList<Exercise> exercises) in chapters)
+            {
+                foreach (Exercise exercise in exercises)
+                {
+                    bool solved = isSolved(exercise.Id);
+                    float top = solved ? 0f : height * 0.65f;
+                    painter.fillColor = solved ? palette.Accent : palette.Muted;
+                    painter.BeginPath();
+                    painter.MoveTo(new Vector2(x, top));
+                    painter.LineTo(new Vector2(x + mark, top));
+                    painter.LineTo(new Vector2(x + mark, height));
+                    painter.LineTo(new Vector2(x, height));
+                    painter.ClosePath();
+                    painter.Fill();
+                    x += each;
+                }
+                x += each * chapterGap;
+            }
         }
 
         /// <summary>CONTINUE on the start page: the next exercise to do, after the one open last.</summary>

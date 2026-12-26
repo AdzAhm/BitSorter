@@ -37,8 +37,11 @@ namespace BitSorter.View
         private const float PanelCorner = 12f, PanelPad = 10f;
 
         /// <summary>The parts panel's buttons: how tall, the gap between two, the room a heading takes, and how many to a row.</summary>
-        private const float PartRowHeight = 28f, PartGap = 4f, PartHeadingHeight = 24f;
+        private const float PartRowHeight = 28f, PartTileTall = 42f, PartTileShort = 33f, PartGap = 4f, PartHeadingHeight = 22f;
         private const int PartColumns = 3;
+
+        /// <summary>How tall a part's symbol is on its button.</summary>
+        private const float PartSymbolHeight = 19f, PartSymbolLow = 14f;
 
         private VisualElement _partsPanel, _partsClip, _partsList, _partsThumb, _circuitPanel, _sidePanel, _splitter, _grip, _dockPanel;
         private float _partsHeight, _partsScroll;
@@ -223,6 +226,10 @@ namespace BitSorter.View
             float column = (inside - (PartColumns - 1) * PartGap) / PartColumns;
             float y = 0f;
             int placed = 0;
+
+            // In a laptop's window lower tiles, and a gap for a heading, so that MUX and REG are seen without scrolling.
+            bool low = _partsShort;
+            float tile = low ? PartTileShort : PartTileTall;
             CatalogGroup? group = null;
 
             // Inside written code there is nothing to place: its text is the block (Part 12d), and its drawing is the text's (15h-4).
@@ -249,11 +256,11 @@ namespace BitSorter.View
             void PlaceCodeCell()
             {
                 ShellButton code = ShellTheme.Button(NewCodeBlockName, "+ CODE", palette, () => AskCodeBlockName(), UiType.Caption);
-                ShellTheme.Place(code, PanelPad + (placed % PartColumns) * (column + PartGap), y, column, PartRowHeight);
+                ShellTheme.Place(code, PanelPad + (placed % PartColumns) * (column + PartGap), y, column, tile);
                 _partsList.Add(code);
                 placed++;
                 if (placed % PartColumns == 0)
-                    y += PartRowHeight + PartGap;
+                    y += tile + PartGap;
             }
 
             // Over the drawing of code, its parts to place on it (Part 15h-4g); over the code itself, or a controller's diagram, none.
@@ -265,14 +272,21 @@ namespace BitSorter.View
                 if (entry.Group != group)
                 {
                     if (placed % PartColumns != 0)
-                        y += PartRowHeight + PartGap;
+                        y += tile + PartGap;
                     placed = 0;
                     group = entry.Group;
 
-                    Label heading = ShellTheme.Label("heading", GroupHeading(entry.Group), UiType.Micro, palette.TextDim);
-                    ShellTheme.Place(heading, PanelPad, y + 2f, -1f, PartHeadingHeight - 4f);
-                    _partsList.Add(heading);
-                    y += PartHeadingHeight;
+                    if (low && group != CatalogGroup.Blocks)
+                    {
+                        y += y > 0f ? PartGap : 0f;
+                    }
+                    else
+                    {
+                        Label heading = ShellTheme.Label("heading", GroupHeading(entry.Group), UiType.Micro, palette.TextDim);
+                        ShellTheme.Place(heading, PanelPad, y + 2f, -1f, PartHeadingHeight - 4f);
+                        _partsList.Add(heading);
+                        y += PartHeadingHeight;
+                    }
                 }
 
                 // A block's name is a module's, and long: it has a row to itself.
@@ -282,19 +296,30 @@ namespace BitSorter.View
                     () => _editor.Take(chosen), UiType.Caption);
                 ShellTheme.Ellipsis(button);
                 ShellTheme.Place(button, PanelPad + (block ? 0f : (placed % PartColumns) * (column + PartGap)), y,
-                    block ? inside : column, PartRowHeight);
+                    block ? inside : column, block ? PartRowHeight : tile);
+                // Its symbol over its name (2026-12-26): the shapes are what the circuit is read by, and PARTS was nineteen words.
+                if (CircuitPainter.Symbol(_session.DrawnProject, _session.Module, entry, palette) is System.Action<Painter2D, float, float> draw)
+                {
+                    ShellTheme.Text(button, UiType.Micro, palette.Text, TextAnchor.LowerCenter);
+                    button.style.paddingBottom = low ? 0f : 2f;
+                    var symbol = new DrawnSheet("symbol", draw);
+                    symbol.style.top = low ? 2f : 4f;
+                    symbol.style.bottom = StyleKeyword.Auto;
+                    symbol.style.height = low ? PartSymbolLow : PartSymbolHeight;
+                    button.Add(symbol);
+                }
                 _partsList.Add(button);
                 _partButtons.Add((entry, button));
 
                 placed = block ? 0 : placed + 1;
                 if (block || placed % PartColumns == 0)
-                    y += PartRowHeight + PartGap;
+                    y += (block ? PartRowHeight : tile) + PartGap;
             }
 
             if (group == CatalogGroup.More)
                 PlaceCodeCell();
 
-            _partsHeight = placed % PartColumns != 0 ? y + PartRowHeight : y - PartGap;
+            _partsHeight = placed % PartColumns != 0 ? y + tile : y - PartGap;
             ShellTheme.Place(_partsList, 0f, 0f, -1f, _partsHeight);
             _partsList.style.right = 0f;
 
@@ -310,7 +335,7 @@ namespace BitSorter.View
         }
 
         /// <summary>Where the parts panel's entries, and the hierarchy's rows, start: under its tabs.</summary>
-        private const float PartsTop = 6f + PartHeadingHeight + 10f;
+        private const float PartsTop = 40f;
 
         /// <summary>How far the parts panel's entries are scrolled, and how far they can be.</summary>
         public float PartsScroll => _partsScroll;
@@ -428,7 +453,12 @@ namespace BitSorter.View
 
             SchematicPalette palette = SchematicPalette.Current;
             foreach ((CatalogEntry entry, ShellButton button) in _partButtons)
+            {
                 ShellTheme.MarkChosen(button, entry == _shownInHand, palette);
+                // Along the tile's foot: its name stands lower than a plain button's, where the bar would run through it.
+                if (entry.Kind != CatalogKind.Block && UQueryExtensions.Q(button, ShellTheme.ChosenMarkName) is VisualElement bar)
+                    bar.style.bottom = 0f;
+            }
         }
 
         // -----------------------------------------------------------------
